@@ -48,6 +48,7 @@ public class RepositorioService {
                      case d.doc_type when 'REQUERIMIENTO' then '/requerimientos/' || d.entity_id
                                      when 'ORDEN_COMPRA' then '/compras/ordenes/' || d.entity_id
                                      when 'VERIFICACION_OC' then '/compras/ordenes/' || d.entity_id
+                                     when 'ORDEN_CAJA_CHICA' then '/caja-chica'
                                      else '/almacen/notas/' || d.entity_id end as ruta
                 from repositorio_documento d join empresa e on e.company_id = d.company_id
               union all

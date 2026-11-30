@@ -137,6 +137,48 @@ class ComprobanteOcrParserTest {
         assertNull(leer("  ").tipo());
     }
 
+    /**
+     * DEC-L108: factura con V/U, P/U e importe y descripciones en dos renglones, leida
+     * en dos pasadas (separadas por \f). Del OCR real de la factura FPP1-008481.
+     */
+    @Test
+    void facturaConValorYPrecioUnitarioEnVariasLecturas() {
+        String pasada = """
+                S £ S FERRETERIA ELECTRICA SOCIEDAD ANONIMA CERRADA ELECTRONICA
+                JR. AZANGARO NRO. 1016 FPP1-008481
+                RUC 20511796092 FACTURA
+                rRuc : 20601624088 FECHA DE VENC. : 10/11/2026
+                CLIENTE FECHA EMISIÓN : 13/10/2026
+                ARNES DIELECTRICO CON 04 ANILLOS ,FAJA LUMBAR Y
+                4 NU  E1-CD4Q SENTADERA - SAFETY VEL XL 309.322 365.000 1,460.00
+                6 NIU' 25232 LINTERNA FRONTAL - OPALUX. DE 5 WATTS 18.644 22.000 132.00
+                CINCEL HEXAGONAL PUNTA DE 3/4" X 12" (305MM) CON
+                6 NU 00493 PROTECTOR MANUAL 12.712 15.000 90.00
+                A 6 — NIU HB2163 LINTERNA DE MANO RECARGABLE DE 3W OPALUX 18,644 22.000 132.00
+                GRAVADA s/ 1,544.07
+                IGV 18.00 % s/ 277.93
+                TOTAL s/ 1,814.00
+                GUÍA DE REMISIÓN REMITENTE: T001-002224
+                """;
+        String mala = """
+                S 4 S FERRETERIA ELECTRICA SOCIEDAD ANONIMA CERRADA ELECTR NICA
+                4 NU El-CDAQ CENTADERA - SAFETY VEL XL 309.322 365.000 1,460.00
+                TOTAL s/ 1,814.00
+                """;
+        LecturaComprobanteDto l = leer(pasada + "\n\f\n" + mala);
+        assertEquals("S & S FERRETERIA ELECTRICA SOCIEDAD ANONIMA CERRADA", l.proveedor());
+        assertEquals(LocalDate.of(2026, 10, 13), l.fecha(), "la de emision, no la de vencimiento ni la guia de remision");
+        assertEquals(0, l.total().compareTo(new BigDecimal("1814.00")));
+        assertEquals(4, l.lineas().size(), "una sola lectura, sin repetir lineas: " + l.lineas());
+        LecturaComprobanteDto.Linea arnes = l.lineas().get(0);
+        assertEquals("ARNES DIELECTRICO CON 04 ANILLOS ,FAJA LUMBAR Y SENTADERA - SAFETY VEL XL", arnes.descripcion());
+        assertEquals(0, arnes.cantidad().compareTo(new BigDecimal("4")));
+        assertEquals(0, arnes.precioUnitario().compareTo(new BigDecimal("365.00")), "precio con IGV");
+        assertEquals("CINCEL HEXAGONAL PUNTA DE 3/4\" X 12\" (305MM) CON PROTECTOR MANUAL",
+                l.lineas().get(2).descripcion());
+        assertEquals("LINTERNA DE MANO RECARGABLE DE 3W OPALUX", l.lineas().get(3).descripcion());
+    }
+
     @Test
     void noLlenaFechaFuturaNiLineasQueNoCuadran() {
         LecturaComprobanteDto l = leer("""

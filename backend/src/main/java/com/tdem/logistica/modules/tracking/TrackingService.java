@@ -370,6 +370,12 @@ public class TrackingService {
 
         for (int i = 0; i < aprobaciones.size(); i++) {
             Aprobacion a = aprobaciones.get(i);
+            // DEC-L106: la devolucion de Logistica no es un envio; solo su motivo.
+            if (com.tdem.logistica.modules.requerimientos.DevolucionRequerimientoService.COMENTARIO.equals(a.getComment())) {
+                ev.add(new EventoDto(instant(a.getDecidedAt()), "Aprobación",
+                        "Devuelto para corregir: " + a.getDecisionReason(), nombreUsuario(a.getDecidedBy()), null));
+                continue;
+            }
             ev.add(new EventoDto(instant(a.getCreatedAt()), "Aprobación",
                     i == 0 ? "Enviado a aprobación" : "Reenviado a aprobación", solicitante, null));
             if (a.getDecidedAt() != null) {

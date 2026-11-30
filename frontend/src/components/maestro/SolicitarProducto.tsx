@@ -18,7 +18,7 @@ import { codigoAtributo, ETIQUETA_ATRIBUTO, unidadPorDefecto } from "./atributos
  * envio tambien disparaba el del requerimiento y la solicitud no se guardaba),
  * no usa `required` nativo (bloquearia el envio del requerimiento) y valida a mano.
  */
-export default function SolicitarProducto() {
+export default function SolicitarProducto({ onSolicitado }: { onSolicitado?: (s: SolicitudProducto) => void } = {}) {
   const [abierto, setAbierto] = useState(false);
   const [clasificacion, setClasificacion] = useState<Clasificacion | null>(null);
   const [mias, setMias] = useState<SolicitudProducto[]>([]);
@@ -59,7 +59,8 @@ export default function SolicitarProducto() {
           cerrar={() => setAbierto(false)}
           onEnviada={(s, mensaje) => {
             setMias((prev) => [s, ...prev]);
-            setExito(mensaje);
+            setExito(onSolicitado ? `${mensaje} Quedó en tu pedido: indica cuántos necesitas.` : mensaje);
+            onSolicitado?.(s);
             setAbierto(false);
           }}
         />

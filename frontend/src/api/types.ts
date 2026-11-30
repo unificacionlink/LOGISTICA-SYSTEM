@@ -84,6 +84,18 @@ export interface RequerimientoDetalle {
   observacion: { motivo: string; observadoPor: string | null; fecha: string | null } | null;
   /** DEC-L038: ultimo control presupuestal al enviarlo; null si el periodo no lo exige. */
   controlPresupuestal: ControlPresupuestal | null;
+  /** DEC-L107: productos por dar de alta pedidos desde este REQ (aún no son ítems). */
+  solicitudesAlta: SolicitudAltaReq[];
+}
+
+export interface SolicitudAltaReq {
+  id: string;
+  codigo: string;
+  nombre: string;
+  atributo: string | null;
+  cantidad: number | null;
+  estado: SolicitudProducto["estado"];
+  unidad: string;
 }
 
 export interface VarianteCatalogo {
@@ -1457,6 +1469,8 @@ export interface UsuarioAdmin {
   debeCambiarPassword: boolean;
   /** Firma escaneada para el F-LOG-08 (DEC-L102). */
   tieneFirma: boolean;
+  /** Teléfono que sale en el F-LOG-02 (DEC-L105). */
+  telefono: string | null;
 }
 
 export interface EmpresaAdmin {
@@ -1535,6 +1549,10 @@ export interface SolicitudProducto {
   posibleDuplicado: string | null;
   comentarioRevision: string | null;
   skuGenerado: string | null;
+  /** DEC-L107: el requerimiento desde el que se pidió y la cantidad. */
+  requestId: string | null;
+  requerimiento: string | null;
+  cantidad: number | null;
 }
 
 // ---------- Caja Chica (DEC-L026) ----------
@@ -1916,6 +1934,10 @@ export interface FilaBandeja {
   status: EstadoRequerimiento;
   requiredDate: string | null;
   createdAt: string | null;
+  /** Correlativo por empresa (DEC-L105); null en borrador. */
+  numero: number | null;
+  /** Fecha de emisión: primer envío a aprobación. */
+  submittedAt: string | null;
   itemsCount: number;
   itemsEntregados: number;
   resumenItems: string | null;

@@ -1,6 +1,7 @@
 package com.tdem.logistica;
 
 import com.tdem.logistica.common.ApiException;
+import com.tdem.logistica.documentos.DocumentosService;
 import com.tdem.logistica.modules.cajachica.CompraCajaChicaService;
 import com.tdem.logistica.modules.cajachica.dto.CompraCajaChicaDto;
 import com.tdem.logistica.modules.cajachica.dto.ConsolidadoCajaChicaDto;
@@ -52,6 +53,7 @@ class CompraCajaChicaTest {
 	@Autowired private CompraCajaChicaService cajaChica;
 	@Autowired private AdminService admin;
 	@Autowired private RepositorioService repositorio;
+	@Autowired private DocumentosService documentos;
 	@MockitoBean private StorageClient storage;
 
 	@DynamicPropertySource
@@ -148,6 +150,22 @@ class CompraCajaChicaTest {
 		// La factura queda en el repositorio de documentos (DEC-L091).
 		assertEquals(2, repositorio.listar("COMPROBANTE_CAJA_CHICA", null, mes, null, logistica).stream()
 				.filter(d -> d.url() != null).count());
+
+		// DEC-L108: la OC de caja chica (F-LOG-09) para sustentar la rendicion.
+		String oc = texto(documentos.ordenCajaChica(c1.id(), solicitante).contenido());
+		assertTrue(oc.contains("CAJA CHICA") && oc.contains(c1.codigo()) && oc.contains("F-LOG-09"), oc);
+		assertTrue(oc.contains("Factura F001-123") && oc.contains("40.00") && oc.contains("Responsable de la compra"), oc);
+		assertNotNull(documentos.ordenCajaChica(c1.id(), logistica));
+		assertThrows(ApiException.class, () -> documentos.ordenCajaChica(c1.id(), principal("pyc@logistica.test", "PYC")),
+				"solo quien la registro, Logistica/Gerencia/Admin o el aprobador del CECO");
+	}
+
+	private static String texto(byte[] pdf) {
+		try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+			return new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+		} catch (IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 	}
 
 	// ------------------------------------------------------------------

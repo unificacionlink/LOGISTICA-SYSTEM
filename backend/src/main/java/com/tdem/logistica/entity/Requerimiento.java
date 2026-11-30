@@ -24,6 +24,10 @@ public class Requerimiento {
     @Column(name = "request_code", nullable = false)
     private String requestCode;
 
+    /** DEC-L105: correlativo por empresa, asignado al primer envio; null en borrador. */
+    @Column(name = "request_number")
+    private Integer requestNumber;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id", nullable = false)
     private Empresa empresa;

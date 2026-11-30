@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Copy, X } from "lucide-react";
-import { asignarRoles, cambiarActivo, editarUsuario, generarPasswordTemporal } from "../../api/admin";
+import { asignarRoles, cambiarActivo, cambiarTelefono, editarUsuario, generarPasswordTemporal } from "../../api/admin";
 import type { AdminDatos, CecoAdmin, UsuarioAdmin } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { EMPRESAS } from "../empresas";
@@ -291,6 +291,7 @@ export default function PanelUsuario({
                     <dd className="text-slate-800">{u.cargo ?? "—"}</dd>
                   </div>
                 </dl>
+                <Telefono key={u.id} u={u} aplicar={aplicar} />
                 {u.fuente === "MANUAL" && (
                   <Button size="sm" variant="ghost" className="mt-2" onClick={() => setEditando(true)}>
                     Editar datos
@@ -303,6 +304,42 @@ export default function PanelUsuario({
       </aside>
     </div>,
     document.body,
+  );
+}
+
+/** Teléfono del F-LOG-02 (DEC-L105): de cualquier usuario, RR.HH. no lo trae. */
+function Telefono({ u, aplicar }: { u: UsuarioAdmin; aplicar: Aplicar }) {
+  const [valor, setValor] = useState(u.telefono ?? "");
+  const [guardando, setGuardando] = useState(false);
+  const cambio = valor.trim() !== (u.telefono ?? "");
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setGuardando(true);
+    try {
+      aplicar(await cambiarTelefono(u.id, valor.trim()));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} className="mt-3 flex items-end gap-2">
+      <Field label="Teléfono" className="flex-1">
+        <input
+          className={inputClass}
+          value={valor}
+          maxLength={40}
+          inputMode="tel"
+          onChange={(e) => setValor(e.target.value)}
+        />
+      </Field>
+      {cambio && (
+        <Button type="submit" size="sm" disabled={guardando}>
+          Guardar
+        </Button>
+      )}
+    </form>
   );
 }
 

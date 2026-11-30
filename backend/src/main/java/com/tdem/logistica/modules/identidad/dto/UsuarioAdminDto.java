@@ -19,5 +19,7 @@ public record UsuarioAdminDto(
         boolean tieneAcceso,
         boolean debeCambiarPassword,
         /** Tiene firma escaneada para el F-LOG-08 (DEC-L102). */
-        boolean tieneFirma) {
+        boolean tieneFirma,
+        /** Telefono del F-LOG-02 (DEC-L105). */
+        String telefono) {
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Inbox, Kanban, List, Plus, Search, X } from "lucide-react";
+import { ArrowDownUp, Inbox, Kanban, List, Plus, Search, X } from "lucide-react";
 import { obtenerBandeja, obtenerTablero } from "../api/requerimientos";
 import type { FilaBandeja } from "../api/types";
 import { invalidar } from "../api/cache";
@@ -8,12 +8,14 @@ import { useDatos } from "../api/useDatos";
 import { useAuth } from "../auth/AuthContext";
 import { EMPRESAS } from "../components/empresas";
 import FilaRequerimiento, { GRID_FILA } from "../components/requerimientos/FilaRequerimiento";
+import PanelNumeracion from "../components/requerimientos/PanelNumeracion";
 import PanelRequerimiento from "../components/requerimientos/PanelRequerimiento";
 import TableroRequerimientosVista from "../components/requerimientos/TableroRequerimientos";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
+import MenuAcciones from "../components/ui/MenuAcciones";
 import { inputClass } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -69,6 +71,15 @@ function FilaEsqueleto() {
   );
 }
 
+/** Orden de la lista (DEC-L105); "" = número de requerimiento, el más reciente arriba. */
+const ORDENES = [
+  { id: "", label: "Número" },
+  { id: "emision", label: "Fecha de emisión" },
+  { id: "requerida", label: "Fecha requerida" },
+  { id: "prioridad", label: "Prioridad" },
+  { id: "ceco", label: "Centro de costo" },
+];
+
 /**
  * Bandeja operativa de Requerimientos (DEC-L048, referencia ERPNext Material
  * Request): vistas por trabajo pendiente, empresa, busqueda y orden resueltos
@@ -84,18 +95,21 @@ export default function Requerimientos() {
   const vista = vistasBase.find((v) => v.id === params.get("vista"))?.id ?? vistasBase[0].id;
   const empresa = params.get("empresa") ?? leerEmpresaGuardada();
   const q = params.get("q") ?? "";
+  // Orden de la lista (DEC-L105): por defecto el numero de requerimiento.
+  const orden = ORDENES.some((o) => o.id === params.get("orden")) ? (params.get("orden") as string) : "";
   const reqAbierto = params.get("req");
   // Tablero Kanban (DEC-L067): solo Logistica/ADMIN, con la misma empresa y busqueda.
   const enTablero = esGestor && params.get("modo") === "tablero";
 
   const [texto, setTexto] = useState(q);
+  const [numeracionAbierta, setNumeracionAbierta] = useState(false);
   const [masCargando, setMasCargando] = useState(false);
   const [errorMas, setErrorMas] = useState<string | null>(null);
 
   // Memoria de la pestana (DEC-L073): al volver se ve al instante lo ultimo y se
   // actualiza por detras. La clave lleva los filtros.
-  const claveBandeja = enTablero ? null : `bandeja:${vista}|${empresa}|${q}`;
-  const bandeja = useDatos(claveBandeja, () => obtenerBandeja({ vista, empresa, q }));
+  const claveBandeja = enTablero ? null : `bandeja:${vista}|${empresa}|${q}|${orden}`;
+  const bandeja = useDatos(claveBandeja, () => obtenerBandeja({ vista, empresa, q, orden }));
   const tableroDatos = useDatos(enTablero ? `tablero:${empresa}|${q}` : null, () => obtenerTablero({ empresa, q }));
   const datos = bandeja.datos;
   const tablero = tableroDatos.datos;
@@ -154,7 +168,7 @@ export default function Requerimientos() {
     setMasCargando(true);
     try {
       const pagina = (extraVigente?.pagina ?? datos.pagina) + 1;
-      const res = await obtenerBandeja({ vista, empresa, q, pagina });
+      const res = await obtenerBandeja({ vista, empresa, q, orden, pagina });
       const resultado = res.result;
       if (res.ok && resultado) {
         setExtra({ clave: claveBandeja, pagina, filas: [...(extraVigente?.filas ?? []), ...resultado.filas] });
@@ -193,11 +207,19 @@ export default function Requerimientos() {
       <PageHeader
         title="Requerimientos"
         actions={
-          <Button data-tutorial="req-nuevo" href="/requerimientos/nuevo" icon={<Plus className="size-4" />}>
-            Nuevo requerimiento
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button data-tutorial="req-nuevo" href="/requerimientos/nuevo" icon={<Plus className="size-4" />}>
+              Nuevo requerimiento
+            </Button>
+            {esGestor && (
+              <MenuAcciones
+                acciones={[{ label: "Numeración de requerimientos", onClick: () => setNumeracionAbierta(true) }]}
+              />
+            )}
+          </div>
         }
       />
+      {numeracionAbierta && <PanelNumeracion onCerrar={() => setNumeracionAbierta(false)} />}
       {error && (
         <Alert tone="danger" className="mb-4">
           {error}
@@ -254,6 +276,23 @@ export default function Requerimientos() {
             </button>
           )}
         </label>
+        {!enTablero && (
+          <label className="flex shrink-0 items-center gap-2 self-start text-sm text-slate-500 lg:self-auto">
+            <ArrowDownUp className="size-4" aria-hidden />
+            <span className="sr-only">Ordenar por</span>
+            <select
+              value={orden}
+              onChange={(e) => cambiar({ orden: e.target.value || null })}
+              className={`${inputClass} w-auto py-1.5`}
+            >
+              {ORDENES.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {esGestor && (
           <div
             role="group"

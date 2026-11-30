@@ -62,7 +62,26 @@ final class PdfOrdenCompra {
             String especificaciones,
             byte[] firmaGerencia,
             byte[] firmaLogistica,
-            String pie) {
+            String pie,
+            /** DEC-L108: OC de una compra ya hecha con la caja chica; null en una OC de Compras. */
+            CajaChica cajaChica) {
+
+        /** OC de Compras (sin caja chica). */
+        Datos(String codigoOrden, String estado, boolean aprobada, String empresaNombreCorto, String empresaRuc,
+              String empresaDireccion, String empresaTelefono, byte[] logo, String proveedor, String proveedorRuc,
+              String fechaEmision, String plazoEntrega, String contacto, String telefonoContacto, String lugarEntrega,
+              String formaPago, String moneda, List<Linea> lineas, String valorTotal, String etiquetaIgv, String igv,
+              String precioTotal, String notaIgv, List<String> cuentasDeposito, List<String> cuentasDetraccion,
+              String especificaciones, byte[] firmaGerencia, byte[] firmaLogistica, String pie) {
+            this(codigoOrden, estado, aprobada, empresaNombreCorto, empresaRuc, empresaDireccion, empresaTelefono, logo,
+                    proveedor, proveedorRuc, fechaEmision, plazoEntrega, contacto, telefonoContacto, lugarEntrega,
+                    formaPago, moneda, lineas, valorTotal, etiquetaIgv, igv, precioTotal, notaIgv, cuentasDeposito,
+                    cuentasDetraccion, especificaciones, firmaGerencia, firmaLogistica, pie, null);
+        }
+    }
+
+    /** Sustento de la compra por caja chica: comprobante, CECO y quien la hizo (con su firma). */
+    record CajaChica(String comprobante, String ceco, String solicitante, String cargo, byte[] firma) {
     }
 
     record Linea(String codigo, String descripcion, String um, String cantidad, String valorUnitario,
@@ -116,13 +135,20 @@ final class PdfOrdenCompra {
         datosGenerales();
         detalle();
         totales();
-        recuadro("CUENTAS DE DEPÓSITO:", d.cuentasDeposito());
-        recuadro("CUENTA DE DETRACCIÓN:", d.cuentasDetraccion());
-        y -= 6f;
+        // Caja chica (DEC-L108): la compra ya esta pagada, no hay cuentas del proveedor.
+        if (d.cajaChica() == null) {
+            recuadro("CUENTAS DE DEPÓSITO:", d.cuentasDeposito());
+            recuadro("CUENTA DE DETRACCIÓN:", d.cuentasDetraccion());
+            y -= 6f;
+        }
         recuadro("ESPECIFICACIONES ADICIONALES:", d.especificaciones() == null ? List.of()
                 : List.of(d.especificaciones()));
         condiciones();
-        firmas();
+        if (d.cajaChica() != null) {
+            firmaSolicitante();
+        } else {
+            firmas();
+        }
         return terminar();
     }
 
@@ -193,8 +219,14 @@ final class PdfOrdenCompra {
 
     private void titulo() {
         y -= 6f;
-        centrado("ORDEN DE COMPRA: " + d.codigoOrden(), courierBold, 11f, X0, W, y, NEGRO);
+        String prefijo = d.cajaChica() != null ? "ORDEN DE COMPRA - CAJA CHICA: " : "ORDEN DE COMPRA: ";
+        centrado(prefijo + d.codigoOrden(), courierBold, 11f, X0, W, y, NEGRO);
         y -= 12f;
+        if (d.cajaChica() != null) {
+            centrado("Comprobante: " + d.cajaChica().comprobante() + "   ·   CECO: " + d.cajaChica().ceco(),
+                    helvetica, 8f, X0, W, y, NEGRO);
+            y -= 12f;
+        }
         String aviso = switch (d.estado()) {
             case "ANULADA" -> "ORDEN ANULADA - SIN VALIDEZ";
             case "POR_APROBAR" -> "BORRADOR - PENDIENTE DE APROBACIÓN";
@@ -349,6 +381,9 @@ final class PdfOrdenCompra {
     }
 
     private void condiciones() {
+        if (d.cajaChica() != null) {
+            return;  // la compra ya se hizo y se pago: no hay condiciones para el proveedor
+        }
         String empresa = d.empresaNombreCorto();
         String texto = "Condiciones adicionales a la compra o servicio:\n"
                 + "1. Mediante el presente potencial acuerdo contractual, el proveedor y/o locador de servicios autoriza "
@@ -377,6 +412,20 @@ final class PdfOrdenCompra {
         float base = y - 75f;
         firma(X0 + W * 0.25f - ancho / 2, base, ancho, d.firmaGerencia(), "V° B° Gerencia", "Gerente General");
         firma(X0 + W * 0.75f - ancho / 2, base, ancho, d.firmaLogistica(), "V° B° Logística", "Gestor de Compras");
+        y = base - 26f;
+    }
+
+    /** Caja chica: firma quien hizo la compra (su firma de Administracion, si la tiene). */
+    private void firmaSolicitante() {
+        float alto = 105f;
+        if (y - alto < Y_MIN) {
+            nuevaPagina();
+        }
+        float ancho = 190f;
+        float base = y - 75f;
+        CajaChica c = d.cajaChica();
+        firma(X0 + (W - ancho) / 2, base, ancho, c.firma(), "Responsable de la compra: " + guion(c.solicitante()),
+                guion(c.cargo()));
         y = base - 26f;
     }
 

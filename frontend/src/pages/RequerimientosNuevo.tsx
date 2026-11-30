@@ -70,6 +70,8 @@ export default function RequerimientosNuevo() {
   const [cajaChicaNota, setCajaChicaNota] = useState("");
   const [items, setItems] = useState<ItemCarrito[]>([]);
   const [pendientes, setPendientes] = useState<ItemPendiente[]>([]);
+  // DEC-L107: productos por dar de alta; entran al REQ cuando Logistica crea el SKU.
+  const [altas, setAltas] = useState<{ id: string; codigo: string; nombre: string; cantidad: string }[]>([]);
   // Plazo de atencion (DEC-L035): el mayor de los SKU del pedido, contado desde hoy.
   const plazoMaximo = items.reduce<number | null>(
     (max, it) => (it.variante.plazoAtencionDias == null ? max : Math.max(max ?? 0, it.variante.plazoAtencionDias)),
@@ -169,6 +171,16 @@ export default function RequerimientosNuevo() {
           }
           setItems(itemsPrecargados);
           setPendientes(sinVariante);
+          setAltas(
+            (detalleRes.result.solicitudesAlta ?? [])
+              .filter((a) => a.estado === "PENDIENTE_APROBACION_LOGISTICA")
+              .map((a) => ({
+                id: a.id,
+                codigo: a.codigo,
+                nombre: a.atributo ? `${a.nombre} (${a.atributo})` : a.nombre,
+                cantidad: a.cantidad != null ? String(a.cantidad) : "1",
+              })),
+          );
         }
       })
       .finally(() => setCargando(false));
@@ -236,7 +248,16 @@ export default function RequerimientosNuevo() {
     }
     const validos = items.filter((it) => Number(it.qty) > 0);
     if (validos.length === 0) {
-      setErrorItems("Agrega al menos un producto con cantidad mayor a 0.");
+      setErrorItems(
+        altas.length > 0
+          ? "Agrega al menos un producto del catálogo; el que pediste dar de alta se suma cuando Logística lo cree."
+          : "Agrega al menos un producto con cantidad mayor a 0.",
+      );
+      return;
+    }
+    const sinCantidad = altas.find((a) => !(Number(a.cantidad) > 0));
+    if (sinCantidad) {
+      setErrorItems(`Indica cuántos necesitas de ${sinCantidad.nombre}.`);
       return;
     }
     setErrorItems(null);
@@ -261,6 +282,7 @@ export default function RequerimientosNuevo() {
         observation: it.observacion || undefined,
         cantidadCajaChica: Math.min(Number(it.cajaChica) || 0, Number(it.qty) || 0),
       })),
+      solicitudes: altas.map((a) => ({ id: a.id, cantidad: Number(a.cantidad) })),
     };
   }
 
@@ -449,7 +471,19 @@ export default function RequerimientosNuevo() {
                   puedeEditarImagenes={puedeEditarImagenes}
                   onImagenSubida={manejarImagenSubida}
                 />
-                <SolicitarProducto />
+                <SolicitarProducto
+                  onSolicitado={(sol) =>
+                    setAltas((prev) => [
+                      ...prev,
+                      {
+                        id: sol.id,
+                        codigo: sol.codigo,
+                        nombre: sol.atributoValor ? `${sol.nombre} (${sol.atributoValor})` : sol.nombre,
+                        cantidad: "1",
+                      },
+                    ])
+                  }
+                />
               </CardBody>
             </Card>
           </div>
@@ -462,10 +496,42 @@ export default function RequerimientosNuevo() {
                   <ShoppingCart className="size-4.5 text-slate-500" />
                   <h2 className="font-semibold text-slate-900">Tu pedido</h2>
                 </div>
-                <Badge tone={items.length + pendientes.length > 0 ? "azul" : "gris"}>
-                  {items.length + pendientes.length}
+                <Badge tone={items.length + pendientes.length + altas.length > 0 ? "azul" : "gris"}>
+                  {items.length + pendientes.length + altas.length}
                 </Badge>
               </CardHeader>
+
+              {altas.length > 0 && (
+                <ul className="max-h-48 shrink-0 divide-y divide-brand-100 overflow-y-auto border-b border-brand-100 bg-brand-50/50">
+                  {altas.map((a) => (
+                    <li key={a.id} className="flex flex-col gap-2 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-slate-700" title={a.nombre}>
+                            {a.nombre}
+                          </p>
+                          <p className="text-xs text-brand-700">Por dar de alta · {a.codigo}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAltas((prev) => prev.filter((x) => x.id !== a.id))}
+                          title="Quitar del pedido"
+                          className="shrink-0 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
+                      <CampoNumero
+                        decimales={0}
+                        value={a.cantidad}
+                        onChange={(v) => setAltas((prev) => prev.map((x) => (x.id === a.id ? { ...x, cantidad: v } : x)))}
+                        aria-label={`Cantidad de ${a.nombre}`}
+                        className={`${inputClass} w-20 py-1.5 text-sm`}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {pendientes.length > 0 && (
                 <ul className="max-h-48 shrink-0 divide-y divide-amber-100 overflow-y-auto border-b border-amber-100 bg-amber-50/60">
@@ -511,7 +577,7 @@ export default function RequerimientosNuevo() {
                 </ul>
               )}
 
-              {items.length === 0 && pendientes.length > 0 ? null : items.length === 0 ? (
+              {items.length === 0 && pendientes.length + altas.length > 0 ? null : items.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center">
                   <EmptyState icon={ShoppingCart} title="Aún no agregas productos" />
                 </div>

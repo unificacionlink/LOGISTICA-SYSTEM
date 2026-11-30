@@ -60,7 +60,7 @@ public class BandejaService {
     private static final String SQL = """
             with base as (
               select r.request_id, r.request_code, r.status, r.priority, r.required_date, r.created_at,
-                     r.requester_user_id, e.code as empresa, c.code as ceco_code, c.name as ceco_name,
+                     r.request_number, r.submitted_at, r.requester_user_id, e.code as empresa, c.code as ceco_code, c.name as ceco_name,
                      u.display_name as solicitante
                 from requerimiento r
                 join empresa e on e.company_id = r.company_id
@@ -258,6 +258,12 @@ public class BandejaService {
             new DefVista("cerrados", "Cerrados"));
 
     public BandejaDto bandeja(String vista, String empresa, String q, int pagina, UsuarioPrincipal principal) {
+        return bandeja(vista, empresa, q, null, pagina, principal);
+    }
+
+    /** @param orden numero (por defecto), emision, requerida, prioridad o ceco (DEC-L105). */
+    public BandejaDto bandeja(String vista, String empresa, String q, String orden, int pagina,
+                              UsuarioPrincipal principal) {
         boolean gestor = principal.tieneAlgunRol(Roles.LOGISTICA, Roles.ADMIN);
         List<DefVista> defs = gestor ? VISTAS_GESTOR : VISTAS_SOLICITANTE;
         String vistaActiva = defs.stream().map(DefVista::id).filter(v -> v.equals(vista)).findFirst()
@@ -289,7 +295,7 @@ public class BandejaService {
 
         List<Registro> filtrados = todos.stream()
                 .filter(porEmpresa).filter(porBusqueda).filter(r -> r.vistas().contains(vistaActiva))
-                .sorted(orden("cerrados".equals(vistaActiva), hoy))
+                .sorted(ordenElegido(orden, hoy))
                 .toList();
         int pag = Math.max(pagina, 0);
         List<BandejaDto.Fila> filas = filtrados.stream()
@@ -378,6 +384,30 @@ public class BandejaService {
         }
         // Aprobado sin nada pendiente registrado: queda a la vista en el primer tramo para revisarlo.
         return ETAPA_ABASTECIMIENTO;
+    }
+
+    /**
+     * Orden de la lista (DEC-L105): por defecto el numero de requerimiento, el mas
+     * reciente arriba; los borradores (sin numero) primero. "requerida" es el orden
+     * de trabajo anterior: vencidos, prioridad y fecha requerida.
+     */
+    private static Comparator<Registro> ordenElegido(String orden, LocalDate hoy) {
+        Comparator<Registro> recientes = Comparator.comparing(
+                (Registro r) -> r.fila().createdAt(), Comparator.nullsLast(Comparator.reverseOrder()));
+        return switch (orden == null ? "" : orden) {
+            case "emision" -> Comparator.comparing((Registro r) -> r.fila().submittedAt(),
+                    Comparator.nullsFirst(Comparator.reverseOrder())).thenComparing(recientes);
+            case "requerida" -> orden(false, hoy);
+            case "prioridad" -> Comparator.comparing((Registro r) -> PESO_PRIORIDAD.getOrDefault(r.fila().priority(), 3))
+                    .thenComparing(r -> r.fila().requiredDate(), Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(recientes);
+            case "ceco" -> Comparator.comparing((Registro r) -> Objects.toString(r.fila().cecoCode(), ""))
+                    .thenComparing(r -> r.fila().numero(), Comparator.nullsFirst(Comparator.reverseOrder()));
+            default -> Comparator.comparing((Registro r) -> r.fila().numero(),
+                            Comparator.nullsFirst(Comparator.reverseOrder()))
+                    .thenComparing(r -> r.fila().empresaCode(), Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(recientes);
+        };
     }
 
     private static Comparator<Registro> orden(boolean cerrados, LocalDate hoy) {
@@ -505,6 +535,7 @@ public class BandejaService {
                 id, rs.getString("request_code"), rs.getString("empresa"), rs.getString("ceco_code"),
                 rs.getString("ceco_name"), requester, rs.getString("solicitante"), rs.getString("priority"), status,
                 rs.getObject("required_date", LocalDate.class), rs.getObject("created_at", OffsetDateTime.class),
+                rs.getObject("request_number", Integer.class), rs.getObject("submitted_at", OffsetDateTime.class),
                 rs.getInt("items_count"), rs.getInt("entregados"), rs.getString("resumen"),
                 new BandejaDto.Avance(redondear(entregado), redondear(camino), redondear(listo), redondear(compra)),
                 acciones, new BandejaDto.Tablero(etapa, preparacion, observado));

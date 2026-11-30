@@ -21,5 +21,9 @@ public record SolicitudProductoDto(
         String justificacion,
         String posibleDuplicado,
         String comentarioRevision,
-        String skuGenerado) {
+        String skuGenerado,
+        /** DEC-L107: el REQ desde el que se pidio y la cantidad, si los tiene. */
+        UUID requestId,
+        String requerimiento,
+        java.math.BigDecimal cantidad) {
 }

@@ -41,6 +41,9 @@ public record BandejaDto(
             String status,
             LocalDate requiredDate,
             OffsetDateTime createdAt,
+            /** DEC-L105: correlativo por empresa y fecha de emision (primer envio); null en borrador. */
+            Integer numero,
+            OffsetDateTime submittedAt,
             int itemsCount,
             int itemsEntregados,
             String resumenItems,

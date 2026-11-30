@@ -5,6 +5,75 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L109 — Corte de numeración de requerimientos desde la pantalla (2026-11-30, v0.83.0).**
+  En vez de fijar en la migración el último número del sistema anterior, Logística lo escribe en
+  Requerimientos › «…» › Numeración de requerimientos (LOGISTICA/ADMIN, `CorteNumeracionService`,
+  `GET/PUT /api/requerimientos/numeracion`). Hasta el corte cada empresa numera en forma provisional
+  desde 1 (`empresa.request_number_cut_at` null). **Corte** (la primera vez): lo ya enviado se
+  renumera desde el número escrito, en el mismo orden (se desplaza primero para no chocar con el
+  índice único) y se vacía el archivo de sus REQ en el repositorio para volver a archivarlos con el
+  código nuevo. **Después** el número solo sube (salta números, nunca uno ya usado). Cada cambio pide
+  motivo y queda en `log_cambios` (`CORTE_NUMERACION_REQ` / `SALTO_NUMERACION_REQ`); la operación
+  bloquea la fila de la empresa igual que `NumeracionRequerimiento.asignar`. Con más de 9999 el código
+  crece (`REQ-10000-TDEM`), no se recorta.
+- **DEC-L108 — Caja chica: detalle por OCR y OC de sustento F-LOG-09 (2026-11-30, v0.86.0).**
+  Con la factura real de la observación (FPP1-008481) el OCR no leía ninguna línea. Causas: la imagen
+  era chica (750 px) y se perdían los puntos decimales; la factura trae V/U, P/U e importe (tres
+  montos) y descripciones en dos renglones; y las tres pasadas del OCR se juntaban. Ahora
+  `OcrExtractor.paraOcr` agranda las imágenes de menos de 1600 px a ~2400 px y pone fondo blanco a las
+  transparentes (también ayuda a las cotizaciones); `ComprobanteOcrParser` lee cada pasada por separado
+  y se queda con la que cuadra con el total (o la de más líneas), acepta la fila de tres montos
+  (cantidad × P/U con IGV, o × V/U) y une el renglón de arriba a la descripción. Además, la fecha es
+  la de «FECHA DE EMISIÓN» (antes podía tomar la de vencimiento por «GUÍA DE REMISIÓN»), y el
+  proveedor reconoce la razón social escrita completa («SOCIEDAD ANÓNIMA CERRADA»). Sigue pre-llenando
+  solo lo que cuadra (DEC-L095). **Sustento**: cada compra tiene su **OC de caja chica** en el formato
+  F-LOG-09 de la orden de compra (`GET /api/caja-chica/compras/{id}/pdf`,
+  `DocumentosService.ordenCajaChica`): empresa del CECO, proveedor, comprobante, líneas, total con el
+  IGV desglosado si es factura y la firma de quien compró (su firma de Administración); sin condiciones
+  para el proveedor. La ven quien la registró, Logística, Gerencia, Admin y el aprobador del CECO
+  (`CompraCajaChicaService.ver`). Se archiva en el repositorio (`ORDEN_CAJA_CHICA`, y otra vez si se anula).
+- **DEC-L107 — La solicitud de alta de producto queda vinculada al requerimiento (2026-11-30, v0.85.0).**
+  La solicitud SMP pedida desde la pantalla del requerimiento entra a «Tu pedido» como «Por dar de alta»
+  con su cantidad y, al guardar el REQ, queda vinculada (`solicitud_maestro_producto.request_id`,
+  `requested_qty`; `CrearRequerimientoRequest.solicitudes`, `SolicitudesAltaRequerimiento`). El REQ
+  necesita igual al menos un producto del catálogo. Al aprobarla, Logística puede corregir el atributo
+  (talla, color…) y el SKU nuevo **entra como ítem** del REQ (`request_item_id`): si el REQ aún no se
+  aprueba, solo se agrega; si ya está aprobado (EN_ATENCION o PARCIAL), ese ítem reserva stock y genera
+  su necesidad (`reservarDisponible`/`generarNecesidades` por ítems); si ya se cerró o se rechazó, no se
+  agrega. Avisos en la campana: a todo LOGISTICA al llegar una solicitud (`PRODUCTO_SOLICITADO`, lleva a
+  Catálogo › Solicitudes de alta) y al solicitante con la decisión. El código SMP se toma con un candado
+  (antes `count+1` podía repetirse).
+- **DEC-L106 — Logística devuelve un requerimiento aprobado para corregirlo (2026-11-30, v0.84.0).**
+  Un REQ aprobado puede necesitar otra cantidad o tener un artículo equivocado (un proyecto TDEM que
+  pidió la camisa con logo GOYDEL). Solo LOGISTICA/ADMIN, con motivo, lo **devuelve**
+  (`POST /api/requerimientos/{id}/devolver`, `DevolucionRequerimientoService`): pasa de EN_ATENCION a
+  OBSERVADO, se **borran** sus reservas de stock y sus necesidades de compra (lo que estaba en el
+  consolidado ABIERTO se descuenta; si queda vacío y sin otros REQ, se anula) y se deja una fila de
+  aprobación OBSERVADA con el motivo (comentario `DEVUELTO_POR_LOGISTICA`, el Tracking la muestra como
+  «Devuelto para corregir»). Se audita (`DEVOLVER`) y el solicitante recibe el aviso en la campana.
+  El solicitante o Logística corrigen y lo reenvían: vuelve a aprobación y al aprobarse reserva y
+  compra de nuevo; conserva su número (DEC-L105). Solo mientras nada se movió: sin nota de inventario
+  ni salida (aunque anulada), sin recepción directa, sin caja chica y con su compra aún en un
+  consolidado ABIERTO; si no, el mensaje dice qué lo impide. Se borran (no se anulan) porque la
+  edición reemplaza los ítems del REQ. El repositorio archiva cada aprobación (APROBADO, APROBADO-2…).
+- **DEC-L105 — Correlativo del requerimiento, orden de la lista y PDF F-LOG-02 v3 (2026-11-30, v0.83.0).**
+  Observaciones de Logística (Daysi) tras la validación. **Número**: `REQ-0730-TDEM`, correlativo
+  por empresa (nombre corto TDEM/GOYDEL/METRIN) que continúa la numeración del sistema anterior
+  (`empresa.request_number_start`). Se asigna al **primer envío** a aprobación
+  (`NumeracionRequerimiento.asignar`, bloquea la fila de la empresa); un borrador lleva un código
+  provisional `BOR-TDEM-XXXXXX` y no consume número, así la secuencia no tiene huecos (los
+  borradores de presupuesto tampoco). Observar y reenviar conserva el número. V58 renumeró lo ya
+  enviado en orden de envío. **Lista**: por defecto por número (el más reciente arriba), con
+  «Ordenar» por fecha de emisión, fecha requerida (el orden anterior), prioridad o CECO (`?orden=`);
+  la fila muestra la fecha de emisión. **PDF**: igual al formato controlado F-LOG-02 v3 (19/06/2025)
+  que se presenta en auditoría (`PdfRequerimiento` sobre `HojaPdf`): datos del solicitante
+  (teléfono = `usuario.phone`, que edita ADMIN; dirección de llegada = el punto de entrega del
+  CECO; aprobado por y fecha), detalle del producto con cantidad a 2 decimales y **valor unitario =
+  precio de venta interno sin IGV** de la empresa del REQ, congelado al enviar
+  (`requerimiento_item.unit_value_snapshot`; nunca el costo de compra), total sin IGV, cantidad de
+  ítems, modalidad de envío (la del primer envío; si no hay, terrestre normal) y especificaciones
+  adicionales (propósito, justificación, fecha requerida y requisito u observación por ítem) con la
+  nota final del formato. Las etiquetas de los PDF llevan tildes (`Etiquetas.legible`).
 - **DEC-L104 — Reporte de observaciones sobre el esqueleto de la pantalla (2026-11-27, v0.82.0).**
   Tras la reunión de validación, los usuarios reportan desde la misma app. Un botón fijo «Reportar»
   (abajo a la derecha, en todas las pantallas con sesión, diferido como DEC-L051) activa el **modo

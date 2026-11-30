@@ -28,7 +28,13 @@ public final class ComprobanteOcrParser {
     private static final Pattern FECHA = Pattern.compile("(?<!\\d)(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4}|\\d{2})(?!\\d)");
     private static final Pattern FECHA_ISO = Pattern.compile("(?<!\\d)(\\d{4})-(\\d{2})-(\\d{2})(?!\\d)");
     private static final Pattern SUFIJO_EMPRESA = Pattern.compile(
-            "\\b(S\\.?\\s?A\\.?\\s?C\\.?|S\\.?\\s?R\\.?\\s?L\\.?|E\\.?\\s?I\\.?\\s?R\\.?\\s?L\\.?|S\\.?\\s?A\\.?\\s?A\\.?|S\\.\\s?A\\.)(?![A-Z])");
+            "\\b(S\\.?\\s?A\\.?\\s?C\\.?|S\\.?\\s?R\\.?\\s?L\\.?|E\\.?\\s?I\\.?\\s?R\\.?\\s?L\\.?|S\\.?\\s?A\\.?\\s?A\\.?|S\\.\\s?A\\.)(?![A-Z])"
+                    // DEC-L108: tambien escrito completo ("SOCIEDAD ANONIMA CERRADA").
+                    + "|\\bSOCIEDAD\\s+(ANONIMA|COMERCIAL)\\b|\\bRESPONSABILIDAD\\s+LIMITADA\\b");
+    // La columna del membrete con el tipo de comprobante cae en la misma linea que el nombre.
+    private static final String COLA_COMPROBANTE = "(?i)\\s+(FACTURA|BOLETA)?\\s*ELECTR[A-ZÓO ]{0,6}NICA\\s*$";
+    // "FECHA DE EMISION" (no "GUIA DE REMISION").
+    private static final Pattern ETIQUETA_EMISION = Pattern.compile("FECHA\\W*(?:DE\\W*)?EMISION");
     private static final Pattern MONTO = Pattern.compile("(\\d{1,3}(?:[.,]\\d{3})*[.,]\\d{2})(?!\\d)");
     private static final Pattern TOTAL_EXPLICITO = Pattern.compile("IMPORTE\\s+TOTAL|TOTAL\\s+A\\s+PAGAR|TOTAL\\s+VENTA|PRECIO\\s+TOTAL");
     private static final Pattern TOTAL = Pattern.compile("(?<!SUB)(?<!SUB )(?<!SUB-)\\bTOTAL\\b");
@@ -49,6 +55,13 @@ public final class ComprobanteOcrParser {
             "^\\s*(?:\\d{1,3}[.)]?\\s+)??" + CANT + "\\s+" + UNIDAD + "(.*?[A-Z].*?)\\s+(?:S/\\s*)?" + NUM + "\\s+(?:S/\\s*)?" + NUM + "\\s*$");
     private static final Pattern LINEA_DESC_PRIMERO = Pattern.compile(
             "^\\s*(.*?[A-Z].*?)\\s+" + CANT + "\\s+" + UNIDAD + "(?:S/\\s*)?" + NUM + "\\s+(?:S/\\s*)?" + NUM + "\\s*$");
+    // Facturas con valor y precio unitario (sin y con IGV) antes del importe (DEC-L108):
+    // "6 NIU 47002 COMBA DE 04 LIBRAS TRUPER. 27.119 32.000 192.00". Tolera el ruido del
+    // OCR antes de la cantidad y en la unidad ("A 6 -- NIU_").
+    private static final Pattern LINEA_TRES_MONTOS = Pattern.compile(
+            "^\\W*(?:[A-Z]{1,2}\\W+)?(\\d{1,5})\\W+(?:[A-Z]{1,4}\\W*\\s+)?(.*?[A-Z].*?)\\s+(?:S/\\s*)?" + NUM
+                    + "\\s+(?:S/\\s*)?" + NUM + "\\s+(?:S/\\s*)?" + NUM + "\\s*$");
+    private static final Pattern HAY_MONTO = Pattern.compile("\\d[.,]\\d{2}");
     private static final Set<String> NO_ES_LINEA = Set.of("TOTAL", "IGV", "GRAVAD", "SUBTOTAL", "SUB TOTAL", "DESCUENTO",
             "RUC", "FECHA", "VUELTO", "EFECTIVO", "REDONDEO");
     private static final BigDecimal IGV = new BigDecimal("1.18");
@@ -172,6 +185,7 @@ public final class ComprobanteOcrParser {
             String limpia = original.trim()
                     .replaceFirst("(?i)^(raz[oó]n\\s+social|emisor|proveedor)\\s*:?\\s*", "")
                     .replaceFirst("(?i)\\s*-?\\s*R\\.?U\\.?C\\.?.*$", "")
+                    .replaceFirst(COLA_COMPROBANTE, "").replace("£", "&")
                     .replaceAll("\\s+", " ").trim();
             if (limpia.chars().filter(Character::isLetter).count() < 4) continue;
             return recortar(limpia);
@@ -185,12 +199,13 @@ public final class ComprobanteOcrParser {
 
     /** La fecha junto a "emision"; si no la hay, la primera fecha valida. Nunca una futura. */
     static LocalDate fecha(String t, LocalDate hoy) {
-        int emision = t.indexOf("EMISION");
-        if (emision >= 0) {
-            LocalDate f = primeraFecha(t.substring(emision, Math.min(t.length(), emision + 60)), hoy);
+        Matcher emision = ETIQUETA_EMISION.matcher(t);
+        while (emision.find()) {
+            LocalDate f = primeraFecha(t.substring(emision.end(), Math.min(t.length(), emision.end() + 60)), hoy);
             if (f != null) return f;
         }
-        LocalDate f = primeraFecha(t, hoy);
+        // Sin etiqueta legible: la primera fecha que no sea la de vencimiento (DEC-L108).
+        LocalDate f = primeraFecha(t.replaceAll("VENC[^\\n]{0,40}", " "), hoy);
         if (f != null) return f;
         // "FECHA 15092025": el OCR se comio las barras.
         Matcher m = FECHA_COMPACTA.matcher(t);
@@ -259,16 +274,44 @@ public final class ComprobanteOcrParser {
      * suman el total, se devuelven con IGV (en la caja chica se registra lo pagado).
      */
     static List<LecturaComprobanteDto.Linea> lineas(String t, BigDecimal total) {
+        // DEC-L108: el texto trae varias lecturas (separadas por \f); juntarlas repetia
+        // lineas y la suma no cuadraba. Se lee cada una y se queda la que mejor cuadra.
+        List<LecturaComprobanteDto.Linea> mejor = List.of();
+        boolean mejorCuadra = false;
+        for (String lectura : t.split("\f")) {
+            List<LecturaComprobanteDto.Linea> l = lineasDeUnaLectura(lectura, total);
+            boolean cuadra = total != null && !l.isEmpty() && suma(l).subtract(total).abs().compareTo(new BigDecimal("0.05")) <= 0;
+            if ((cuadra && !mejorCuadra) || (cuadra == mejorCuadra && l.size() > mejor.size())) {
+                mejor = l;
+                mejorCuadra = cuadra;
+            }
+        }
+        return mejor;
+    }
+
+    private static List<LecturaComprobanteDto.Linea> lineasDeUnaLectura(String t, BigDecimal total) {
         List<LecturaComprobanteDto.Linea> out = new ArrayList<>();
+        String anterior = null;  // renglon de texto previo: primera parte de una descripcion partida
         for (String linea : t.split("\\r?\\n")) {
             if (out.size() >= MAX_LINEAS) break;
             String l = linea.trim().replaceAll("\\s+", " ");
-            if (l.length() < 6 || NO_ES_LINEA.stream().anyMatch(l::contains)) continue;
-            LecturaComprobanteDto.Linea leida = linea(LINEA_CANT_PRIMERO.matcher(l), 1, 2, 3, 4);
+            if (l.length() < 6 || NO_ES_LINEA.stream().anyMatch(l::contains)) {
+                anterior = null;
+                continue;
+            }
+            LecturaComprobanteDto.Linea leida = lineaTresMontos(l, anterior);
+            if (leida == null) {
+                leida = linea(LINEA_CANT_PRIMERO.matcher(l), 1, 2, 3, 4);
+            }
             if (leida == null) {
                 leida = linea(LINEA_DESC_PRIMERO.matcher(l), 2, 1, 3, 4);
             }
-            if (leida != null) out.add(leida);
+            if (leida != null) {
+                out.add(leida);
+                anterior = null;
+            } else {
+                anterior = HAY_MONTO.matcher(l).find() || l.contains(":") ? null : l;
+            }
         }
         if (out.isEmpty() || total == null) return out;
         BigDecimal suma = suma(out);
@@ -276,6 +319,40 @@ public final class ComprobanteOcrParser {
         List<LecturaComprobanteDto.Linea> conIgv = out.stream().map(x -> new LecturaComprobanteDto.Linea(x.descripcion(),
                 x.cantidad(), x.precioUnitario().multiply(IGV).setScale(2, RoundingMode.HALF_UP))).toList();
         return suma(conIgv).subtract(total).abs().compareTo(new BigDecimal("0.05")) <= 0 ? conIgv : out;
+    }
+
+    /**
+     * "CANT UM COD DESCRIPCION V/U P/U IMPORTE" (DEC-L108): vale si cantidad x P/U (con IGV)
+     * o cantidad x V/U da el importe. {@code anterior} es el renglon de arriba cuando la
+     * descripcion ocupa dos (el OCR deja la primera parte sola).
+     */
+    private static LecturaComprobanteDto.Linea lineaTresMontos(String l, String anterior) {
+        Matcher m = LINEA_TRES_MONTOS.matcher(l);
+        if (!m.matches()) return null;
+        BigDecimal cantidad = monto(m.group(1));
+        BigDecimal valor = monto(m.group(3));
+        BigDecimal precio = monto(m.group(4));
+        BigDecimal importe = monto(m.group(5));
+        if (cantidad == null || importe == null || cantidad.signum() <= 0) return null;
+        BigDecimal unitario = cuadra(cantidad, precio, importe) ? precio : cuadra(cantidad, valor, importe) ? valor : null;
+        if (unitario == null) return null;
+        String descripcion = m.group(2).replaceFirst("^\\W+", "")
+                // Codigo del proveedor al inicio ("652001", "E1-CD4Q", "77300/553").
+                .replaceFirst("^(?=\\S*\\d)\\S+\\W*\\s+(?=[A-Z])", "")
+                .trim();
+        if (anterior != null && anterior.chars().filter(Character::isLetter).count() >= 6) {
+            descripcion = anterior.replaceFirst("^\\W+", "").trim() + " " + descripcion;
+        }
+        if (descripcion.chars().filter(Character::isLetter).count() < 3) return null;
+        if (descripcion.length() > 300) descripcion = descripcion.substring(0, 300);
+        return new LecturaComprobanteDto.Linea(descripcion, cantidad.setScale(0, RoundingMode.HALF_UP),
+                unitario.setScale(2, RoundingMode.HALF_UP));
+    }
+
+    private static boolean cuadra(BigDecimal cantidad, BigDecimal unitario, BigDecimal importe) {
+        if (unitario == null || unitario.signum() <= 0) return false;
+        BigDecimal tolerancia = importe.multiply(new BigDecimal("0.01")).max(new BigDecimal("0.02"));
+        return cantidad.multiply(unitario).subtract(importe).abs().compareTo(tolerancia) <= 0;
     }
 
     private static LecturaComprobanteDto.Linea linea(Matcher m, int grupoCant, int grupoDesc, int grupoUnit, int grupoImporte) {

@@ -47,4 +47,8 @@ public class RequerimientoItem {
     /** DEC-L054: unidades sugeridas para la caja chica del proyecto (no apartan stock al aprobar). */
     @Column(name = "petty_cash_qty", nullable = false)
     private BigDecimal pettyCashQty = BigDecimal.ZERO;
+
+    /** DEC-L105: precio de venta interno (sin IGV) de la empresa del REQ, congelado al enviar. */
+    @Column(name = "unit_value_snapshot")
+    private BigDecimal unitValueSnapshot;
 }

@@ -23,11 +23,31 @@ public record CrearRequerimientoRequest(
         /** DEC-L054: sugerir comprar el faltante con la caja chica del proyecto. */
         Boolean cajaChicaSugerida,
         @Size(max = 300, message = "La nota de caja chica admite hasta 300 caracteres.")
-        String cajaChicaNota) {
+        String cajaChicaNota,
+        /**
+         * DEC-L107: solicitudes de alta (SMP) pedidas desde este REQ, con su cantidad; al
+         * aprobarse, el SKU entra al REQ. null = no se tocan (cliente anterior).
+         */
+        @Valid
+        List<SolicitudAlta> solicitudes) {
+
+    public record SolicitudAlta(
+            @NotNull(message = "Solicitud invalida.") UUID id,
+            @NotNull(message = "Indica la cantidad del producto por dar de alta.")
+            @jakarta.validation.constraints.Positive(message = "La cantidad debe ser mayor a cero.")
+            @jakarta.validation.constraints.Digits(integer = 9, fraction = 0, message = "La cantidad es entera.")
+            java.math.BigDecimal cantidad) {
+    }
+
+    public CrearRequerimientoRequest(UUID cecoId, String priority, String purpose, String justification,
+                                     LocalDate requiredDate, List<ItemRequerimientoRequest> items,
+                                     Boolean cajaChicaSugerida, String cajaChicaNota) {
+        this(cecoId, priority, purpose, justification, requiredDate, items, cajaChicaSugerida, cajaChicaNota, null);
+    }
 
     public CrearRequerimientoRequest(UUID cecoId, String priority, String purpose, String justification,
                                      LocalDate requiredDate, List<ItemRequerimientoRequest> items) {
-        this(cecoId, priority, purpose, justification, requiredDate, items, null, null);
+        this(cecoId, priority, purpose, justification, requiredDate, items, null, null, null);
     }
 
     private boolean algunoConCajaChica() {

@@ -154,8 +154,10 @@ class DocumentosYCargaMasivaTest {
 
 		// --- PDFs (RF-038/082/083) ---
 		String req = texto(documentosService.requerimiento(f.requestId, solicitante).contenido());
-		assertTrue(req.contains("REQUERIMIENTO") && req.contains("REQ-TEST-DOC") && req.contains("AC01001-00"), req);
-		assertTrue(req.contains("PLT-REQ v1") && req.contains("Página 1 de 1"), req);
+		assertTrue(req.contains("ATENCIÓN DE REQUERIMIENTO") && req.contains("REQ-TEST-DOC") && req.contains("AC01001-00"), req);
+		// F-LOG-02 v3 (DEC-L105): codigo del formato, cantidades con 2 decimales y la modalidad del envio.
+		assertTrue(req.contains("F-LOG-02") && req.contains("19/06/2025") && req.contains("10.00"), req);
+		assertTrue(req.contains("AGENCIA") && req.contains("Una vez aprobado"), req);
 
 		String rfq = texto(documentosService.rfq(f.rfqId, null, logistica).contenido());
 		assertTrue(rfq.contains("SOLICITUD DE COTIZACIÓN") && rfq.contains("RFQ-TEST-DOC") && rfq.contains("20111222333"), rfq);

@@ -12,7 +12,11 @@ export interface Notificacion {
     | "REQ_PARCIAL"
     | "REQ_COMPLETO"
     | "DESPACHO_ENVIADO"
-    | "RECEPCION_REGISTRADA";
+    | "RECEPCION_REGISTRADA"
+    /** DEC-L107: solicitudes de alta de producto. */
+    | "PRODUCTO_SOLICITADO"
+    | "PRODUCTO_APROBADO"
+    | "PRODUCTO_RECHAZADO";
   titulo: string;
   detalle: string | null;
   creadaEn: string;

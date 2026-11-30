@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, PackagePlus } from "lucide-react";
 import { aprobarSolicitudProducto, rechazarSolicitudProducto } from "../../api/maestro";
-import type { Clasificacion, SolicitudProducto } from "../../api/types";
+import type { Clasificacion, SolicitudProducto, TipoAtributo } from "../../api/types";
 import Alert from "../ui/Alert";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
@@ -9,7 +9,7 @@ import { Card } from "../ui/Card";
 import EmptyState from "../ui/EmptyState";
 import Field, { inputClass } from "../ui/Field";
 import { SelectorFamilia, SelectorUnidad } from "./SelectoresMaestro";
-import { ETIQUETA_ATRIBUTO } from "./atributos";
+import { codigoAtributo, ETIQUETA_ATRIBUTO } from "./atributos";
 
 export const PENDIENTE = "PENDIENTE_APROBACION_LOGISTICA";
 
@@ -85,6 +85,9 @@ function Pendiente({
   const [nombre, setNombre] = useState(s.nombre);
   const [familyId, setFamilyId] = useState(s.familyId);
   const [uomId, setUomId] = useState(s.uomId);
+  // DEC-L107: el atributo que pidio el solicitante viaja al SKU; Logistica lo puede corregir.
+  const [atributoTipo, setAtributoTipo] = useState<TipoAtributo>(s.atributoTipo ?? "TALLA");
+  const [atributoValor, setAtributoValor] = useState(s.atributoValor ?? "");
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -109,6 +112,12 @@ function Pendiente({
           <p className="mt-0.5 text-xs text-slate-500">
             <span className="font-mono">{s.codigo}</span> · {s.solicitante} ({s.empresaCode}) · {fmtFecha(s.solicitadaEn)}
           </p>
+          {s.requerimiento && (
+            <p className="mt-0.5 text-xs text-brand-700">
+              Para <span className="font-mono">{s.requerimiento}</span>
+              {s.cantidad != null && ` · ${s.cantidad} ${s.unidad}`}
+            </p>
+          )}
         </div>
         {modo === "ver" && (
           <div className="flex gap-2">
@@ -157,7 +166,7 @@ function Pendiente({
       )}
 
       {modo === "aprobar" && (
-        <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[2fr_1fr_1fr_1.4fr]">
           <Field label="Nombre del producto" required>
             <input value={nombre} onChange={(e) => setNombre(e.target.value)} className={`${inputClass} w-full`} />
           </Field>
@@ -167,11 +176,52 @@ function Pendiente({
           <Field label="Unidad" required>
             <SelectorUnidad clasificacion={clasificacion} value={uomId} onChange={setUomId} />
           </Field>
-          <div className="flex gap-2 sm:col-span-3">
+          <Field
+            label="Atributo"
+            hint={
+              atributoValor.trim() && codigoAtributo(atributoTipo, atributoValor)
+                ? `Variante: SKU-${codigoAtributo(atributoTipo, atributoValor)}`
+                : undefined
+            }
+          >
+            <div className="flex gap-1.5">
+              <select
+                value={atributoTipo}
+                onChange={(e) => setAtributoTipo(e.target.value as TipoAtributo)}
+                aria-label="Tipo de atributo"
+                className={`${inputClass} w-auto`}
+              >
+                {(Object.keys(ETIQUETA_ATRIBUTO) as TipoAtributo[]).map((t) => (
+                  <option key={t} value={t}>
+                    {ETIQUETA_ATRIBUTO[t]}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={atributoValor}
+                onChange={(e) => setAtributoValor(e.target.value)}
+                placeholder="Sin atributo"
+                aria-label="Valor del atributo"
+                className={`${inputClass} min-w-0 flex-1`}
+              />
+            </div>
+          </Field>
+          <div className="flex gap-2 sm:col-span-4">
             <Button
               size="sm"
               loading={guardando}
-              onClick={() => ejecutar(() => aprobarSolicitudProducto(s.id, familyId, nombre, uomId))}
+              onClick={() =>
+                ejecutar(() =>
+                  aprobarSolicitudProducto(
+                    s.id,
+                    familyId,
+                    nombre,
+                    uomId,
+                    atributoValor.trim() ? atributoTipo : null,
+                    atributoValor,
+                  ),
+                )
+              }
             >
               Crear SKU
             </Button>

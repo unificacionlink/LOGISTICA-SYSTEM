@@ -51,6 +51,10 @@ public class Usuario {
     @Column(name = "cargo")
     private String cargo;
 
+    /** Telefono de contacto (F-LOG-02, DEC-L105); lo edita ADMIN. */
+    @Column(name = "phone")
+    private String phone;
+
     @Column(name = "source_synced_at")
     private Instant sourceSyncedAt;
 

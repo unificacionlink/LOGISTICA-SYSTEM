@@ -49,9 +49,23 @@ export function crearSolicitudProducto(input: CrearSolicitudInput) {
   return http.post<SolicitudProducto>("/api/maestro/solicitudes", input);
 }
 
-export function aprobarSolicitudProducto(id: string, familyId: string, nombre: string, uomId: string) {
+/** DEC-L107: atributoValor vacío = sin atributo; el SKU entra al REQ desde el que se pidió. */
+export function aprobarSolicitudProducto(
+  id: string,
+  familyId: string,
+  nombre: string,
+  uomId: string,
+  atributoTipo: string | null,
+  atributoValor: string,
+) {
   return luegoInvalidar(
-    http.post<SolicitudProducto>(`/api/maestro/solicitudes/${id}/aprobar`, { familyId, nombre, uomId }),
+    http.post<SolicitudProducto>(`/api/maestro/solicitudes/${id}/aprobar`, {
+      familyId,
+      nombre,
+      uomId,
+      atributoTipo,
+      atributoValor: atributoValor.trim(),
+    }),
     "catalogo",
     "clasificacion",
   );

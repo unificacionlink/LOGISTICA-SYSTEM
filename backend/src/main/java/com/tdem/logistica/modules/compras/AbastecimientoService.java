@@ -125,6 +125,12 @@ public class AbastecimientoService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void generarNecesidades(Requerimiento r) {
+        generarNecesidades(r, null);
+    }
+
+    /** Igual, solo para {@code soloItems} (null = todos): un item agregado a un REQ aprobado (DEC-L107). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void generarNecesidades(Requerimiento r, java.util.Set<UUID> soloItems) {
         // Lo cubierto por stock de todos los items, una vez.
         Map<UUID, BigDecimal> cubierto = new HashMap<>();
         for (Object[] fila : reservaStockRepository.sumarCubiertoPorStockPorRequerimiento(r.getRequestId())) {
@@ -133,6 +139,9 @@ public class AbastecimientoService {
         List<NecesidadCompra> nuevas = new ArrayList<>();
         List<NecesidadCompra> aConsolidar = new ArrayList<>();
         for (RequerimientoItem item : requerimientoItemRepository.findByRequerimiento(r.getRequestId())) {
+            if (soloItems != null && !soloItems.contains(item.getRequestItemId())) {
+                continue;
+            }
             // DEC-L054: las unidades que el solicitante sugirio para la caja chica del
             // proyecto van aparte, por decidir; el resto sigue la via normal.
             BigDecimal cajaChica = item.getPettyCashQty().min(item.getQtyRequested());

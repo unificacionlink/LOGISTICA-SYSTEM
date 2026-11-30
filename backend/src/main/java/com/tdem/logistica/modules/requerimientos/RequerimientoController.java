@@ -23,9 +23,14 @@ public class RequerimientoController {
     private final RequerimientoService service;
     private final BandejaService bandeja;
     private final ResumenSolicitanteService resumen;
+    private final DevolucionRequerimientoService devolucion;
+    private final CorteNumeracionService numeracion;
 
     public RequerimientoController(RequerimientoService service, BandejaService bandeja,
-                                   ResumenSolicitanteService resumen) {
+                                   ResumenSolicitanteService resumen, DevolucionRequerimientoService devolucion,
+                                   CorteNumeracionService numeracion) {
+        this.devolucion = devolucion;
+        this.numeracion = numeracion;
         this.service = service;
         this.bandeja = bandeja;
         this.resumen = resumen;
@@ -56,9 +61,10 @@ public class RequerimientoController {
             @RequestParam(required = false) String vista,
             @RequestParam(required = false) String empresa,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String orden,
             @RequestParam(defaultValue = "0") int pagina,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
-        return ApiResponse.ok(bandeja.bandeja(vista, empresa, q, pagina, principal));
+        return ApiResponse.ok(bandeja.bandeja(vista, empresa, q, orden, pagina, principal));
     }
 
     /** Avance por producto: listo, en compra, recibido, despachado y entregado (DEC-L048). */
@@ -110,6 +116,39 @@ public class RequerimientoController {
 
     /** Justificacion de la excepcion presupuestal (DEC-L038); opcional. */
     public record EnviarRequest(@Size(max = 1000) String justificacionPresupuestal) {
+    }
+
+    public record DevolverRequest(@jakarta.validation.constraints.NotBlank(message = "Indica el motivo.")
+                                  @jakarta.validation.constraints.Size(max = 500) String motivo) {
+    }
+
+    public record FijarNumeracionRequest(
+            @jakarta.validation.constraints.NotNull(message = "Indica el número.")
+            @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(999999) Integer numero,
+            @jakarta.validation.constraints.NotBlank(message = "Indica el motivo.") @Size(max = 500) String motivo) {
+    }
+
+    /** DEC-L109: numeracion de requerimientos por empresa (corte con el sistema anterior). */
+    @GetMapping("/numeracion")
+    public ApiResponse<List<CorteNumeracionService.EmpresaNumeracion>> numeracion(
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(numeracion.estado(principal));
+    }
+
+    @PutMapping("/numeracion/{empresa}")
+    public ApiResponse<CorteNumeracionService.EmpresaNumeracion> fijarNumeracion(
+            @PathVariable String empresa, @Valid @RequestBody FijarNumeracionRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(numeracion.fijar(empresa, request.numero(), request.motivo(), principal),
+                "Numeración actualizada.");
+    }
+
+    /** DEC-L106: Logistica devuelve un REQ aprobado para corregirlo; vuelve a aprobacion al reenviarlo. */
+    @PostMapping("/{id}/devolver")
+    public ApiResponse<com.tdem.logistica.modules.requerimientos.dto.RequerimientoDetalleDto> devolver(
+            @PathVariable UUID id, @jakarta.validation.Valid @RequestBody DevolverRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(devolucion.devolver(id, request.motivo(), principal), "Requerimiento devuelto para corregir.");
     }
 
     @PostMapping("/{id}/enviar")

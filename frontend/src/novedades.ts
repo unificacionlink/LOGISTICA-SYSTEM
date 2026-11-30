@@ -13,6 +13,44 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.86.0",
+    titulo: "Caja chica: lectura del detalle y orden de compra para la rendición",
+    cambios: [
+      "«Leer con OCR» ahora también llena lo comprado (descripción, cantidad y precio) cuando la factura se lee con claridad, y toma la fecha de emisión.",
+      "Cada compra de caja chica tiene su orden de compra en PDF (botón «OC»), con el formato de la empresa, para presentarla con la factura en la rendición.",
+    ],
+  },
+  {
+    version: "0.85.0",
+    titulo: "El producto nuevo que pides entra a tu requerimiento",
+    cambios: [
+      "Si pides el alta de un producto desde el requerimiento, queda en «Tu pedido» como «Por dar de alta»: indica cuántos necesitas.",
+      "Cuando Logística crea el producto, se agrega solo a tu requerimiento con esa cantidad, aunque ya esté aprobado.",
+      "Logística recibe un aviso en la campana cada vez que llega una solicitud de alta, y tú recibes la respuesta.",
+      "Al crear el producto, Logística ve la talla, color o modelo que pediste y puede corregirlo.",
+    ],
+  },
+  {
+    version: "0.84.0",
+    titulo: "Corregir un requerimiento ya aprobado",
+    cambios: [
+      "Logística puede devolver un requerimiento aprobado para corregirlo (menú «…» › «Devolver para corregir»), indicando el motivo.",
+      "El requerimiento queda observado: se corrige, se vuelve a enviar y pasa otra vez por aprobación, con el mismo número.",
+      "Solo se puede mientras no se haya despachado nada ni su compra esté en cotización u orden de compra.",
+    ],
+  },
+  {
+    version: "0.83.0",
+    titulo: "Requerimientos con número correlativo y formato F-LOG-02",
+    cambios: [
+      "Cada requerimiento recibe su número al enviarse (REQ-0730-TDEM), siguiendo la numeración de cada empresa; los borradores aún no tienen número.",
+      "Logística indica en Requerimientos › «…» › Numeración desde qué número sigue cada empresa (el siguiente al del sistema anterior); los requerimientos ya enviados toman su número desde ahí.",
+      "La lista se ordena por número, el más reciente arriba, y con «Ordenar» puedes verla por fecha de emisión, fecha requerida, prioridad o centro de costo.",
+      "El PDF del requerimiento sale con el formato F-LOG-02 versión 3: datos del solicitante, quién lo aprobó, valor unitario y total sin IGV, modalidad de envío y especificaciones adicionales.",
+      "El administrador registra el teléfono de cada usuario en su ficha; sale en el requerimiento.",
+    ],
+  },
+  {
     version: "0.82.0",
     titulo: "Reporta observaciones desde la pantalla",
     cambios: [

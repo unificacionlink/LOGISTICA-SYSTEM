@@ -95,9 +95,9 @@ export default memo(function FilaRequerimiento({
               {f.cecoNombre ?? "—"}
               {esGestor && f.solicitante && <span className="text-slate-400"> · {f.solicitante}</span>}
             </span>
-            {f.createdAt && (
-              <span className="shrink-0 text-slate-400">
-                <span className="text-slate-300">·</span> {creado(f.createdAt)}
+            {(f.submittedAt ?? f.createdAt) && (
+              <span className="shrink-0 text-slate-400" title={f.submittedAt ? "Fecha de emisión" : "Creado"}>
+                <span className="text-slate-300">·</span> {creado((f.submittedAt ?? f.createdAt) as string)}
               </span>
             )}
           </p>

@@ -42,6 +42,13 @@ public class DocumentosController {
         return descargar(service.orden(id, principal));
     }
 
+    /** OC de una compra por caja chica (formato F-LOG-09, DEC-L108). */
+    @GetMapping("/api/caja-chica/compras/{id}/pdf")
+    public ResponseEntity<byte[]> ordenCajaChica(@PathVariable UUID id,
+                                                 @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return descargar(service.ordenCajaChica(id, principal));
+    }
+
     /** F-LOG-08 (DEC-L102). */
     @GetMapping("/api/compras/ordenes/{id}/verificacion/pdf")
     public ResponseEntity<byte[]> verificacion(@PathVariable UUID id, @AuthenticationPrincipal UsuarioPrincipal principal) {

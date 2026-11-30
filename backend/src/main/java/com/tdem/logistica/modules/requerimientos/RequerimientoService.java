@@ -29,7 +29,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +45,6 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class RequerimientoService {
 
-    private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final ZoneId ZONA = ZoneId.of("America/Lima");
     private static final Set<String> ESTADOS_PROGRAMABLES = Set.of(
             EstadoRequerimiento.VERIFICACION_STOCK, EstadoRequerimiento.EN_ATENCION, EstadoRequerimiento.ATENCION_PARCIAL);
@@ -76,6 +74,8 @@ public class RequerimientoService {
     private final ControlPresupuestalService controlPresupuestal;
     private final StockService stockService;
     private final AvisosCorreo avisosCorreo;
+    private final NumeracionRequerimiento numeracion;
+    private final SolicitudesAltaRequerimiento solicitudesAlta;
 
     public RequerimientoService(
             RequerimientoRepository requerimientoRepository,
@@ -94,7 +94,11 @@ public class RequerimientoService {
             AmbitoAprobacion ambitoAprobacion,
             ControlPresupuestalService controlPresupuestal,
             StockService stockService,
-            AvisosCorreo avisosCorreo) {
+            AvisosCorreo avisosCorreo,
+            NumeracionRequerimiento numeracion,
+            SolicitudesAltaRequerimiento solicitudesAlta) {
+        this.numeracion = numeracion;
+        this.solicitudesAlta = solicitudesAlta;
         this.stockService = stockService;
         this.avisosCorreo = avisosCorreo;
         this.ambitoAprobacion = ambitoAprobacion;
@@ -176,7 +180,7 @@ public class RequerimientoService {
                     .orElse(null);
         }
         return new RequerimientoDetalleDto(RequerimientoMapper.toDto(r), items, pendingApprovalId, observacion,
-                controlPresupuestal.ultimo(id));
+                controlPresupuestal.ultimo(id), solicitudesAlta.deRequerimiento(id));
     }
 
     public CatalogoFormularioDto obtenerDatosFormulario(UsuarioPrincipal principal) {
@@ -379,6 +383,10 @@ public class RequerimientoService {
             item.setPettyCashQty(cajaChicaValida(request, itemReq, variante));
             requerimientoItemRepository.insertar(item);
         }
+        if (request.solicitudes() != null) {
+            requerimientoRepository.flush();
+            solicitudesAlta.vincular(r.getRequestId(), request.solicitudes(), principal);  // DEC-L107
+        }
 
         return RequerimientoMapper.toDto(r);
     }
@@ -445,6 +453,10 @@ public class RequerimientoService {
             item.setPettyCashQty(cajaChicaValida(request, itemReq, variante));
             requerimientoItemRepository.insertar(item);
         }
+        if (request.solicitudes() != null) {
+            requerimientoRepository.flush();
+            solicitudesAlta.vincular(r.getRequestId(), request.solicitudes(), principal);  // DEC-L107
+        }
 
         return RequerimientoMapper.toDto(r);
     }
@@ -484,7 +496,9 @@ public class RequerimientoService {
         // presupuestal: la fecha ubica al REQ en su semestre.
         r.setRequiredDate(fechaTentativa(r.getPriority(), r.getBudgetMonth() == null ? null : r.getRequiredDate()));
         r.setSubmittedAt(OffsetDateTime.now());
+        numeracion.asignar(r);
         requerimientoRepository.saveAndFlush(r);
+        numeracion.congelarValores(r.getRequestId(), r.getEmpresa().getCompanyId());
         controlPresupuestal.verificar(r.getRequestId(), justificacionPresupuestal, principal.userId());
 
         r.setStatus(EstadoRequerimiento.PENDIENTE_APROBACION);
@@ -574,12 +588,12 @@ public class RequerimientoService {
         return RequerimientoMapper.toDto(r);
     }
 
-    /** Codigo legible unico por empresa: REQ-<empresa>-<yyyyMMdd>-<sufijo>. */
-    /** Codigo nuevo de REQ; tambien lo usan los borradores generados desde un presupuesto. */
+    /**
+     * Codigo provisional de un borrador (tambien los que genera un presupuesto); el
+     * correlativo REQ-0730-TDEM se asigna al enviarlo (DEC-L105).
+     */
     public static String generarRequestCode(String empresaCode) {
-        String fecha = LocalDate.now(ZoneId.of("America/Lima")).format(YYYYMMDD);
-        String sufijo = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
-        return "REQ-" + empresaCode + "-" + fecha + "-" + sufijo;
+        return NumeracionRequerimiento.provisional(empresaCode);
     }
 
     private static String textoOpcional(String s) {

@@ -89,7 +89,7 @@ class AmbitoCecoTest {
 		RequerimientoDto req = requerimientos.crear(solicitud(goydel), solicitante);
 		assertEquals("GOYDELSAC", req.empresaCode());
 		assertNull(req.justification(), "sin justificacion");
-		assertTrue(req.code().startsWith("REQ-GOYDELSAC-"), req.code());
+		assertTrue(req.code().startsWith("BOR-GOYDEL-"), "borrador de GOYDEL (DEC-L105): " + req.code());
 
 		// Al editar no cambia de empresa.
 		assertThrows(ApiException.class, () -> requerimientos.actualizar(req.id(), solicitud(tdem1), solicitante));

@@ -5,6 +5,7 @@ import {
   anularCompraCajaChica,
   consolidadoCajaChica,
   descargarConsolidadoCajaChica,
+  descargarOrdenCajaChica,
   misComprasCajaChica,
   TIPOS_COMPROBANTE,
   type CompraModuloCajaChica,
@@ -189,6 +190,7 @@ function TablaCompras({
                       Factura <ExternalLink className="size-3.5" />
                     </a>
                   )}
+                  <BotonDescarga etiqueta="OC" descargar={() => descargarOrdenCajaChica(c.id, c.codigo)} />
                   {onAnular && !anulada && <MenuAcciones acciones={[{ label: "Anular", onClick: () => onAnular(c) }]} />}
                 </div>
               </td>

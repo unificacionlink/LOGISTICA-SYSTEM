@@ -10,6 +10,10 @@ import com.tdem.logistica.modules.almacen.DespachoService;
 import com.tdem.logistica.modules.compras.ComprasService;
 import com.tdem.logistica.modules.compras.EnlaceCotizacionService;
 import com.tdem.logistica.modules.requerimientos.RequerimientoService;
+import com.tdem.logistica.modules.requerimientos.SlaAtencion;
+import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDetalleDto;
+import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDto;
+import com.tdem.logistica.modules.requerimientos.dto.RequerimientoItemDto;
 import com.tdem.logistica.modules.tracking.TrackingService;
 import com.tdem.logistica.modules.identidad.EmpresaAdminService.TipoImagen;
 import com.tdem.logistica.repository.EmpresaRepository;
@@ -53,6 +57,7 @@ public class DocumentosService {
     private final VerificacionOcService verificaciones;
     private final FirmaUsuarioService firmas;
     private final UrlPublica url;
+    private final com.tdem.logistica.modules.cajachica.CompraCajaChicaService cajaChica;
 
     private static final Logger log = LoggerFactory.getLogger(DocumentosService.class);
 
@@ -60,7 +65,9 @@ public class DocumentosService {
                              ComprasService comprasService, DespachoService despachoService,
                              UsuarioRepository usuarioRepository, EnlaceCotizacionService enlaces,
                              EmpresaRepository empresaRepository, StorageClient storage, JdbcTemplate jdbc,
-                             VerificacionOcService verificaciones, FirmaUsuarioService firmas, UrlPublica url) {
+                             VerificacionOcService verificaciones, FirmaUsuarioService firmas, UrlPublica url,
+                             com.tdem.logistica.modules.cajachica.CompraCajaChicaService cajaChica) {
+        this.cajaChica = cajaChica;
         this.verificaciones = verificaciones;
         this.firmas = firmas;
         this.url = url;
@@ -75,9 +82,94 @@ public class DocumentosService {
         this.usuarioRepository = usuarioRepository;
     }
 
+    /** F-LOG-02 v3 (DEC-L105); obtener valida antes quien puede ver el REQ. */
     public Pdf requerimiento(UUID id, UsuarioPrincipal principal) {
         var d = requerimientoService.obtener(id, principal);
-        return new Pdf(d.requerimiento().code() + ".pdf", DocumentosPdf.requerimiento(d, pie(principal)));
+        return new Pdf(d.requerimiento().code() + ".pdf", PdfRequerimiento.generar(datosRequerimiento(d)));
+    }
+
+    private record ExtrasReq(String telefono, String aprobador, java.time.OffsetDateTime aprobadoEn, String direccion,
+                             String modalidad) {
+    }
+
+    private PdfRequerimiento.Datos datosRequerimiento(RequerimientoDetalleDto d) {
+        RequerimientoDto r = d.requerimiento();
+        Empresa e = empresaRepository.findByCode(r.empresaCode()).orElseThrow();
+        ExtrasReq x = jdbc.queryForObject("""
+                select u.phone,
+                       ap.display_name, a.decided_at,
+                       coalesce(nullif(r.delivery_address_snapshot, ''),
+                                (select concat_ws(', ', p.address, nullif(p.district, ''), nullif(p.province, ''),
+                                                  nullif(p.department, ''))
+                                   from punto_entrega p
+                                  where p.ceco_id = r.ceco_id and p.active
+                                  order by (p.point_type = 'CECO') desc, p.created_at limit 1)),
+                       (select en.delivery_mode from envio en where en.request_id = r.request_id
+                         order by en.created_at limit 1)
+                  from requerimiento r
+                  left join usuario u on u.user_id = r.requester_user_id
+                  left join lateral (select a.decided_by, a.decided_at from aprobacion a
+                                      where a.entity_type = 'REQUERIMIENTO' and a.entity_id = r.request_id
+                                        and a.status = 'APROBADO'
+                                      order by a.decided_at desc limit 1) a on true
+                  left join usuario ap on ap.user_id = a.decided_by
+                 where r.request_id = ?""",
+                (rs, n) -> new ExtrasReq(rs.getString(1), rs.getString(2),
+                        rs.getObject(3, java.time.OffsetDateTime.class), rs.getString(4), rs.getString(5)),
+                r.id());
+        // Valor unitario: el congelado al enviar; un borrador muestra el precio vigente.
+        java.util.Map<UUID, java.math.BigDecimal> valores = new java.util.HashMap<>();
+        jdbc.query("""
+                select i.request_item_id, coalesce(i.unit_value_snapshot, p.sale_price)
+                  from requerimiento_item i
+                  left join precio_venta_producto p on p.company_id = ? and p.product_id = i.product_id and p.active
+                 where i.request_id = ?""",
+                rs -> {
+                    valores.put(rs.getObject(1, UUID.class), rs.getBigDecimal(2));
+                }, e.getCompanyId(), r.id());
+
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        boolean conValor = false;
+        List<PdfRequerimiento.Linea> lineas = new ArrayList<>();
+        List<String> especificaciones = new ArrayList<>();
+        especificaciones.add("Propósito: " + Etiquetas.legible(r.purpose()) + "   ·   Fecha requerida: "
+                + fecha(r.requiredDate()));
+        if (r.justification() != null && !r.justification().isBlank()) {
+            especificaciones.add("Justificación: " + r.justification().trim());
+        }
+        for (RequerimientoItemDto i : d.items()) {
+            String codigo = i.codigoVariante() != null && !i.codigoVariante().isBlank() ? i.codigoVariante() : i.skuBase();
+            String descripcion = i.atributo() != null && !i.atributo().isBlank()
+                    ? i.nombreProducto() + " (" + i.atributo() + ")" : i.nombreProducto();
+            java.math.BigDecimal valor = valores.get(i.id());
+            if (valor != null) {
+                conValor = true;
+                total = total.add(valor.multiply(i.cantidad()));
+            }
+            lineas.add(new PdfRequerimiento.Linea(codigo, descripcion, cantidad(i.cantidad()), i.unidadMedida(),
+                    valor == null ? "" : cantidad(valor)));
+            String nota = String.join(" / ", java.util.stream.Stream.of(i.requisitoTecnico(), i.observacion())
+                    .filter(t -> t != null && !t.isBlank()).map(String::trim).toList());
+            if (!nota.isEmpty()) {
+                especificaciones.add(codigo + ": " + nota);
+            }
+        }
+        return new PdfRequerimiento.Datos(nombreCorto(e.getCode()), logo(e), r.code(), r.requesterNombre(),
+                x.telefono(), x.aprobador(), x.direccion(), r.cecoNombre(),
+                SlaAtencion.etiqueta(r.priority()).toUpperCase(java.util.Locale.ROOT),
+                fecha(r.submittedAt() != null ? r.submittedAt() : r.createdAt()),
+                Etiquetas.legible(r.status()).toUpperCase(java.util.Locale.ROOT),
+                fecha(x.aprobadoEn()), lineas, conValor ? cantidad(total) : "",
+                String.valueOf(lineas.size()), Etiquetas.modalidad(x.modalidad()), especificaciones);
+    }
+
+    private static String fecha(java.time.OffsetDateTime t) {
+        return t == null ? "" : t.atZoneSameInstant(java.time.ZoneId.of("America/Lima"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
+    private static String fecha(java.time.LocalDate f) {
+        return f == null ? "" : f.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
     public Pdf tracking(UUID requestId, UsuarioPrincipal principal) {
@@ -138,7 +230,7 @@ public class DocumentosService {
 
     /** "TDEMSRL" -> "TDEM", "GOYDELSAC" -> "GOYDEL": como la nombra el formato. */
     static String nombreCorto(String code) {
-        return code.replaceFirst("(SRL|SAC|SA)$", "");
+        return com.tdem.logistica.modules.requerimientos.NumeracionRequerimiento.nombreCorto(code);
     }
 
     /** El logo subido en Administracion; TDEM tiene ademas el del formato incluido en la aplicacion. */
@@ -166,6 +258,50 @@ public class DocumentosService {
             log.warn("No se pudo leer la imagen {} de {}: {}", tipo, e.getCode(), ex.getMessage());
             return null;
         }
+    }
+
+    // ---------------------------------------------------------------- OC de caja chica (DEC-L108)
+
+    /**
+     * Sustento de una compra por caja chica en el formato de la OC (F-LOG-09): la empresa del
+     * CECO, el proveedor del comprobante, lo comprado y la firma de quien lo compro. Los
+     * montos son los pagados (con IGV); se desglosa el IGV solo si es factura.
+     */
+    public Pdf ordenCajaChica(UUID id, UsuarioPrincipal principal) {
+        com.tdem.logistica.modules.cajachica.dto.CompraCajaChicaDto c = cajaChica.ver(id, principal);
+        Empresa e = empresaRepository.findByCode(c.empresaCode()).orElseThrow();
+        List<PdfOrdenCompra.Linea> lineas = c.lineas().stream()
+                .map(l -> new PdfOrdenCompra.Linea(l.sku() == null ? "-" : l.sku(), l.descripcion(), "UND",
+                        l.cantidad() == null ? "" : l.cantidad().stripTrailingZeros().toPlainString(),
+                        monto(l.precioUnitario()), monto(l.total())))
+                .toList();
+        boolean factura = "FACTURA".equals(c.tipoComprobante());
+        java.math.BigDecimal total = c.total();
+        java.math.BigDecimal valor = factura
+                ? total.divide(new java.math.BigDecimal("1.18"), 2, java.math.RoundingMode.HALF_UP) : total;
+        Usuario quien = usuarioRepository.findById(c.solicitanteId()).orElse(null);
+        String comprobante = Etiquetas.legible(c.tipoComprobante()) + " " + guion(c.serie()) + "-" + guion(c.numero());
+        boolean anulada = "ANULADA".equals(c.estado());
+        String fecha = c.fecha() == null ? "" : c.fecha().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        byte[] contenido = PdfOrdenCompra.generar(new PdfOrdenCompra.Datos(
+                c.codigo(), anulada ? "ANULADA" : "EMITIDA", !anulada,
+                nombreCorto(e.getCode()), e.getRuc(), e.getAddress(), e.getPhone(), logo(e),
+                c.proveedorNombre(), c.proveedorRuc(), fecha, "Entregado", null, null,
+                c.cecoCode() + " " + c.cecoNombre(), "Caja chica (contado)", "PEN", lineas,
+                monto(valor), factura ? "18%" : "NO AFECTO", monto(total.subtract(valor)), monto(total),
+                "Los precios unitarios incluyen IGV.", List.of(), List.of(),
+                anulada ? "Anulada: " + guion(c.motivoAnulacion()) : c.nota(), null, null, null,
+                new PdfOrdenCompra.CajaChica(comprobante, c.cecoCode() + " " + c.cecoNombre(), c.solicitante(),
+                        quien != null ? quien.getCargo() : null, anulada ? null : firmas.leer(c.solicitanteId()))));
+        return new Pdf("OC_" + c.codigo() + ".pdf", contenido);
+    }
+
+    private static String monto(java.math.BigDecimal n) {
+        return n == null ? "" : String.format(java.util.Locale.US, "%,.2f", n);
+    }
+
+    private static String guion(String s) {
+        return s == null || s.isBlank() ? "-" : s;
     }
 
     // ---------------------------------------------------------------- F-LOG-08 (DEC-L102)

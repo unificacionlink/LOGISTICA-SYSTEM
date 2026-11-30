@@ -7,7 +7,7 @@ import { ShoppingCart } from "lucide-react";
 import { decidirAprobacion } from "../api/aprobaciones";
 import { obtenerDetalleCompra } from "../api/compras";
 import { obtenerFormularioCajaChica } from "../api/cajachica";
-import { enviarRequerimiento, obtenerRequerimiento, programarEntrega } from "../api/requerimientos";
+import { devolverRequerimiento, enviarRequerimiento, obtenerRequerimiento, programarEntrega } from "../api/requerimientos";
 import type { FormularioCajaChica } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useRealtime } from "../realtime/useRealtime";
@@ -116,6 +116,27 @@ export default function RequerimientoDetalle() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  /** DEC-L106: vuelve a OBSERVADO; se corrige y se reenvia a aprobacion. */
+  async function onDevolver() {
+    if (!id) return;
+    const r = await confirmar({
+      titulo: "¿Devolver para corregir?",
+      mensaje: "Se liberan sus reservas y lo pendiente de compra. Se corrige y vuelve a aprobación.",
+      confirmar: "Devolver",
+      motivo: "Motivo",
+    });
+    if (!r) return;
+    setErrorEnvio(null);
+    const res = await devolverRequerimiento(id, r.motivo);
+    if (!res.ok || !res.result) {
+      setErrorEnvio(res.message);
+      return;
+    }
+    setDetalle(res.result);
+    setMsgEnvio(res.message);
+    invalidar("bandeja");
   }
 
   async function onDecidir(decision: "APROBADO" | "OBSERVADO" | "RECHAZADO") {
@@ -236,6 +257,7 @@ export default function RequerimientoDetalle() {
   const observado = requerimiento.status === "OBSERVADO";
   const puedeEnviar = (requerimiento.status === "BORRADOR" || observado) && (esDueno || esGestor);
   const puedeProgramar = esGestor && ESTADOS_PROGRAMABLES.includes(requerimiento.status);
+  const puedeDevolver = esGestor && requerimiento.status === "EN_ATENCION";
   // El backend solo envia pendingApprovalId a quien le toca decidir (DEC-L030).
   const puedeDecidir = requerimiento.status === "PENDIENTE_APROBACION" && !!pendingApprovalId;
   const mensajeCreacion = searchParams.get("msg");
@@ -256,6 +278,9 @@ export default function RequerimientoDetalle() {
           <>
             <BotonDescarga descargar={() => descargarPdfRequerimiento(requerimiento.id, requerimiento.code)} />
             <EstadoBadge estado={requerimiento.status} />
+            {puedeDevolver && (
+              <MenuAcciones acciones={[{ label: "Devolver para corregir", onClick: () => void onDevolver() }]} />
+            )}
           </>
         }
       />
@@ -263,6 +288,7 @@ export default function RequerimientoDetalle() {
       <div className="mb-4 flex flex-col gap-3">
         {mensajeCreacion && <Alert tone="good">{mensajeCreacion}</Alert>}
         {msgEnvio && <Alert tone="good">{msgEnvio}</Alert>}
+        {errorEnvio && !puedeEnviar && <Alert tone="danger">{errorEnvio}</Alert>}
         {msgDecision && <Alert tone="good">{msgDecision}</Alert>}
         {actualizadoEnVivo && !msgDecision && (
           <Alert tone="good">El estado de este requerimiento acaba de cambiar.</Alert>
@@ -485,6 +511,28 @@ export default function RequerimientoDetalle() {
                   </td>
                   <td className="col-flex px-5 py-2.5 text-slate-600" title={String(it.observacion ?? "—")}>
                     {it.observacion ?? "—"}
+                  </td>
+                </tr>
+              ))}
+              {/* DEC-L107: entran como item cuando Logistica crea el SKU. */}
+              {(detalle.solicitudesAlta ?? []).map((a) => (
+                <tr key={a.id} className="bg-brand-50/40">
+                  <td className="px-5 py-2.5 text-xs text-brand-700">{a.codigo}</td>
+                  <td className="col-flex px-5 py-2.5 text-slate-700" title={a.nombre}>
+                    {a.nombre}
+                    {a.atributo && <span className="text-slate-400"> · {a.atributo}</span>}
+                  </td>
+                  <td className="px-5 py-2.5 text-right tabular-nums text-slate-700">
+                    {a.cantidad ?? "—"} <span className="text-slate-400">{a.unidad}</span>
+                  </td>
+                  <td className="px-5 py-2.5 text-xs">
+                    {a.estado === "PENDIENTE_APROBACION_LOGISTICA" ? (
+                      <span className="text-brand-700">Por dar de alta</span>
+                    ) : a.estado === "RECHAZADO" ? (
+                      <span className="text-rose-700">Alta rechazada</span>
+                    ) : (
+                      <span className="text-slate-500">No se agregó</span>
+                    )}
                   </td>
                 </tr>
               ))}

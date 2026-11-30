@@ -27,6 +27,8 @@ export interface CrearRequerimientoInput {
   items: ItemInput[];
   /** DEC-L054: nota para Logistica sobre los productos marcados para caja chica. */
   cajaChicaNota?: string;
+  /** DEC-L107: solicitudes de alta pedidas desde este REQ, con su cantidad. */
+  solicitudes?: { id: string; cantidad: number }[];
 }
 
 export function listarRequerimientos() {
@@ -34,9 +36,10 @@ export function listarRequerimientos() {
 }
 
 /** Bandeja operativa (DEC-L048): vista, empresa, busqueda y pagina se resuelven en el servidor. */
-export function obtenerBandeja(p: { vista?: string; empresa?: string; q?: string; pagina?: number }) {
+export function obtenerBandeja(p: { vista?: string; empresa?: string; q?: string; orden?: string; pagina?: number }) {
   const qs = new URLSearchParams();
   if (p.vista) qs.set("vista", p.vista);
+  if (p.orden) qs.set("orden", p.orden);
   if (p.empresa) qs.set("empresa", p.empresa);
   if (p.q?.trim()) qs.set("q", p.q.trim());
   if (p.pagina) qs.set("pagina", String(p.pagina));
@@ -91,6 +94,11 @@ export function enviarRequerimiento(id: string, justificacionPresupuestal?: stri
   return http.post<Requerimiento>(`/api/requerimientos/${id}/enviar`, { justificacionPresupuestal });
 }
 
+/** DEC-L106: Logistica devuelve un REQ aprobado para corregirlo; vuelve a aprobacion al reenviarlo. */
+export function devolverRequerimiento(id: string, motivo: string) {
+  return http.post<RequerimientoDetalle>(`/api/requerimientos/${id}/devolver`, { motivo });
+}
+
 export function programarEntrega(id: string, fecha: string) {
   return http.put<Requerimiento>(`/api/requerimientos/${id}/programacion`, { fecha });
 }
@@ -114,4 +122,29 @@ export interface ResumenSolicitante {
 
 export function obtenerMiResumen() {
   return http.get<ResumenSolicitante>("/api/requerimientos/mi-resumen");
+}
+
+/** DEC-L109: numeracion de requerimientos por empresa (corte con el sistema anterior). */
+export interface NumeracionEmpresa {
+  empresa: string;
+  nombre: string;
+  corteHecho: boolean;
+  corteEn: string | null;
+  ultimo: number | null;
+  proximo: number;
+  enviados: number;
+}
+
+export function obtenerNumeracion() {
+  return http.get<NumeracionEmpresa[]>("/api/requerimientos/numeracion");
+}
+
+export function fijarNumeracion(empresa: string, numero: number, motivo: string) {
+  // El corte cambia los codigos de lo ya enviado: se vuelven a pedir las listas.
+  return luegoInvalidar(
+    http.put<NumeracionEmpresa>(`/api/requerimientos/numeracion/${empresa}`, { numero, motivo }),
+    "bandeja",
+    "tablero",
+    "req",
+  );
 }

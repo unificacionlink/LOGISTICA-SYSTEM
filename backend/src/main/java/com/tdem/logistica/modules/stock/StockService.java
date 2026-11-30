@@ -129,8 +129,18 @@ public class StockService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void reservarDisponible(Requerimiento r) {
+        reservarDisponible(r, null);
+    }
+
+    /**
+     * Igual, solo para {@code soloItems} (null = todos): un item que se agrega a un REQ ya
+     * aprobado, como el SKU de una solicitud de alta (DEC-L107).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reservarDisponible(Requerimiento r, java.util.Set<UUID> soloItems) {
         Almacen almacen = almacenCentral.bloquear();
-        List<RequerimientoItem> items = requerimientoItemRepository.findByRequerimiento(r.getRequestId());
+        List<RequerimientoItem> items = requerimientoItemRepository.findByRequerimiento(r.getRequestId()).stream()
+                .filter(i -> soloItems == null || soloItems.contains(i.getRequestItemId())).toList();
         // Saldo de todos los productos del REQ en una consulta (DEC-L074), no dos por item.
         Map<String, BigDecimal> saldo = saldosDelRequerimiento(almacen, r.getRequestId());
         List<ReservaStock> reservas = new ArrayList<>();

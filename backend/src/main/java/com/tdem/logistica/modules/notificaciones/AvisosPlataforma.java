@@ -35,6 +35,10 @@ public class AvisosPlataforma {
     public static final String COMPLETO = "REQ_COMPLETO";
     public static final String DESPACHADO = "DESPACHO_ENVIADO";
     public static final String RECIBIDO = "RECEPCION_REGISTRADA";
+    /** DEC-L107: solicitudes de alta de producto (a Logistica) y su decision (al solicitante). */
+    public static final String PRODUCTO_SOLICITADO = "PRODUCTO_SOLICITADO";
+    public static final String PRODUCTO_APROBADO = "PRODUCTO_APROBADO";
+    public static final String PRODUCTO_RECHAZADO = "PRODUCTO_RECHAZADO";
 
     private static final int MAXIMO_EN_BANDEJA = 40;
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -60,6 +64,12 @@ public class AvisosPlataforma {
             default -> {
             }
         }
+    }
+
+    /** DEC-L106: Logistica devolvio el REQ aprobado para corregirlo; vuelve a aprobacion al reenviarlo. */
+    public void devuelto(UUID requestId, String motivo, UUID actor) {
+        avisar(requestId, OBSERVADO, "%s fue devuelto para corregir",
+                "Logística lo devolvió: " + motivo + ". Corrígelo y vuelve a enviarlo.", actor);
     }
 
     /** La atencion cambio por una entrega: parcial o completa. */
@@ -132,6 +142,42 @@ public class AvisosPlataforma {
     private static NotificacionDto mapear(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new NotificacionDto(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getBoolean(8));
+    }
+
+    /** DEC-L107: una solicitud de alta nueva llega a la campana de todo Logistica. */
+    public void productoSolicitado(String codigo, String nombre, UUID requestId, UUID actor) {
+        List<UUID> logistica = jdbc.queryForList("""
+                select distinct u.user_id from usuario u
+                  join usuario_rol ur on ur.user_id = u.user_id
+                  join rol ro on ro.role_id = ur.role_id and ro.active
+                 where u.active and u.password_hash is not null and ro.code = 'LOGISTICA'""", UUID.class);
+        String nombreActor = jdbc.queryForList("select display_name from usuario where user_id = ?", String.class, actor)
+                .stream().findFirst().orElse("Un usuario");
+        for (UUID destino : logistica) {
+            if (!destino.equals(actor)) {
+                avisarA(destino, requestId, PRODUCTO_SOLICITADO, "Solicitud de alta " + codigo,
+                        nombreActor + " pide dar de alta «" + nombre + "».");
+            }
+        }
+    }
+
+    /** DEC-L107: al solicitante, si se creo el SKU (y si entro a su requerimiento) o por que se rechazo. */
+    public void productoDecidido(UUID solicitante, boolean aprobado, String codigo, String detalle, UUID requestId,
+                                 UUID actor) {
+        if (solicitante == null || solicitante.equals(actor)) {
+            return;
+        }
+        avisarA(solicitante, requestId, aprobado ? PRODUCTO_APROBADO : PRODUCTO_RECHAZADO,
+                codigo + (aprobado ? ": producto dado de alta" : ": solicitud rechazada"), detalle);
+    }
+
+    private void avisarA(UUID destinatario, UUID requestId, String tipo, String titulo, String detalle) {
+        String cuerpo = detalle == null || detalle.isBlank() ? null : recortar(detalle.trim(), 500);
+        UUID id = jdbc.queryForObject("""
+                insert into notificacion (user_id, request_id, kind, title, body) values (?, ?, ?, ?, ?)
+                returning notification_id""", UUID.class, destinatario, requestId, tipo, recortar(titulo, 200), cuerpo);
+        NotificacionDto dto = jdbc.queryForObject(SELECT + " where n.notification_id = ?", (rs, i) -> mapear(rs), id);
+        despuesDelCommit(() -> realtime.notificacion(destinatario, dto));
     }
 
     /** {@code titulo} lleva %s para el codigo del requerimiento. */

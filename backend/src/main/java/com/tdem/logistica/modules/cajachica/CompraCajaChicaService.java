@@ -240,6 +240,17 @@ public class CompraCajaChicaService {
                 new MapSqlParameterSource("yo", principal.userId()));
     }
 
+    /**
+     * Una compra (para su OC de caja chica, DEC-L108): quien la registro, Logistica,
+     * Gerencia y Admin, o el aprobador o suplente de su CECO.
+     */
+    public CompraCajaChicaDto ver(UUID id, UsuarioPrincipal principal) {
+        boolean todos = principal.tieneAlgunRol(Roles.LOGISTICA, Roles.ADMIN, Roles.GERENCIA);
+        return leer(SELECT + " where c.purchase_id = :id and (c.purchase_user_id = :yo or " + AMBITO + ")",
+                new MapSqlParameterSource("id", id).addValue("yo", principal.userId()).addValue("todos", todos))
+                .stream().findFirst().orElseThrow(() -> ApiException.notFound("Compra de caja chica no encontrada."));
+    }
+
     private CompraCajaChicaDto obtener(UUID id) {
         return leer(SELECT + " where c.purchase_id = :id", new MapSqlParameterSource("id", id)).stream()
                 .findFirst().orElseThrow(() -> ApiException.notFound("Compra de caja chica no encontrada."));

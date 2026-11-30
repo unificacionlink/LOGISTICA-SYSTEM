@@ -14,5 +14,11 @@ public record RequerimientoDetalleDto(
         List<RequerimientoItemDto> items,
         UUID pendingApprovalId,
         ObservacionDto observacion,
-        ControlPresupuestalDto controlPresupuestal) {
+        ControlPresupuestalDto controlPresupuestal,
+        /** DEC-L107: productos por dar de alta pedidos desde este REQ (aun no son items). */
+        List<SolicitudAltaDto> solicitudesAlta) {
+
+    public record SolicitudAltaDto(UUID id, String codigo, String nombre, String atributo, java.math.BigDecimal cantidad,
+                                   String estado, String unidad) {
+    }
 }

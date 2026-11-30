@@ -74,7 +74,8 @@ public class OcrExtractor {
             if (imagen == null) {
                 throw new UncheckedIOException(new IOException("Formato de imagen no reconocido."));
             }
-            return ocr(imagen, imagen, reforzado);
+            BufferedImage lista = paraOcr(imagen);
+            return ocr(lista, lista, reforzado);
         } catch (TesseractException | IOException e) {
             throw new UncheckedIOException("No se pudo leer el documento con OCR.", new IOException(e));
         }
@@ -94,6 +95,34 @@ public class OcrExtractor {
         } finally {
             tesseract.setVariable("thresholding_method", "0");
         }
+    }
+
+    /**
+     * DEC-L108: Tesseract lee bien desde unos 300 DPI. Una captura de pantalla o una foto
+     * chica (750 px de ancho) pierde los puntos decimales de las tablas ("22000" por
+     * "22.000"): se agranda hasta ~2400 px y se pone fondo blanco a las transparentes.
+     */
+    static BufferedImage paraOcr(BufferedImage imagen) {
+        int w = imagen.getWidth();
+        int h = imagen.getHeight();
+        double escala = w < 1600 ? Math.min(2400.0 / w, 4.0) : 1.0;
+        if (escala <= 1.0 && !imagen.getColorModel().hasAlpha()) {
+            return imagen;
+        }
+        int nw = (int) Math.round(w * Math.max(escala, 1.0));
+        int nh = (int) Math.round(h * Math.max(escala, 1.0));
+        BufferedImage salida = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = salida.createGraphics();
+        try {
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, nw, nh);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(imagen, 0, 0, nw, nh, null);
+        } finally {
+            g.dispose();
+        }
+        return salida;
     }
 
     /**

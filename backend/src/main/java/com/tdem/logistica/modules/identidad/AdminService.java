@@ -100,7 +100,7 @@ public class AdminService {
                         u.getCargo(), ordenarRoles(roles.getOrDefault(u.getUserId(), List.of())),
                         cecos.getOrDefault(u.getUserId(), List.of()), u.getFuente(), u.isActive(),
                         u.getSourceSyncedAt(), u.getPasswordHash() != null, u.isMustChangePassword(),
-                        conFirma.contains(u.getUserId())))
+                        conFirma.contains(u.getUserId()), u.getPhone()))
                 .toList();
         List<EmpresaAdminDto> empresas = empresaRepository.findAllByActiveTrueOrderByCode().stream()
                 .map(e -> new EmpresaAdminDto(e.getCompanyId(), e.getCode(), e.getLegalName(), manuales.contains(e.getCompanyId())))
@@ -271,6 +271,20 @@ public class AdminService {
         // Su ficha del padron (DEC-L041) muestra los mismos datos.
         jdbc.update("update personal set full_name = ?, position = ?, email = ? where user_id = ? and fuente = 'MANUAL'",
                 u.getDisplayName(), u.getCargo(), correo, userId);
+        return datos(principal);
+    }
+
+    /** Telefono del usuario (F-LOG-02, DEC-L105), para cualquier usuario: RR.HH. no lo trae. */
+    @Transactional
+    public AdminDatosDto cambiarTelefono(UUID userId, String telefono, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        Usuario u = usuario(userId);
+        String limpio = telefono == null || telefono.isBlank() ? null : telefono.trim();
+        if (limpio != null && !limpio.matches("[0-9+() -]{6,40}")) {
+            throw ApiException.badRequest("Teléfono inválido: usa solo números, espacios, +, - o paréntesis.");
+        }
+        u.setPhone(limpio);
+        usuarioRepository.save(u);
         return datos(principal);
     }
 

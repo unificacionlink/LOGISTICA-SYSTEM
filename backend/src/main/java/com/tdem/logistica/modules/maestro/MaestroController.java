@@ -89,7 +89,8 @@ public class MaestroController {
     public ApiResponse<SolicitudProductoDto> aprobar(@PathVariable UUID id, @Valid @RequestBody AprobarSolicitudRequest request,
                                                     @AuthenticationPrincipal UsuarioPrincipal principal) {
         SolicitudProductoDto s = service.aprobarSolicitud(id, request, principal);
-        return ApiResponse.ok(s, "Producto creado: " + s.skuGenerado() + ".");
+        return ApiResponse.ok(s, "Producto creado: " + s.skuGenerado()
+                + (s.requerimiento() != null ? ", agregado a " + s.requerimiento() : "") + ".");
     }
 
     @PostMapping("/solicitudes/{id}/rechazar")

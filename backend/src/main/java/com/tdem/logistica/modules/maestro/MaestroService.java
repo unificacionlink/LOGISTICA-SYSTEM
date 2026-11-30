@@ -2,7 +2,12 @@ package com.tdem.logistica.modules.maestro;
 
 import com.tdem.logistica.common.ApiException;
 import com.tdem.logistica.common.AppConstants.Roles;
+import com.tdem.logistica.entity.Requerimiento;
+import com.tdem.logistica.modules.compras.AbastecimientoService;
 import com.tdem.logistica.modules.maestro.dto.*;
+import com.tdem.logistica.modules.notificaciones.AvisosPlataforma;
+import com.tdem.logistica.modules.stock.StockService;
+import com.tdem.logistica.repository.RequerimientoRepository;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -35,9 +40,18 @@ public class MaestroService {
     private static final String SIN_ATRIBUTO = "00";
 
     private final JdbcTemplate jdbc;
+    private final AvisosPlataforma avisos;
+    private final RequerimientoRepository requerimientos;
+    private final StockService stock;
+    private final AbastecimientoService abastecimiento;
 
-    public MaestroService(JdbcTemplate jdbc) {
+    public MaestroService(JdbcTemplate jdbc, AvisosPlataforma avisos, RequerimientoRepository requerimientos,
+                          StockService stock, AbastecimientoService abastecimiento) {
         this.jdbc = jdbc;
+        this.avisos = avisos;
+        this.requerimientos = requerimientos;
+        this.stock = stock;
+        this.abastecimiento = abastecimiento;
     }
 
     private static boolean esGestor(UsuarioPrincipal p) {
@@ -213,7 +227,11 @@ public class MaestroService {
         }
         String nombre = normalizarNombre(r.nombre());
         String parecido = parecido(r.familyId(), nombre);
-        Integer n = jdbc.queryForObject("select count(*) from solicitud_maestro_producto", Integer.class);
+        // Dos solicitudes a la vez no toman el mismo codigo (antes count+1 podia chocar).
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext('solicitud_maestro_producto'))");
+        Integer n = jdbc.queryForObject("""
+                select coalesce(max(substring(request_code from 5)::int), 0) from solicitud_maestro_producto
+                 where request_code ~ '^SMP-[0-9]+$'""", Integer.class);
         String codigo = String.format("SMP-%05d", (n == null ? 0 : n) + 1);
         UUID id = UUID.randomUUID();
         jdbc.update("""
@@ -225,6 +243,8 @@ public class MaestroService {
                 id, codigo, empresa, principal.userId(), fam.get(0).get("product_type_id"), r.familyId(),
                 subfamiliaGeneral(r.familyId()), nombre, r.uomId(), tipo, valor, blankToNull(r.descripcionTecnica()),
                 r.justificacion().trim(), parecido == null ? "SIN_COINCIDENCIA" : "POSIBLE_DUPLICADO");
+        avisos.productoSolicitado(codigo, nombre + (valor != null ? " (" + valor + ")" : ""), null,
+                principal.userId());  // DEC-L107
         return solicitud(id);
     }
 
@@ -241,12 +261,20 @@ public class MaestroService {
     public SolicitudProductoDto aprobarSolicitud(UUID id, AprobarSolicitudRequest r, UsuarioPrincipal principal) {
         exigirGestor(principal);
         SolicitudProductoDto s = pendiente(id);
-        List<VarianteInput> variantes = s.atributoValor() == null ? List.of()
-                : List.of(new VarianteInput(s.atributoTipo(), s.atributoValor()));
+        // DEC-L107: Logistica puede corregir el atributo; null = el que pidio el solicitante.
+        String tipo = r.atributoValor() != null ? r.atributoTipo() : s.atributoTipo();
+        String valor = r.atributoValor() != null ? r.atributoValor() : s.atributoValor();
+        List<VarianteInput> variantes = valor == null || valor.isBlank() ? List.of()
+                : List.of(new VarianteInput(tipo, valor.trim().toUpperCase(Locale.ROOT)));
         ProductoCreadoDto p = crear(r.familyId(), r.nombre(), r.uomId(), variantes, principal.userId(), id);
         jdbc.update("""
                 update solicitud_maestro_producto set status = 'APROBADO', reviewed_by = ?, reviewed_at = now(),
                   generated_product_id = ? where product_master_request_id = ?""", principal.userId(), p.productId(), id);
+        String enReq = agregarAlRequerimiento(id, p.productId());
+        UUID solicitante = jdbc.queryForObject(
+                "select requested_by from solicitud_maestro_producto where product_master_request_id = ?", UUID.class, id);
+        avisos.productoDecidido(solicitante, true, s.codigo(), "Se creó " + String.join(", ", p.variantes())
+                + (enReq != null ? " y se agregó a " + enReq + "." : "."), s.requestId(), principal.userId());
         return solicitud(id);
     }
 
@@ -257,7 +285,52 @@ public class MaestroService {
         jdbc.update("""
                 update solicitud_maestro_producto set status = 'RECHAZADO', reviewed_by = ?, reviewed_at = now(),
                   review_comment = ? where product_master_request_id = ?""", principal.userId(), motivo.trim(), id);
-        return solicitud(id);
+        SolicitudProductoDto s = solicitud(id);
+        UUID solicitante = jdbc.queryForObject(
+                "select requested_by from solicitud_maestro_producto where product_master_request_id = ?", UUID.class, id);
+        avisos.productoDecidido(solicitante, false, s.codigo(), motivo.trim(), s.requestId(), principal.userId());
+        return s;
+    }
+
+    /**
+     * DEC-L107: el SKU recien creado entra al requerimiento desde el que se pidio, con la
+     * cantidad solicitada. Si el REQ ya esta aprobado, ese item reserva stock y genera su
+     * necesidad como si se hubiera aprobado con el. Devuelve el codigo del REQ, o null si no
+     * tenia REQ o ya esta cerrado (atendido o rechazado).
+     */
+    private String agregarAlRequerimiento(UUID solicitudId, UUID productId) {
+        Map<String, Object> s = jdbc.queryForMap("""
+                select request_id, requested_qty, request_code from solicitud_maestro_producto
+                 where product_master_request_id = ?""", solicitudId);
+        UUID requestId = (UUID) s.get("request_id");
+        java.math.BigDecimal cantidad = (java.math.BigDecimal) s.get("requested_qty");
+        if (requestId == null || cantidad == null) {
+            return null;
+        }
+        Map<String, Object> req = jdbc.queryForMap(
+                "select status, request_code from requerimiento where request_id = ? for update", requestId);
+        String estado = (String) req.get("status");
+        if (!Set.of("BORRADOR", "OBSERVADO", "PENDIENTE_APROBACION", "EN_ATENCION", "ATENCION_PARCIAL").contains(estado)) {
+            return null;
+        }
+        Map<String, Object> v = jdbc.queryForMap("""
+                select pv.variant_id, p.base_uom_id from producto p
+                  join producto_variante pv on pv.product_id = p.product_id
+                 where p.product_id = ? order by pv.internal_variant_code limit 1""", productId);
+        UUID itemId = UUID.randomUUID();
+        jdbc.update("""
+                insert into requerimiento_item (request_item_id, request_id, product_id, variant_id, uom_id, qty_requested,
+                  observation)
+                values (?, ?, ?, ?, ?, ?, ?)""", itemId, requestId, productId, v.get("variant_id"), v.get("base_uom_id"),
+                cantidad, "Alta de producto " + s.get("request_code"));
+        jdbc.update("update solicitud_maestro_producto set request_item_id = ? where product_master_request_id = ?",
+                itemId, solicitudId);
+        if ("EN_ATENCION".equals(estado) || "ATENCION_PARCIAL".equals(estado)) {
+            Requerimiento r = requerimientos.findById(requestId).orElseThrow();
+            stock.reservarDisponible(r, Set.of(itemId));
+            abastecimiento.generarNecesidades(r, Set.of(itemId));
+        }
+        return (String) req.get("request_code");
     }
 
     // ---------------------------------------------------------------- utilidades
@@ -266,8 +339,10 @@ public class MaestroService {
             select s.product_master_request_id, s.request_code, s.status, e.code as empresa, u.display_name,
               s.requested_at, s.proposed_family_id, t.code || f.code || ' ' || t.name || ' › ' || f.name as familia, s.proposed_name,
               s.proposed_uom_id, m.code as unidad, s.proposed_attribute_type, s.proposed_attribute_value,
-              s.technical_description, s.justification, s.duplicate_check_status, s.review_comment, p.sku_base
+              s.technical_description, s.justification, s.duplicate_check_status, s.review_comment, p.sku_base,
+              s.request_id, r.request_code, s.requested_qty
             from solicitud_maestro_producto s
+            left join requerimiento r on r.request_id = s.request_id
             join empresa e on e.company_id = s.company_id
             join usuario u on u.user_id = s.requested_by
             join familia_producto f on f.family_id = s.proposed_family_id
@@ -282,7 +357,8 @@ public class MaestroService {
         return new SolicitudProductoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                 rs.getString(5), en != null ? en.toInstant() : null, rs.getObject(7, UUID.class), rs.getString(8),
                 rs.getString(9), rs.getObject(10, UUID.class), rs.getString(11), rs.getString(12), rs.getString(13),
-                rs.getString(14), rs.getString(15), posible, rs.getString(17), rs.getString(18));
+                rs.getString(14), rs.getString(15), posible, rs.getString(17), rs.getString(18),
+                rs.getObject(19, UUID.class), rs.getString(20), rs.getBigDecimal(21));
     }
 
     private SolicitudProductoDto solicitud(UUID id) {

@@ -21,6 +21,9 @@ const TONO: Record<Notificacion["tipo"], string> = {
   RECEPCION_REGISTRADA: "bg-brand-500",
   REQ_OBSERVADO: "bg-amber-500",
   REQ_RECHAZADO: "bg-rose-500",
+  PRODUCTO_SOLICITADO: "bg-amber-500",
+  PRODUCTO_APROBADO: "bg-emerald-500",
+  PRODUCTO_RECHAZADO: "bg-rose-500",
 };
 
 function hace(iso: string): string {
@@ -56,7 +59,8 @@ export default function Notificaciones({
 
   async function abrir(n: Notificacion) {
     setAbierto(false);
-    if (n.requestId) navigate(`/requerimientos?req=${n.requestId}`);
+    if (n.tipo === "PRODUCTO_SOLICITADO") navigate("/catalogo?tab=solicitudes");
+    else if (n.requestId) navigate(`/requerimientos?req=${n.requestId}`);
     if (!n.leida) {
       const res = await marcarNotificacionLeida(n.id);
       if (res.ok && res.result) bandeja.mutar(res.result);

@@ -45,6 +45,11 @@ export function editarUsuario(userId: string, input: EditarUsuarioInput) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}`, input);
 }
 
+/** Teléfono del F-LOG-02 (DEC-L105); vacío lo quita. */
+export function cambiarTelefono(userId: string, telefono: string) {
+  return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/telefono`, { telefono });
+}
+
 /** Reemplaza los CECOs para los que el usuario puede pedir (DEC-L029). */
 export function asignarCecos(userId: string, cecoIds: string[]) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/cecos`, { cecoIds });

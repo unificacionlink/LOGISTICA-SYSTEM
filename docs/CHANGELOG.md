@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.86.0 — 2026-11-30
+
+Caja chica: detalle por OCR y OC de sustento F-LOG-09 (DEC-L108).
+
+- `OcrExtractor.paraOcr`: agranda imágenes de menos de 1600 px y aplana la transparencia.
+- `ComprobanteOcrParser`: una pasada a la vez, fila con V/U, P/U e importe, descripción en dos renglones, fecha de «FECHA DE EMISIÓN», razón social con el tipo societario escrito completo.
+- `GET /api/caja-chica/compras/{id}/pdf` (`DocumentosService.ordenCajaChica` sobre `PdfOrdenCompra` con `CajaChica`); `CompraCajaChicaService.ver`.
+- V60: `repositorio_documento.doc_type` suma `ORDEN_CAJA_CHICA`; `ArchivadorDocumentos` la archiva.
+- Frontend: botón «OC» en Mis compras y en el consolidado; tipo nuevo en Repositorio.
+- Tests: `ComprobanteOcrParserTest.facturaConValorYPrecioUnitarioEnVariasLecturas`, `CompraCajaChicaTest` (OC), `MigracionesFlywayTest` (60).
+
+## 0.85.0 — 2026-11-30
+
+Solicitud de alta de producto vinculada al requerimiento (DEC-L107).
+
+- V59: `solicitud_maestro_producto.request_id`, `requested_qty`, `request_item_id`; `notificacion.kind` suma `PRODUCTO_SOLICITADO`, `PRODUCTO_APROBADO`, `PRODUCTO_RECHAZADO`.
+- `CrearRequerimientoRequest.solicitudes` + `SolicitudesAltaRequerimiento` (vincula al crear/editar); `RequerimientoDetalleDto.solicitudesAlta`.
+- `MaestroService.aprobarSolicitud`: atributo editable (`AprobarSolicitudRequest.atributoTipo/atributoValor`), agrega el SKU al REQ y, si ya está aprobado, reserva y genera la necesidad de ese ítem; avisos a Logística y al solicitante; código SMP con candado.
+- `StockService.reservarDisponible` y `AbastecimientoService.generarNecesidades` aceptan solo algunos ítems.
+- Frontend: «Por dar de alta» en «Tu pedido» y en la ficha del REQ, atributo en «Crear SKU» con el REQ y la cantidad, avisos nuevos en la campana.
+- Tests: `CorrelativoRequerimientoTest.solicitudDeAltaEntraAlRequerimientoAlAprobarse`, `MigracionesFlywayTest` (59).
+
+## 0.84.0 — 2026-11-30
+
+Devolver un requerimiento aprobado para corregirlo (DEC-L106).
+
+- `DevolucionRequerimientoService` + `POST /api/requerimientos/{id}/devolver` (LOGISTICA/ADMIN, motivo, auditado): borra reservas y necesidades, descuenta el consolidado abierto, REQ a OBSERVADO con una aprobación OBSERVADA (`DEVUELTO_POR_LOGISTICA`); bloquea si hay NI, salida, recepción directa, caja chica o compra fuera de un consolidado abierto.
+- `AvisosPlataforma.devuelto`; Tracking: «Devuelto para corregir: motivo».
+- `ArchivadorDocumentos`: una versión por aprobación del REQ (`APROBADO`, `APROBADO-2`…, archivo `-v2`).
+- Frontend: «Devolver para corregir» en el menú del detalle y del panel; Logística puede corregir un observado desde el panel.
+- Tests: `CorrelativoRequerimientoTest.logisticaDevuelveUnAprobadoParaCorregirlo`.
+
+## 0.83.0 — 2026-11-30
+
+Correlativo del requerimiento, orden de la lista y PDF F-LOG-02 v3 (DEC-L105) y corte de numeración (DEC-L109).
+
+- V58: `empresa.request_number_start`, `requerimiento.request_number` (único por empresa), `usuario.phone`; renumera los REQ enviados a `REQ-%04d-<corto>` en orden de envío, borradores a `BOR-<corto>-XXXXXX`, congela `unit_value_snapshot` y vacía el archivo de REQ del repositorio para volver a archivarlos.
+- `NumeracionRequerimiento` (asignar al enviar con bloqueo, código provisional, congelar valores); `generarRequestCode` da el provisional.
+- `BandejaService`: parámetro `orden` (numero/emision/requerida/prioridad/ceco); `BandejaDto.Fila` suma `numero` y `submittedAt`.
+- `PdfRequerimiento` (F-LOG-02 v3) reemplaza la plantilla `PLT-REQ v1`; `Etiquetas` da los textos con tildes en todos los PDF.
+- `PUT /api/admin/usuarios/{id}/telefono`; `UsuarioAdminDto.telefono`.
+- Frontend: «Ordenar» en Requerimientos, fecha de emisión en la fila y el panel, Teléfono en la ficha del usuario.
+- Corte de numeración desde la pantalla (DEC-L109): `empresa.request_number_cut_at`, `CorteNumeracionService`, `GET/PUT /api/requerimientos/numeracion`, panel «Numeración de requerimientos» en el menú «…» de Requerimientos (Logística/ADMIN). V58 ya no fija el número inicial.
+- Tests: `CorrelativoRequerimientoTest` (también el corte), `DocumentosYCargaMasivaTest` (F-LOG-02), `MigracionesFlywayTest` (58).
+
 ## 0.82.0 — 2026-11-27
 
 Reporte de observaciones sobre el esqueleto de la pantalla (DEC-L104).

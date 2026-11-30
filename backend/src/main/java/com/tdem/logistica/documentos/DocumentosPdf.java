@@ -13,9 +13,7 @@ import com.tdem.logistica.modules.compras.dto.OrdenItemDto;
 import com.tdem.logistica.modules.compras.dto.RfqDetalleDto;
 import com.tdem.logistica.modules.compras.dto.RfqDto;
 import com.tdem.logistica.modules.compras.dto.RfqItemDto;
-import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDetalleDto;
 import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDto;
-import com.tdem.logistica.modules.requerimientos.dto.RequerimientoItemDto;
 import com.tdem.logistica.modules.tracking.dto.EntregaDto;
 import com.tdem.logistica.modules.tracking.dto.EventoDto;
 import com.tdem.logistica.modules.tracking.dto.HitoDto;
@@ -42,7 +40,6 @@ import java.util.Locale;
  */
 final class DocumentosPdf {
 
-    static final String PLANTILLA_REQ = "PLT-REQ v1";
     static final String PLANTILLA_RFQ = "PLT-RFQ v1";
     static final String PLANTILLA_NI = "PLT-NI v1";
     static final String PLANTILLA_TRACKING = "PLT-TRK v1";
@@ -52,38 +49,6 @@ final class DocumentosPdf {
     static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private DocumentosPdf() {
-    }
-
-    static byte[] requerimiento(RequerimientoDetalleDto d, String pie) {
-        RequerimientoDto r = d.requerimiento();
-        PdfCorporativo pdf = new PdfCorporativo("REQUERIMIENTO", r.code(), r.empresaCode(), PLANTILLA_REQ, pie);
-        pdf.seccion("Datos del requerimiento");
-        pdf.campos(List.of(
-                Campo.de("Solicitante", r.requesterNombre()),
-                Campo.de("Centro de costos", r.cecoNombre()),
-                Campo.de("Estado", etiqueta(r.status())),
-                Campo.de("Prioridad", SlaAtencion.etiqueta(r.priority())),
-                Campo.de("Fecha requerida", fecha(r.requiredDate())),
-                Campo.de("Creado", fechaHora(r.createdAt())),
-                Campo.ancho("Propósito", r.purpose()),
-                Campo.ancho("Justificación", r.justification())));
-
-        pdf.seccion("Ítems solicitados");
-        List<List<String>> filas = new ArrayList<>();
-        int n = 1;
-        for (RequerimientoItemDto i : d.items()) {
-            filas.add(List.of(String.valueOf(n++), sku(i.skuBase(), i.codigoVariante()),
-                    producto(i.nombreProducto(), i.atributo()), texto(i.unidadMedida()), cantidad(i.cantidad()),
-                    unir(i.requisitoTecnico(), i.observacion())));
-        }
-        pdf.tabla(List.of(
-                Columna.numero("#", 0.5f),
-                Columna.texto("SKU", 1.6f),
-                Columna.texto("Producto", 4f),
-                Columna.texto("Unidad", 1f),
-                Columna.numero("Cantidad", 1.1f),
-                Columna.texto("Requisito / observación", 3f)), filas);
-        return pdf.terminar();
     }
 
     static byte[] rfq(RfqDetalleDto d, String pie) {
@@ -167,7 +132,7 @@ final class DocumentosPdf {
                 monto(o.subtotal()), noAfecto ? "NO AFECTO" : "18%", monto(o.taxAmount()), monto(o.total()), notaIgv,
                 e.cuentasDeposito(), e.cuentasDetraccion(), o.additionalSpecs(),
                 aprobada ? e.firmaGerencia() : null, aprobada ? e.firmaLogistica() : null,
-                null));
+                null, null));
     }
 
     static byte[] notaInventario(NotaInventarioDetalleDto d, String pie) {
@@ -339,11 +304,7 @@ final class DocumentosPdf {
     }
 
     private static String etiqueta(String codigo) {
-        if (codigo == null || codigo.isBlank()) {
-            return "";
-        }
-        String t = codigo.replace('_', ' ').toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+        return Etiquetas.legible(codigo);
     }
 
     private static String sku(String skuBase, String codigoVariante) {

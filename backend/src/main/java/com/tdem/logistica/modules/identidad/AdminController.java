@@ -85,6 +85,15 @@ public class AdminController {
                 request.activo() ? "Usuario activado." : "Usuario desactivado.");
     }
 
+    public record TelefonoRequest(@jakarta.validation.constraints.Size(max = 40) String telefono) {
+    }
+
+    @PutMapping("/usuarios/{id}/telefono")
+    public ApiResponse<AdminDatosDto> telefono(@PathVariable UUID id, @RequestBody TelefonoRequest request,
+                                               @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.cambiarTelefono(id, request.telefono(), principal), "Teléfono guardado.");
+    }
+
     // ---------- Firma del usuario para el F-LOG-08 (DEC-L102) ----------
 
     @PostMapping(value = "/usuarios/{id}/firma", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

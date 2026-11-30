@@ -24,6 +24,7 @@ export type TipoDocumentoRepositorio =
   | "ORDEN_COMPRA"
   | "NOTA_INVENTARIO"
   | "VERIFICACION_OC"
+  | "ORDEN_CAJA_CHICA"
   | "CONSTANCIA_PAGO"
   | "FACTURA"
   | "GUIA"

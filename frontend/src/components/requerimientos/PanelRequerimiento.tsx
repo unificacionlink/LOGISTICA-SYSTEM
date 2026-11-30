@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown, Clock3, ExternalLink, X } from "lucide-react";
 import { decidirAprobacion } from "../../api/aprobaciones";
 import { obtenerDetalleCompra } from "../../api/compras";
-import { enviarRequerimiento, obtenerAvance, obtenerRequerimiento } from "../../api/requerimientos";
+import { devolverRequerimiento, enviarRequerimiento, obtenerAvance, obtenerRequerimiento } from "../../api/requerimientos";
 import { obtenerTracking } from "../../api/tracking";
 import type { AvanceItem, EtapaCompraItem, FilaBandeja, Requerimiento } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
@@ -21,6 +21,7 @@ import Alert from "../ui/Alert";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import { useConfirmar } from "../ui/Confirmacion";
+import MenuAcciones from "../ui/MenuAcciones";
 import { Skeleton } from "../ui/Skeleton";
 import { etiquetaAccion, rutaAccion } from "./acciones";
 import BarraAvance from "./BarraAvance";
@@ -247,12 +248,32 @@ export default function PanelRequerimiento({
     }
   }
 
+  /** DEC-L106: Logistica lo devuelve con motivo; se corrige y vuelve a aprobacion. */
+  async function onDevolver() {
+    const ok = await confirmar({
+      titulo: "¿Devolver para corregir?",
+      mensaje: "Se liberan sus reservas y lo pendiente de compra. Se corrige y vuelve a aprobación.",
+      confirmar: "Devolver",
+      motivo: "Motivo",
+    });
+    if (!ok) return;
+    setProcesando(true);
+    try {
+      const res = await devolverRequerimiento(id, ok.motivo);
+      if (res.ok) recargar(res.message);
+      else setErrorAccion(res.message);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
   const r = detalle?.requerimiento;
   const empresa = EMPRESAS.find((e) => e.code === (r?.empresaCode ?? fila?.empresaCode));
   const items = detalle?.items ?? [];
   const tituloPanel = items.length > 0 ? items[0].nombreProducto : (fila?.resumenItems?.split(" · ")[0] ?? "");
   const esDueno = !!r && r.requesterUserId === usuario?.id;
-  const editable = esDueno && (r?.status === "BORRADOR" || r?.status === "OBSERVADO");
+  // Logistica tambien corrige un observado o uno que devolvio (DEC-L106), como en la ficha.
+  const editable = (esDueno || esGestor) && (r?.status === "BORRADOR" || r?.status === "OBSERVADO");
   const operativas = esGestor ? (fila?.acciones ?? []).filter((a) => !a.espera) : [];
   const esperas = (fila?.acciones ?? []).filter((a) => a.espera);
   const venc = r ? textoVencimiento(diasParaVencer(r)) : null;
@@ -346,6 +367,9 @@ export default function PanelRequerimiento({
               <Button size="sm" variant="ghost" href={`/requerimientos/${id}`} className="ml-auto">
                 Ficha completa
               </Button>
+              {esGestor && r?.status === "EN_ATENCION" && (
+                <MenuAcciones acciones={[{ label: "Devolver para corregir", onClick: () => void onDevolver() }]} />
+              )}
             </div>
           )}
         </header>
@@ -417,7 +441,11 @@ export default function PanelRequerimiento({
                     <SlaTexto sla={r.sla} />
                   </Dato>
                   <Dato label="Entrega programada">{fmtDia(r.scheduledDeliveryDate)}</Dato>
-                  <Dato label="Creado">{fmtFechaHora(r.createdAt)}</Dato>
+                  {r.submittedAt ? (
+                    <Dato label="Emitido">{fmtFechaHora(r.submittedAt)}</Dato>
+                  ) : (
+                    <Dato label="Creado">{fmtFechaHora(r.createdAt)}</Dato>
+                  )}
                 </dl>
                 {r.justification && <p className="mt-3 text-sm text-slate-600">{r.justification}</p>}
               </>

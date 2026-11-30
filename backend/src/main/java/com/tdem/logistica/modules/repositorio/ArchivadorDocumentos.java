@@ -31,12 +31,17 @@ public class ArchivadorDocumentos {
     private static final String PENDIENTES = """
             select * from (
               select 'REQUERIMIENTO' as tipo, r.request_id as id, r.request_code as codigo, r.company_id, e.code as empresa,
-                     to_char(a.decided_at at time zone 'America/Lima', 'YYYY-MM') as periodo, 'APROBADO' as version,
+                     to_char(a.decided_at at time zone 'America/Lima', 'YYYY-MM') as periodo,
+                     case when a.n = 1 then 'APROBADO' else 'APROBADO-' || a.n end as version,
                      a.decided_by as actor, a.decided_at as fecha
                 from requerimiento r
                 join empresa e on e.company_id = r.company_id
-                join aprobacion a on a.entity_type = 'REQUERIMIENTO' and a.entity_id = r.request_id
-                                 and a.status = 'APROBADO' and a.decided_at is not null
+                -- DEC-L106: un REQ devuelto y reaprobado archiva cada aprobacion (APROBADO, APROBADO-2...).
+                join (select entity_id, decided_by, decided_at,
+                             row_number() over (partition by entity_id order by decided_at) as n
+                        from aprobacion
+                       where entity_type = 'REQUERIMIENTO' and status = 'APROBADO' and decided_at is not null) a
+                  on a.entity_id = r.request_id
               union all
               select 'ORDEN_COMPRA', o.order_id, o.order_code, o.company_id, e.code,
                      to_char(o.approved_at at time zone 'America/Lima', 'YYYY-MM'), 'APROBADA', o.approved_by, o.approved_at
@@ -58,6 +63,14 @@ public class ArchivadorDocumentos {
                 from verificacion_oc v
                 join orden_abastecimiento o on o.order_id = v.order_id
                 join empresa e on e.company_id = o.company_id
+              union all
+              -- DEC-L108: la OC de caja chica al registrarse y otra vez si se anula.
+              select 'ORDEN_CAJA_CHICA', c.purchase_id, 'OC_' || c.purchase_code, c.company_id, e.code,
+                     to_char(c.created_at at time zone 'America/Lima', 'YYYY-MM'),
+                     case when c.status = 'ANULADA' then 'ANULADA' else 'EMITIDA' end,
+                     coalesce(c.annulled_by, c.purchase_user_id), coalesce(c.annulled_at, c.created_at)
+                from caja_chica_compra c
+                join empresa e on e.company_id = c.company_id
             ) p
             where not exists (select 1 from repositorio_documento d
                                where d.doc_type = p.tipo and d.entity_id = p.id and d.version_key = p.version)
@@ -124,10 +137,12 @@ public class ArchivadorDocumentos {
             case "REQUERIMIENTO" -> documentos.requerimiento(p.id(), como);
             case "ORDEN_COMPRA" -> documentos.orden(p.id(), como);
             case "VERIFICACION_OC" -> documentos.verificacionOc(p.id(), como);
+            case "ORDEN_CAJA_CHICA" -> documentos.ordenCajaChica(p.id(), como);
             default -> documentos.notaInventario(p.id(), como);
         };
         String clave = "repositorio/" + p.tipo() + "/" + p.empresa() + "/" + p.periodo() + "/"
-                + p.codigo() + ("ANULADA".equals(p.version()) ? "-ANULADA" : "") + ".pdf";
+                + p.codigo() + ("ANULADA".equals(p.version()) ? "-ANULADA" : "")
+                + (p.version().startsWith("APROBADO-") ? "-v" + p.version().substring("APROBADO-".length()) : "") + ".pdf";
         storage.subirPrivado(clave, pdf.contenido(), "application/pdf");
         jdbc.update("""
                 insert into repositorio_documento (doc_type, entity_id, doc_code, company_id, period, version_key,
