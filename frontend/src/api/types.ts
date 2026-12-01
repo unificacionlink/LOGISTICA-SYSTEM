@@ -1490,6 +1490,8 @@ export interface CecoAdmin {
   aprobadorId: string | null;
   /** Suplente del aprobador (DEC-L087): también decide y recibe los avisos. */
   suplenteId: string | null;
+  /** Dirección de entrega del CECO (DEC-L112): la del Tracking y del F-LOG-02. */
+  direccion: string | null;
 }
 
 export interface SyncResultado {

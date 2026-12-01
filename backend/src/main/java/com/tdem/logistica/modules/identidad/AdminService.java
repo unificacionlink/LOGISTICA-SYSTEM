@@ -105,9 +105,17 @@ public class AdminService {
         List<EmpresaAdminDto> empresas = empresaRepository.findAllByActiveTrueOrderByCode().stream()
                 .map(e -> new EmpresaAdminDto(e.getCompanyId(), e.getCode(), e.getLegalName(), manuales.contains(e.getCompanyId())))
                 .toList();
+        Map<UUID, String> direcciones = new HashMap<>();
+        jdbc.query("""
+                select distinct on (ceco_id) ceco_id, address from punto_entrega
+                 where ceco_id is not null and active and point_type = 'CECO'
+                 order by ceco_id, created_at""",
+                rs -> {
+                    direcciones.put(rs.getObject(1, UUID.class), rs.getString(2));
+                });
         List<CecoAdminDto> cecosDto = cecoRepository.findAllConEmpresa().stream()
                 .map(c -> new CecoAdminDto(c.getCecoId(), c.getEmpresa().getCode(), c.getCode(), c.getName(), c.isActive(),
-                        c.getApproverUserId(), c.getBackupApproverUserId()))
+                        c.getApproverUserId(), c.getBackupApproverUserId(), direcciones.get(c.getCecoId())))
                 .toList();
         Timestamp ultima = jdbc.queryForObject(
                 "select max(source_synced_at) from personal where fuente = 'RRHH_SYNC'", Timestamp.class);
@@ -334,6 +342,49 @@ public class AdminService {
         c.setName(CodigoCeco.nombre(r.nombre())); // DEC-L033
         c.setActive(true);
         cecoRepository.save(c);
+        return datos(principal);
+    }
+
+    /**
+     * Direccion de entrega del CECO (DEC-L112): es su punto de entrega tipo CECO,
+     * el que leen el Tracking, el F-LOG-02 y la lista de lugares de la OC. Se
+     * crea, se corrige en el mismo punto o, vacia, se desactiva. Se audita.
+     */
+    @Transactional
+    public AdminDatosDto fijarDireccionCeco(UUID cecoId, String direccion, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        Ceco c = cecoRepository.findById(cecoId).filter(Ceco::isActive)
+                .orElseThrow(() -> ApiException.notFound("CECO no encontrado."));
+        String nueva = direccion == null ? "" : direccion.trim().replaceAll("\s+", " ");
+        record Punto(UUID id, String direccion) {
+        }
+        Punto actual = jdbc.query("""
+                select delivery_point_id, address from punto_entrega
+                 where ceco_id = ? and active and point_type = 'CECO'
+                 order by created_at limit 1""",
+                rs -> rs.next() ? new Punto(rs.getObject(1, UUID.class), rs.getString(2)) : null, cecoId);
+        String anterior = actual != null ? actual.direccion() : null;
+        if (nueva.equals(anterior == null ? "" : anterior)) {
+            return datos(principal);
+        }
+        String nombre = c.getCode() + " " + c.getName();
+        nombre = nombre.length() <= 180 ? nombre : nombre.substring(0, 180);
+        if (nueva.isEmpty()) {
+            jdbc.update("update punto_entrega set active = false where delivery_point_id = ?", actual.id());
+        } else if (actual != null) {
+            jdbc.update("update punto_entrega set address = ?, name = ? where delivery_point_id = ?",
+                    nueva, nombre, actual.id());
+        } else {
+            jdbc.update("""
+                    insert into punto_entrega (delivery_point_id, company_id, ceco_id, point_type, name, address, created_by)
+                    values (?, ?, ?, 'CECO', ?, ?, ?)""",
+                    UUID.randomUUID(), c.getEmpresa().getCompanyId(), cecoId, nombre, nueva, principal.userId());
+        }
+        Map<String, Object> antes = new HashMap<>();
+        antes.put("direccion", anterior);
+        Map<String, Object> despues = new HashMap<>();
+        despues.put("direccion", nueva.isEmpty() ? null : nueva);
+        auditoria.registrar("CECO", cecoId, "FIJAR_DIRECCION", antes, despues, principal.userId());
         return datos(principal);
     }
 

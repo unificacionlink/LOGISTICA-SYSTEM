@@ -120,6 +120,11 @@ export function crearCeco(empresaCode: string, code: string, nombre: string) {
   return http.post<AdminDatos>("/api/admin/cecos", { empresaCode, code, nombre });
 }
 
+/** Dirección de entrega del CECO (DEC-L112); vacía la quita. */
+export function fijarDireccionCeco(cecoId: string, direccion: string) {
+  return http.put<AdminDatos>(`/api/admin/cecos/${cecoId}/direccion`, { direccion });
+}
+
 /** Reemplaza los CECOs que aprueba el usuario (DEC-L037); un CECO tiene un solo aprobador. */
 export function asignarCecosAprobados(userId: string, cecoIds: string[]) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/cecos-aprobados`, { cecoIds });

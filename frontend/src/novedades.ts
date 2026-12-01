@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.89.0",
+    titulo: "Dirección de entrega de cada CECO",
+    cambios: [
+      "En Administración › CECOs cada CECO tiene su dirección de entrega: se agrega o corrige en la misma fila.",
+      "Esa dirección sale en el seguimiento y en el PDF del requerimiento, y aparece en los lugares de entrega de la orden de compra.",
+    ],
+  },
+  {
     version: "0.88.0",
     titulo: "Dirección de envío en el seguimiento del requerimiento",
     cambios: [

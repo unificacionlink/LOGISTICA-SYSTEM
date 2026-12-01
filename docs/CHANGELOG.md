@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.89.0 — 2026-12-01
+
+Dirección de entrega en la ficha del CECO (DEC-L112).
+
+- `PUT /api/admin/cecos/{id}/direccion` (`AdminService.fijarDireccionCeco`, ADMIN, auditado): crea, corrige o desactiva el `punto_entrega` tipo CECO.
+- `CecoAdminDto.direccion`; `DireccionCecoRequest` (hasta 250 caracteres).
+- Frontend: columna «Dirección de entrega» editable en la fila en Administración › CECOs.
+- Tests: `IdentidadRrhhTest` (crear, corregir sin duplicar, quitar, permisos y auditoría).
+
 ## 0.88.0 — 2026-12-01
 
 Dirección de envío del requerimiento (DEC-L111).

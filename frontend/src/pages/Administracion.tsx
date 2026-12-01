@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useDatos } from "../api/useDatos";
 import { useSearchParams } from "react-router-dom";
-import { Bug, Building2, Contact, Landmark, RefreshCw, ScrollText, Users } from "lucide-react";
-import { crearCeco, obtenerAdmin, sincronizarRrhh } from "../api/admin";
+import { Bug, Building2, Contact, Landmark, MapPin, RefreshCw, ScrollText, Users } from "lucide-react";
+import { crearCeco, fijarDireccionCeco, obtenerAdmin, sincronizarRrhh } from "../api/admin";
 import type { AdminDatos } from "../api/types";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
@@ -237,6 +237,7 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
                 <th className={thClass}>Nombre</th>
                 <th className={thClass}>Aprobador</th>
                 <th className={thClass}>Suplente</th>
+                <th className={thClass}>Dirección de entrega</th>
                 <th className={thClass}>Origen</th>
               </tr>
             </thead>
@@ -254,6 +255,9 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
                     <td className="px-5 py-2.5 text-xs text-slate-600">
                       {c.suplenteId ? (nombres.get(c.suplenteId) ?? "—") : <span className="text-slate-400">—</span>}
                     </td>
+                    <td className="px-5 py-1.5 text-xs">
+                      <CeldaDireccion cecoId={c.id} direccion={c.direccion} aplicar={aplicar} />
+                    </td>
                     <td className="px-5 py-2.5 text-xs text-slate-500">{manual ? "Manual" : "RR.HH."}</td>
                   </tr>
                 );
@@ -263,6 +267,78 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
         )}
       </Card>
     </>
+  );
+}
+
+/**
+ * Dirección de entrega del CECO (DEC-L112), editable en la misma fila: la usan
+ * el Tracking y el F-LOG-02 del requerimiento. Enter guarda, Escape cancela.
+ */
+function CeldaDireccion({ cecoId, direccion, aplicar }: { cecoId: string; direccion: string | null; aplicar: Aplicar }) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(direccion ?? "");
+  const [guardando, setGuardando] = useState(false);
+
+  function abrir() {
+    setValor(direccion ?? "");
+    setEditando(true);
+  }
+
+  async function guardar() {
+    if (valor.trim() === (direccion ?? "")) {
+      setEditando(false);
+      return;
+    }
+    setGuardando(true);
+    try {
+      if (aplicar(await fijarDireccionCeco(cecoId, valor))) setEditando(false);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (editando) {
+    return (
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void guardar();
+        }}
+      >
+        <input
+          autoFocus
+          value={valor}
+          maxLength={250}
+          disabled={guardando}
+          onChange={(e) => setValor(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setEditando(false);
+          }}
+          placeholder="Av., número, distrito, provincia"
+          aria-label="Dirección de entrega"
+          className={`${inputClass} h-8 w-[18rem] text-xs`}
+        />
+        <Button type="submit" size="sm" loading={guardando}>
+          Guardar
+        </Button>
+      </form>
+    );
+  }
+  return direccion ? (
+    <button
+      type="button"
+      onClick={abrir}
+      title={direccion}
+      className="block max-w-[18rem] truncate text-left text-slate-700 hover:text-brand-700"
+    >
+      {direccion}
+    </button>
+  ) : (
+    <button type="button" onClick={abrir} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
+      <MapPin className="size-3.5" />
+      Agregar
+    </button>
   );
 }
 

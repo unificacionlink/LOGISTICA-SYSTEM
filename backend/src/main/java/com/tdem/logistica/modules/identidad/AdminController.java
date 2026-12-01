@@ -202,6 +202,15 @@ public class AdminController {
         return ApiResponse.ok(service.crearCeco(request, principal), "CECO creado.");
     }
 
+    /** Direccion de entrega del CECO (DEC-L112). */
+    @PutMapping("/cecos/{id}/direccion")
+    public ApiResponse<AdminDatosDto> fijarDireccionCeco(@PathVariable UUID id,
+                                                         @Valid @RequestBody DireccionCecoRequest request,
+                                                         @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.fijarDireccionCeco(id, request.direccion(), principal),
+                "Dirección del CECO guardada.");
+    }
+
 
     // ---------- Empresas: datos, logo y firmas del formato F-LOG-09 (DEC-L079) ----------
 

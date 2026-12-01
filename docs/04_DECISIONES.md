@@ -5,13 +5,21 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L112 — Dirección de entrega en la ficha del CECO (2026-12-01, v0.89.0).**
+  Al 01/12 ningún CECO en producción tenía punto de entrega y la app no permitía ligarle uno (el lugar
+  que se agrega desde la OC nace sin CECO), así que la dirección de DEC-L111 seguía en «—». Decisión
+  del usuario: las dos vías. ADMIN la escribe en Administración › CECOs, columna «Dirección de entrega»
+  (`PUT /api/admin/cecos/{id}/direccion`, `AdminService.fijarDireccionCeco`): es el `punto_entrega`
+  tipo CECO del CECO (uno solo: corregirla actualiza ese punto, vaciarla lo desactiva), así aparece
+  también en la lista de lugares de la OC. Se audita (`FIJAR_DIRECCION`). La carga inicial llega en un
+  Excel de Logística (CECO → dirección) que se inserta igual, una vez.
 - **DEC-L111 — Dirección de envío del requerimiento deducida (2026-12-01, v0.88.0).**
   Observación 11 de Logística: la dirección de envío salía «—» en el Tracking (pantalla, Excel y PDF)
   porque solo leía `requerimiento.delivery_address_snapshot`, que nadie llena. Ahora la da
   `DireccionEntrega` (una sola regla, también para el F-LOG-02): la escrita en el REQ si la hubiera;
   si no, el punto de entrega de su última Nota de Inventario no anulada; si no, el punto de entrega
-  activo del CECO (primero el de tipo CECO). Si el CECO no tiene punto de entrega sigue saliendo «—»:
-  se agrega desde la OC o la Nota de Inventario (lista `punto_entrega`, DEC-L089). No se guarda.
+  activo del CECO (primero el de tipo CECO). Si el CECO no tiene punto de entrega sigue saliendo «—»;
+  se le asigna en Administración › CECOs (DEC-L112). No se guarda.
 - **DEC-L110 — Nota de Inventario en el formato F-LOG-10 v1 (2026-12-01, v0.87.0).**
   Logística entregó el formato aprobado (F-LOG-10, versión 1, 20/05/2025), que cierra el ALM-05 y la
   Nota de Inventario del punto 10 de sus observaciones. El PDF deja la maqueta genérica

@@ -216,6 +216,21 @@ class IdentidadRrhhTest {
 				"select c.ceco_id from ceco c join empresa e on e.company_id = c.company_id where e.code = 'METRIN' and c.code = 'ADM'",
 				UUID.class);
 		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "X1", "X"), admin));
+
+		// --- Direccion de entrega del CECO (DEC-L112): crear, corregir en el mismo punto, quitar ---
+		java.util.function.Function<AdminDatosDto, String> direccionDe = d -> d.cecos().stream()
+				.filter(c -> c.id().equals(cecoMetrin)).findFirst().orElseThrow().direccion();
+		assertThrows(ApiException.class, () -> adminService.fijarDireccionCeco(cecoMetrin, "Av. Uno 1", noAdmin));
+		assertEquals("Av. Uno 1, Lima", direccionDe.apply(adminService.fijarDireccionCeco(cecoMetrin, "  Av. Uno 1,  Lima ", admin)));
+		assertEquals("Av. Dos 2", direccionDe.apply(adminService.fijarDireccionCeco(cecoMetrin, "Av. Dos 2", admin)));
+		assertEquals(1, jdbc.queryForObject("select count(*) from punto_entrega where ceco_id = ?", Integer.class, cecoMetrin),
+				"corregir no crea otro punto");
+		assertNull(direccionDe.apply(adminService.fijarDireccionCeco(cecoMetrin, " ", admin)));
+		assertEquals(0, jdbc.queryForObject("select count(*) from punto_entrega where ceco_id = ? and active",
+				Integer.class, cecoMetrin));
+		assertEquals(3, jdbc.queryForObject("""
+				select count(*) from log_cambios where entidad = 'CECO' and entidad_id = ? and accion = 'FIJAR_DIRECCION'""",
+				Integer.class, cecoMetrin), "tres cambios auditados");
 		adminService.crearUsuario(new CrearUsuarioRequest("Carla Metrin", "Carla@Metrin.pe", null, "METRIN",
 				cecoMetrin, List.of("SOLICITANTE"), null), admin);
 		assertEquals("MANUAL", jdbc.queryForObject(
