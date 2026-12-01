@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L111 — Dirección de envío del requerimiento deducida (2026-12-01, v0.88.0).**
+  Observación 11 de Logística: la dirección de envío salía «—» en el Tracking (pantalla, Excel y PDF)
+  porque solo leía `requerimiento.delivery_address_snapshot`, que nadie llena. Ahora la da
+  `DireccionEntrega` (una sola regla, también para el F-LOG-02): la escrita en el REQ si la hubiera;
+  si no, el punto de entrega de su última Nota de Inventario no anulada; si no, el punto de entrega
+  activo del CECO (primero el de tipo CECO). Si el CECO no tiene punto de entrega sigue saliendo «—»:
+  se agrega desde la OC o la Nota de Inventario (lista `punto_entrega`, DEC-L089). No se guarda.
 - **DEC-L110 — Nota de Inventario en el formato F-LOG-10 v1 (2026-12-01, v0.87.0).**
   Logística entregó el formato aprobado (F-LOG-10, versión 1, 20/05/2025), que cierra el ALM-05 y la
   Nota de Inventario del punto 10 de sus observaciones. El PDF deja la maqueta genérica

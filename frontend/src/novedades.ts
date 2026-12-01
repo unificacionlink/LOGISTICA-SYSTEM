@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.88.0",
+    titulo: "Dirección de envío en el seguimiento del requerimiento",
+    cambios: [
+      "El seguimiento del requerimiento (pantalla, Excel y PDF) muestra la dirección de envío: la del despacho o, si aún no sale, la del punto de entrega del CECO.",
+    ],
+  },
+  {
     version: "0.87.0",
     titulo: "Nota de inventario con el formato F-LOG-10",
     cambios: [

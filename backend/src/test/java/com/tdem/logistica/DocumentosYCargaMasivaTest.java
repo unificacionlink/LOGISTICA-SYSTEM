@@ -175,8 +175,14 @@ class DocumentosYCargaMasivaTest {
 		assertTrue(textoNi.contains("TOTAL DE BULTOS") && textoNi.contains("V° B° Logística"), textoNi);
 		assertTrue(textoNi.contains("(ADM)"), "destino con codigo de CECO: " + textoNi);
 
+		// DEC-L111: sin direccion escrita en el REQ, el Tracking usa el punto de entrega del CECO.
+		jdbc.update("""
+				insert into punto_entrega (company_id, ceco_id, point_type, name, address, district)
+				select company_id, ceco_id, 'CECO', 'Obra ADM', 'Av. Prueba 123', 'Ate'
+				  from requerimiento where request_id = ?""", f.requestId);
 		String trk = texto(documentosService.tracking(f.requestId, solicitante).contenido());
 		assertTrue(trk.contains("TRACKING DE REQUERIMIENTO") && trk.contains("NI-1-TDEMSRL"), trk);
+		assertTrue(trk.contains("Av. Prueba 123, Ate"), "direccion de envio: " + trk);
 		assertTrue(trk.contains("0 de 10 unidades (0%)"), "el envio sigue en transito: " + trk);
 
 		// Permisos: los mismos de cada pantalla.

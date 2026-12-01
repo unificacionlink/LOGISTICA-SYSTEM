@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.88.0 — 2026-12-01
+
+Dirección de envío del requerimiento (DEC-L111).
+
+- `DireccionEntrega` (`modules/requerimientos`): REQ → punto de la última NI no anulada → punto activo del CECO; `SQL_REQ` lo reusa `DocumentosService` en el F-LOG-02.
+- `TrackingService` llena `TrackingDto.direccionEnvio` con esa regla (antes `delivery_address_snapshot`, siempre vacío).
+- Tests: `DocumentosYCargaMasivaTest` (dirección en el PDF del Tracking).
+
 ## 0.87.0 — 2026-12-01
 
 Nota de Inventario en el formato F-LOG-10 v1 (DEC-L110).

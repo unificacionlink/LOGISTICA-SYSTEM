@@ -5,6 +5,7 @@ import com.tdem.logistica.common.AppConstants.EntidadAprobacion;
 import com.tdem.logistica.common.AppConstants.EstadoAprobacion;
 import com.tdem.logistica.common.AppConstants.EstadoRequerimiento;
 import com.tdem.logistica.entity.*;
+import com.tdem.logistica.modules.requerimientos.DireccionEntrega;
 import com.tdem.logistica.modules.requerimientos.RequerimientoMapper;
 import com.tdem.logistica.modules.requerimientos.RequerimientoService;
 import com.tdem.logistica.modules.tracking.dto.EntregaDto;
@@ -58,6 +59,7 @@ public class TrackingService {
     private final UsuarioRepository usuarioRepository;
     private final com.tdem.logistica.repository.RecepcionItemRepository recepcionItemRepository;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final DireccionEntrega direccionEntrega;
 
     public TrackingService(RequerimientoRepository requerimientoRepository,
                            RequerimientoItemRepository requerimientoItemRepository,
@@ -73,7 +75,9 @@ public class TrackingService {
                            DocumentoRelacionRepository documentoRelacionRepository,
                            UsuarioRepository usuarioRepository,
                            org.springframework.jdbc.core.JdbcTemplate jdbc,
-                           com.tdem.logistica.repository.RecepcionItemRepository recepcionItemRepository) {
+                           com.tdem.logistica.repository.RecepcionItemRepository recepcionItemRepository,
+                           DireccionEntrega direccionEntrega) {
+        this.direccionEntrega = direccionEntrega;
         this.recepcionItemRepository = recepcionItemRepository;
         this.requerimientoRepository = requerimientoRepository;
         this.requerimientoItemRepository = requerimientoItemRepository;
@@ -124,7 +128,7 @@ public class TrackingService {
                 RequerimientoMapper.toDto(r),
                 r.getCeco().getCode(),
                 r.getScheduledDeliveryDate() != null ? r.getScheduledDeliveryDate() : r.getRequiredDate(),
-                r.getDeliveryAddressSnapshot(),
+                direccionEntrega.delRequerimiento(requestId),
                 valorPedido,
                 atencion.solicitadas,
                 atencion.entregadas,

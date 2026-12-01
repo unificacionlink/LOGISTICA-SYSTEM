@@ -9,6 +9,7 @@ import com.tdem.logistica.entity.Usuario;
 import com.tdem.logistica.modules.almacen.DespachoService;
 import com.tdem.logistica.modules.compras.ComprasService;
 import com.tdem.logistica.modules.compras.EnlaceCotizacionService;
+import com.tdem.logistica.modules.requerimientos.DireccionEntrega;
 import com.tdem.logistica.modules.requerimientos.RequerimientoService;
 import com.tdem.logistica.modules.requerimientos.SlaAtencion;
 import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDetalleDto;
@@ -98,12 +99,8 @@ public class DocumentosService {
         ExtrasReq x = jdbc.queryForObject("""
                 select u.phone,
                        ap.display_name, a.decided_at,
-                       coalesce(nullif(r.delivery_address_snapshot, ''),
-                                (select concat_ws(', ', p.address, nullif(p.district, ''), nullif(p.province, ''),
-                                                  nullif(p.department, ''))
-                                   from punto_entrega p
-                                  where p.ceco_id = r.ceco_id and p.active
-                                  order by (p.point_type = 'CECO') desc, p.created_at limit 1)),
+                       """ + DireccionEntrega.SQL_REQ + """
+                       ,
                        (select en.delivery_mode from envio en where en.request_id = r.request_id
                          order by en.created_at limit 1)
                   from requerimiento r
