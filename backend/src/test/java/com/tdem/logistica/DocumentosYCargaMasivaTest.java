@@ -169,7 +169,10 @@ class DocumentosYCargaMasivaTest {
 		assertEquals("NI-1-TDEMSRL.pdf", pdfNi.nombre());
 		String textoNi = texto(pdfNi.contenido());
 		assertTrue(textoNi.contains("NOTA DE INVENTARIO") && textoNi.contains("REQ-TEST-DOC"), textoNi);
-		assertTrue(textoNi.contains("Shalom") && textoNi.contains("SH-777") && textoNi.contains("Entregar en recepcion"), textoNi);
+		// F-LOG-10 v1 (DEC-L110): codigo del formato, comentarios, UM, bultos y las clausulas del formato.
+		assertTrue(textoNi.contains("F-LOG-10") && textoNi.contains("20/05/2025"), textoNi);
+		assertTrue(textoNi.contains("Entregar en recepcion") && textoNi.contains("ND 6.00 5.00 30.00"), textoNi);
+		assertTrue(textoNi.contains("TOTAL DE BULTOS") && textoNi.contains("V° B° Logística"), textoNi);
 		assertTrue(textoNi.contains("(ADM)"), "destino con codigo de CECO: " + textoNi);
 
 		String trk = texto(documentosService.tracking(f.requestId, solicitante).contenido());

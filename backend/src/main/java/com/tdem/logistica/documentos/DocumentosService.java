@@ -349,9 +349,85 @@ public class DocumentosService {
         return n == null ? "" : n.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
     }
 
+    // ---------------------------------------------------------------- F-LOG-10 (DEC-L110)
+
+    /** Formato F-LOG-10; obtenerNota valida antes quien puede verla. */
     public Pdf notaInventario(UUID id, UsuarioPrincipal principal) {
         var d = despachoService.obtenerNota(id, principal);
-        return new Pdf(d.nota().inventoryNoteCode() + ".pdf", DocumentosPdf.notaInventario(d, pie(principal)));
+        return new Pdf(d.nota().inventoryNoteCode() + ".pdf", PdfNotaInventario.generar(datosNota(d)));
+    }
+
+    private PdfNotaInventario.Datos datosNota(com.tdem.logistica.modules.almacen.dto.NotaInventarioDetalleDto d) {
+        var n = d.nota();
+        Empresa e = empresaRepository.findByCode(n.empresaCode()).orElseThrow();
+        // Unidad de cada linea y direccion de entrega: el punto de la nota, la del REQ o el del CECO destino.
+        java.util.Map<UUID, String> unidades = new java.util.HashMap<>();
+        jdbc.query("""
+                select si.issue_item_id, u.code
+                  from nota_inventario n
+                  join salida_item si on si.issue_id = n.issue_id
+                  join producto p on p.product_id = si.product_id
+                  join unidad_medida u on u.uom_id = p.base_uom_id
+                 where n.inventory_note_id = ?""",
+                rs -> {
+                    unidades.put(rs.getObject(1, UUID.class), rs.getString(2));
+                }, n.inventoryNoteId());
+        String direccion = jdbc.query("""
+                select coalesce(
+                         (select concat_ws(', ', p.address, nullif(p.district, ''), nullif(p.province, ''),
+                                           nullif(p.department, ''))
+                            from punto_entrega p where p.delivery_point_id = n.delivery_point_id),
+                         nullif(r.delivery_address_snapshot, ''),
+                         (select concat_ws(', ', p.address, nullif(p.district, ''), nullif(p.province, ''),
+                                           nullif(p.department, ''))
+                            from punto_entrega p
+                           where p.ceco_id = coalesce(n.destination_ceco_id, r.ceco_id) and p.active
+                           order by (p.point_type = 'CECO') desc, p.created_at limit 1))
+                  from nota_inventario n
+                  join requerimiento r on r.request_id = n.request_id
+                 where n.inventory_note_id = ?""",
+                rs -> rs.next() ? rs.getString(1) : null, n.inventoryNoteId());
+
+        // DEC-L086: a GOYDEL o METRIN es venta de TDEM, valorizada a su precio de venta.
+        boolean venta = n.empresaVentaCode() != null;
+        java.math.BigDecimal suma = java.math.BigDecimal.ZERO;
+        List<PdfNotaInventario.Linea> lineas = new ArrayList<>();
+        for (var i : d.items()) {
+            java.math.BigDecimal unitario = venta ? i.saleUnitPrice() : i.purchaseCostReference();
+            java.math.BigDecimal subtotal = unitario != null && i.qty() != null ? unitario.multiply(i.qty()) : null;
+            if (subtotal != null) {
+                suma = suma.add(subtotal);
+            }
+            String codigo = i.codigoVariante() != null && !i.codigoVariante().isBlank() ? i.codigoVariante() : i.skuBase();
+            String descripcion = i.atributo() != null && !i.atributo().isBlank()
+                    ? i.nombreProducto() + " (" + i.atributo() + ")" : i.nombreProducto();
+            lineas.add(new PdfNotaInventario.Linea(codigo, descripcion, "", unidades.get(i.issueItemId()),
+                    cantidad(i.qty()), monto(unitario), monto(subtotal)));
+        }
+        java.math.BigDecimal total = venta ? n.totalSaleValue() : n.totalValueSnapshot();
+        if (total == null && suma.signum() > 0) {
+            total = suma;
+        }
+
+        String tipo = Etiquetas.legible(n.movementType()).toUpperCase(java.util.Locale.ROOT)
+                + (venta ? " · VENTA A " + nombreCorto(n.empresaVentaCode()) : "");
+        List<String> comentarios = new ArrayList<>();
+        if (n.comments() != null && !n.comments().isBlank()) {
+            comentarios.add(n.comments().trim());
+        }
+        boolean anulada = "ANULADA".equals(n.status());
+        if (anulada) {
+            comentarios.add("Anulada: " + guion(n.annulmentReason()));
+        }
+        // La firma solo en una nota emitida y vigente.
+        boolean firmada = n.issuedAt() != null && !anulada;
+        return new PdfNotaInventario.Datos(nombreCorto(e.getCode()), logo(e), n.inventoryNoteCode(), anulada,
+                tipo, fecha(n.pickingDate()), Etiquetas.legible(n.itemState()).toUpperCase(java.util.Locale.ROOT),
+                n.pickingUserName(), n.solicitante(), n.almacenOrigen(), direccion, n.requestCode(),
+                DocumentosPdf.ceco(n.cecoCodigo(), n.cecoNombre()), lineas,
+                total == null ? "" : "PEN " + monto(total), cantidad(n.totalItemQty()),
+                n.packageCount() == null ? "" : n.packageCount().toString(), String.join("\n", comentarios),
+                firmada ? imagenPrivada(e, TipoImagen.FIRMA_LOGISTICA) : null);
     }
 
     /** Trazabilidad del impreso: quien y cuando lo genero. */

@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.87.0",
+    titulo: "Nota de inventario con el formato F-LOG-10",
+    cambios: [
+      "El PDF de la nota de inventario sale con el formato aprobado F-LOG-10: logo, código, versión y fecha del formato, los datos del picking, el detalle con unidad, valor y subtotal, los totales y el V° B° de Logística con su firma.",
+      "Las notas que ya estaban en el repositorio de documentos se vuelven a guardar con el formato nuevo.",
+    ],
+  },
+  {
     version: "0.86.0",
     titulo: "Caja chica: lectura del detalle y orden de compra para la rendición",
     cambios: [

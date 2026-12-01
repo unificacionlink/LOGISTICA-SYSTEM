@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.87.0 — 2026-12-01
+
+Nota de Inventario en el formato F-LOG-10 v1 (DEC-L110).
+
+- `PdfNotaInventario` (sobre `HojaPdf`) reemplaza a `DocumentosPdf.notaInventario` y la plantilla «PLT-NI v1»; `DocumentosService.notaInventario` arma UM, dirección de entrega y la firma de Logística de la empresa.
+- V61: borra las filas `NOTA_INVENTARIO` de `repositorio_documento` para que el archivador las vuelva a guardar con el formato nuevo.
+- Tests: `DocumentosYCargaMasivaTest` (F-LOG-10), `MigracionesFlywayTest` (61).
+
 ## 0.86.0 — 2026-11-30
 
 Caja chica: detalle por OCR y OC de sustento F-LOG-09 (DEC-L108).

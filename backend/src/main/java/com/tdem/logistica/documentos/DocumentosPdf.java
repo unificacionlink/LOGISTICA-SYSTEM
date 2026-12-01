@@ -3,10 +3,6 @@ package com.tdem.logistica.documentos;
 import com.tdem.logistica.modules.requerimientos.SlaAtencion;
 import com.tdem.logistica.documentos.PdfCorporativo.Campo;
 import com.tdem.logistica.documentos.PdfCorporativo.Columna;
-import com.tdem.logistica.modules.almacen.dto.EnvioDto;
-import com.tdem.logistica.modules.almacen.dto.NotaInventarioDetalleDto;
-import com.tdem.logistica.modules.almacen.dto.NotaInventarioDto;
-import com.tdem.logistica.modules.almacen.dto.NotaItemDto;
 import com.tdem.logistica.modules.compras.dto.OrdenDetalleDto;
 import com.tdem.logistica.modules.compras.dto.OrdenDto;
 import com.tdem.logistica.modules.compras.dto.OrdenItemDto;
@@ -41,7 +37,6 @@ import java.util.Locale;
 final class DocumentosPdf {
 
     static final String PLANTILLA_RFQ = "PLT-RFQ v1";
-    static final String PLANTILLA_NI = "PLT-NI v1";
     static final String PLANTILLA_TRACKING = "PLT-TRK v1";
 
     static final ZoneId ZONA = ZoneId.of("America/Lima");
@@ -133,79 +128,6 @@ final class DocumentosPdf {
                 e.cuentasDeposito(), e.cuentasDetraccion(), o.additionalSpecs(),
                 aprobada ? e.firmaGerencia() : null, aprobada ? e.firmaLogistica() : null,
                 null, null));
-    }
-
-    static byte[] notaInventario(NotaInventarioDetalleDto d, String pie) {
-        NotaInventarioDto n = d.nota();
-        boolean venta = n.empresaVentaCode() != null;
-        PdfCorporativo pdf = new PdfCorporativo("NOTA DE INVENTARIO", n.inventoryNoteCode(), n.empresaCode(), PLANTILLA_NI, pie);
-        pdf.seccion("Datos de la nota");
-        List<Campo> campos = new ArrayList<>(List.of(
-                Campo.de("Requerimiento", n.requestCode()),
-                Campo.de("Solicitante", n.solicitante()),
-                Campo.de("Estado", etiqueta(n.status())),
-                Campo.de("Tipo de movimiento", etiqueta(n.movementType())),
-                Campo.de("Fecha de picking", fecha(n.pickingDate())),
-                Campo.de("Responsable de picking", n.pickingUserName()),
-                Campo.de("Origen", n.almacenOrigen()),
-                Campo.de("Destino (CECO)", ceco(n.cecoCodigo(), n.cecoNombre())),
-                Campo.de("Estado de artículos", etiqueta(n.itemState())),
-                Campo.de("Total de ítems", cantidad(n.totalItemQty())),
-                Campo.de("Total de bultos", n.packageCount() != null ? n.packageCount().toString() : null)));
-        if (venta) {
-            // DEC-L086: a GOYDEL o METRIN es venta de TDEM, valorizada a su precio de venta.
-            campos.add(Campo.de("Vendido a", n.empresaVentaCode()));
-            campos.add(Campo.de("Valor de venta",
-                    n.totalSaleValue() != null ? "PEN " + monto(n.totalSaleValue()) : "Sin precio de venta"));
-        } else {
-            campos.add(Campo.de("Valor total", n.totalValueSnapshot() != null ? "PEN " + monto(n.totalValueSnapshot()) : null));
-        }
-        if (n.annulmentReason() != null) {
-            campos.add(Campo.de("Motivo de anulación", n.annulmentReason()));
-        }
-        pdf.campos(campos);
-
-        pdf.seccion("Productos despachados");
-        List<List<String>> filas = new ArrayList<>();
-        int pos = 1;
-        for (NotaItemDto i : d.items()) {
-            BigDecimal unitario = venta ? i.saleUnitPrice() : i.purchaseCostReference();
-            BigDecimal total = unitario != null && i.qty() != null ? unitario.multiply(i.qty()) : null;
-            filas.add(List.of(String.valueOf(pos++), sku(i.skuBase(), i.codigoVariante()),
-                    producto(i.nombreProducto(), i.atributo()), cantidad(i.qty()),
-                    monto(unitario), monto(total)));
-        }
-        pdf.tabla(List.of(
-                Columna.numero("#", 0.5f),
-                Columna.texto("SKU", 1.6f),
-                Columna.texto("Producto", 5f),
-                Columna.numero("Cantidad", 1.1f),
-                Columna.numero(venta ? "Precio venta" : "Valor unit.", 1.4f),
-                Columna.numero(venta ? "Total venta" : "Valor total", 1.5f)), filas);
-
-        EnvioDto e = n.envio();
-        if (e != null) {
-            pdf.seccion("Envío");
-            pdf.campos(List.of(
-                    Campo.de("Modalidad", etiqueta(e.deliveryMode())),
-                    Campo.de("Transportista", e.carrierName()),
-                    Campo.de("Código de seguimiento", e.trackingCode()),
-                    Campo.de("Fecha de envío", fecha(e.shipDate())),
-                    Campo.de("Fecha estimada", fecha(e.expectedDate())),
-                    Campo.de("Estado", etiqueta(e.status())),
-                    Campo.de("Bultos", e.packageCount() != null ? e.packageCount().toString() : null),
-                    Campo.de("Peso declarado", e.declaredWeight() != null ? cantidad(e.declaredWeight()) + " kg" : null),
-                    Campo.de("Costo de envío (sin IGV)", e.shippingCostNet() != null ? texto(e.currencyCode()) + " " + monto(e.shippingCostNet()) : null),
-                    Campo.de("Recepcionado", fechaHora(e.receivedAt())),
-                    Campo.de("Recepcionado por", e.receivedByName()),
-                    Campo.ancho("Ticket de envío", e.ticketUrl()),
-                    Campo.ancho("Observación de entrega", e.deliveryObservation())));
-        }
-        if (n.comments() != null && !n.comments().isBlank()) {
-            pdf.seccion("Comentarios");
-            pdf.parrafo(n.comments());
-        }
-        return pdf.terminar();
     }
 
     static byte[] tracking(TrackingDto t, String pie) {
@@ -319,7 +241,7 @@ final class DocumentosPdf {
      * "(ADM) ADMINISTRACION"; sin repetir el codigo si el nombre ya lo trae
      * como palabra ("0102 LIMA"), no como letras iniciales ("ADM" en "ADMINISTRACION").
      */
-    private static String ceco(String codigo, String nombre) {
+    static String ceco(String codigo, String nombre) {
         boolean nombreTraeCodigo = nombre != null && (nombre.equals(codigo)
                 || nombre.startsWith(codigo + " ") || nombre.startsWith(codigo + "-"));
         if (codigo == null || codigo.isBlank() || nombreTraeCodigo) {

@@ -5,6 +5,20 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L110 — Nota de Inventario en el formato F-LOG-10 v1 (2026-12-01, v0.87.0).**
+  Logística entregó el formato aprobado (F-LOG-10, versión 1, 20/05/2025), que cierra el ALM-05 y la
+  Nota de Inventario del punto 10 de sus observaciones. El PDF deja la maqueta genérica
+  (`PdfCorporativo`, «PLT-NI v1») y se dibuja como el formato (`PdfNotaInventario` sobre `HojaPdf`):
+  tipo de movimiento (con «VENTA A GOYDEL/METRIN» si es venta interna, DEC-L086), fecha y usuario de
+  picking, estado de artículos, solicitante, origen, dirección de entrega (el punto de la nota, si no
+  la del REQ, si no el punto del CECO destino), código del REQ y destino; una fila por producto con
+  código, descripción, N° de serie (en blanco: el sistema no maneja series), UM, cantidad, valor
+  unitario (precio de venta si es venta, si no el costo de referencia) y subtotal; valor total, total
+  de ítems y de bultos; comentarios (más el motivo si está anulada); las dos cláusulas del formato y el
+  V°B° Logística con la **firma de Logística de la empresa que emite** (Administración › Empresas, la
+  misma de la OC; TDEM emite todas las NI), solo con la nota emitida y no anulada. Sin los datos del
+  envío (el formato no los tiene; siguen en la pantalla y en el Tracking). V61 vacía el registro de
+  las NI en el repositorio para volver a archivarlas con el formato nuevo.
 - **DEC-L109 — Corte de numeración de requerimientos desde la pantalla (2026-11-30, v0.83.0).**
   En vez de fijar en la migración el último número del sistema anterior, Logística lo escribe en
   Requerimientos › «…» › Numeración de requerimientos (LOGISTICA/ADMIN, `CorteNumeracionService`,
