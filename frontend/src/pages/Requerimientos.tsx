@@ -366,7 +366,7 @@ export default function Requerimientos() {
                 <span className="py-2.5">Requerido</span>
                 <span className="py-2.5 text-right">Estado</span>
               </div>
-              <span className="w-44 shrink-0 py-2.5 pr-4 text-right">Siguiente paso</span>
+              <span className="w-44 shrink-0 py-2.5 pr-4 text-center">Siguiente paso</span>
             </div>
 
             {cargando ? (

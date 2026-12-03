@@ -118,7 +118,10 @@ export default memo(function FilaRequerimiento({
           <EstadoBadge estado={f.status} />
         </div>
       </button>
-      <div className="flex items-center gap-2 px-4 pb-3 empty:hidden md:w-44 md:shrink-0 md:justify-end md:pb-0 md:pl-0 md:pr-4">
+      <div className="flex items-center px-4 pb-3 empty:hidden md:w-44 md:shrink-0 md:justify-center md:pb-0 md:pl-0 md:pr-4">
+        {/* El "+N" cuelga a la derecha del boton para no descentrarlo. */}
+        {(accion || otras.length > 0) && (
+        <span className="relative inline-flex items-center">
         {accion &&
           (accion.espera ? (
             <Link
@@ -137,9 +140,14 @@ export default memo(function FilaRequerimiento({
             </Link>
           ))}
         {otras.length > 0 && (
-          <span className="text-[0.6875rem] text-slate-400" title={otras.map(etiquetaAccion).join(" · ")}>
+          <span
+            className="absolute left-full ml-1.5 text-[0.6875rem] text-slate-400"
+            title={otras.map(etiquetaAccion).join(" · ")}
+          >
             +{otras.length}
           </span>
+        )}
+        </span>
         )}
       </div>
     </li>

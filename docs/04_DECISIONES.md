@@ -5,6 +5,24 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L113 — Carga del Directorio y catálogo de proveedores de Logística (2026-12-03, sin versión).**
+  - Fuente: la hoja de Google «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (256 proveedores y
+    2.883 ítems que vendió cada uno). Carga de datos, sin cambio de código; scripts, SQL, respaldo
+    previo y archivos de revisión en `.logistica-migracion/proveedores/` (fuera del repo).
+  - Decisiones del usuario: los **nuevos** entran según la hoja (APROBADO → HABILITADO y activo;
+    EN ESPERA → PENDIENTE_REVISION, que Compras no usa hasta que Logística los habilite); de los
+    **existentes** solo se completan los campos vacíos (auditado `MIGRAR_DIRECTORIO` con antes y
+    después) y se agregan las cuentas que falten; del **catálogo** solo se asocian los cruces seguros.
+  - Resultado: 192 nuevos (26 habilitados, 166 pendientes, empresa TDEM, categorías tomadas de las
+    familias de la hoja), 34 existentes completados, 202 cuentas leídas del texto libre (banco,
+    moneda, tipo y CCI; BCP sin tipo escrito: 13 dígitos corriente, 14 ahorros) y 9 de detracción.
+    No se cargaron 4 proveedores extranjeros (sin RUC peruano), un RUC con un dígito de más
+    (duplicado de 20600208781) ni las cuentas dudosas (YAPE, números sin banco, CCI mal escrito).
+  - Catálogo: regla de DEC-L085 (nombre igual o seguido solo de marca; talla, color, medida, logo y
+    cliente nunca cruzan). 816 ítems seguros → 434 pares proveedor-producto (211 nuevos en
+    `proveedor_producto`) y 365 equivalencias para leer sus cotizaciones (solo productos sin
+    variantes). Los 2.067 ítems restantes quedan en un CSV para revisar; nada se creó en el catálogo.
+
 - **DEC-L112 — Dirección de entrega en la ficha del CECO (2026-12-01, v0.89.0).**
   Al 01/12 ningún CECO en producción tenía punto de entrega y la app no permitía ligarle uno (el lugar
   que se agrega desde la OC nace sin CECO), así que la dirección de DEC-L111 seguía en «—». Decisión
