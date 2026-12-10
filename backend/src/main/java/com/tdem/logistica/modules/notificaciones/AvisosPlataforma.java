@@ -7,8 +7,6 @@ import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -177,7 +175,7 @@ public class AvisosPlataforma {
                 insert into notificacion (user_id, request_id, kind, title, body) values (?, ?, ?, ?, ?)
                 returning notification_id""", UUID.class, destinatario, requestId, tipo, recortar(titulo, 200), cuerpo);
         NotificacionDto dto = jdbc.queryForObject(SELECT + " where n.notification_id = ?", (rs, i) -> mapear(rs), id);
-        despuesDelCommit(() -> realtime.notificacion(destinatario, dto));
+        realtime.notificacion(destinatario, dto); // RealtimeNotifier lo envia tras el commit
     }
 
     /** {@code titulo} lleva %s para el codigo del requerimiento. */
@@ -194,20 +192,7 @@ public class AvisosPlataforma {
                 insert into notificacion (user_id, request_id, kind, title, body) values (?, ?, ?, ?, ?)
                 returning notification_id""", UUID.class, destinatario, requestId, tipo, texto, cuerpo);
         NotificacionDto dto = jdbc.queryForObject(SELECT + " where n.notification_id = ?", (rs, i) -> mapear(rs), id);
-        despuesDelCommit(() -> realtime.notificacion(destinatario, dto));
-    }
-
-    private static void despuesDelCommit(Runnable accion) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    accion.run();
-                }
-            });
-        } else {
-            accion.run();
-        }
+        realtime.notificacion(destinatario, dto); // RealtimeNotifier lo envia tras el commit
     }
 
     private static String recortar(String s, int max) {

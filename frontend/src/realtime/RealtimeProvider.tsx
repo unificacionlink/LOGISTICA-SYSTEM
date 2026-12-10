@@ -89,7 +89,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           }
           if (decideOrdenes) {
             c.subscribe("/topic/ordenes-compra", (msg) => {
-              invalidar("compras-ordenes", "compras-por-emitir", "almacen-recibir");
+              invalidar("compras-ordenes", "compras-por-emitir", "compras-consolidados", "almacen-recibir", "bandeja", "tablero");
               busOrden.emit(JSON.parse(msg.body) as Orden);
             });
           }

@@ -6,12 +6,17 @@ import com.tdem.logistica.modules.compras.dto.OrdenDto;
 import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDto;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.UUID;
 
 /**
  * Punto unico desde donde se publican eventos en tiempo real (WebSocket/STOMP)
  * — evita esparcir SimpMessagingTemplate por los *Service de negocio.
+ * Dentro de una transaccion, cada evento sale recien despues del commit: el
+ * cliente vuelve a pedir los datos al recibirlo y, si saliera antes, leeria el
+ * estado anterior (o un cambio que termino en rollback).
  */
 @Component
 public class RealtimeNotifier {
@@ -27,12 +32,12 @@ public class RealtimeNotifier {
      * conectados (autorizado en el SUBSCRIBE, ver StompChannelInterceptor).
      */
     public void nuevaAprobacionPendiente(AprobacionPendienteDto dto) {
-        messagingTemplate.convertAndSend("/topic/aprobaciones", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSend("/topic/aprobaciones", dto));
     }
 
     /** REQ con aprobador asignado (DEC-L030): solo a ese usuario. */
     public void aprobacionAsignada(UUID aprobadorUserId, AprobacionPendienteDto dto) {
-        messagingTemplate.convertAndSendToUser(aprobadorUserId.toString(), "/queue/aprobaciones", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(aprobadorUserId.toString(), "/queue/aprobaciones", dto));
     }
 
     /** Aviso de que un proveedor respondio por su enlace (DEC-L052). */
@@ -41,7 +46,7 @@ public class RealtimeNotifier {
 
     /** Solo a quien genero el enlace: es quien sigue esa solicitud. */
     public void cotizacionPorEnlace(UUID userId, CotizacionRecibida dto) {
-        messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/cotizaciones", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/cotizaciones", dto));
     }
 
     /** Avisa solo al dueno del requerimiento (cualquier pestana suya conectada). */
@@ -50,7 +55,7 @@ public class RealtimeNotifier {
     }
 
     public void cajaChica(UUID requesterUserId, AvisoCajaChica aviso) {
-        messagingTemplate.convertAndSendToUser(requesterUserId.toString(), "/queue/caja-chica", aviso);
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(requesterUserId.toString(), "/queue/caja-chica", aviso));
     }
 
     /**
@@ -58,20 +63,33 @@ public class RealtimeNotifier {
      * conectados (autorizado en el SUBSCRIBE, ver StompChannelInterceptor).
      */
     public void ordenDeCompra(OrdenDto dto) {
-        messagingTemplate.convertAndSend("/topic/ordenes-compra", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSend("/topic/ordenes-compra", dto));
     }
 
     public void decisionTomada(UUID requesterUserId, RequerimientoDto dto) {
-        messagingTemplate.convertAndSendToUser(requesterUserId.toString(), "/queue/mis-requerimientos", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(requesterUserId.toString(), "/queue/mis-requerimientos", dto));
     }
 
     /** DEC-L076: aviso de la campana, solo al dueno del requerimiento. */
     public void notificacion(UUID userId, NotificacionDto dto) {
-        messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/notificaciones", dto);
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/notificaciones", dto));
     }
 
     /** DEC-L090: el usuario ingreso en otro lugar; las demas sesiones abiertas se cierran solas. */
     public void sesionIniciada(UUID userId, UUID sesion) {
-        messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/sesion", java.util.Map.of("sesion", sesion.toString()));
+        despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/sesion", java.util.Map.of("sesion", sesion.toString())));
+    }
+
+    private static void despuesDelCommit(Runnable envio) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    envio.run();
+                }
+            });
+        } else {
+            envio.run();
+        }
     }
 }

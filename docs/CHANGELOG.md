@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.89.2 — 2026-12-09
+
+Los avisos en vivo salen después de guardar.
+
+- `RealtimeNotifier`: dentro de una transacción, todo evento WebSocket se envía en `afterCommit` (antes salía antes del commit y la pantalla que lo recibía volvía a leer el estado anterior; p. ej. Logística no veía la OC aprobada). `AvisosPlataforma` deja de diferir por su cuenta.
+- Frontend: el aviso de OC también refresca consolidados, bandeja y tablero.
+
 ## 0.89.1 — 2026-12-09
 
 Fuera la unidad «ND» (DEC-L114).

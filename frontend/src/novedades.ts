@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.89.2",
+    titulo: "Actualización inmediata entre usuarios",
+    cambios: [
+      "Al aprobar una orden de compra (y en los demás avisos en vivo), las pantallas de los otros usuarios se actualizan al momento con el estado nuevo.",
+    ],
+  },
+  {
     version: "0.89.1",
     titulo: "Unidades de medida corregidas",
     cambios: [
