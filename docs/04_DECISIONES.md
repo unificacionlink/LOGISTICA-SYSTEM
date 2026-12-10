@@ -5,6 +5,15 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L114 — Fuera la unidad «ND»: los productos sin unidad pasan a UND, los guantes a PAR (2026-12-09, v0.89.1).**
+  - «ND» (no definida) era el placeholder del seed V1 para los SKU que el maestro origen no traía con
+    unidad; 299 productos la seguían usando y en las pantallas se veía mezclada con UND.
+  - V62: esos productos pasan a UND, salvo los guantes (`^(SOBRE )?GUANTE`), que van en PAR como el
+    resto de guantes del catálogo. REQ, necesidades, consolidados, RFQ y OC que la copiaron toman la
+    unidad nueva de su producto (sin producto, UND); las solicitudes de alta propuestas con ND, UND.
+  - La fila ND queda inactiva (V1 la referencia) y no se ofrece en ninguna parte. Aplicado también a
+    mano en producción el 2026-12-09; la migración es idempotente.
+
 - **DEC-L113 — Carga del Directorio y catálogo de proveedores de Logística (2026-12-03, sin versión).**
   - Fuente: la hoja de Google «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (256 proveedores y
     2.883 ítems que vendió cada uno). Carga de datos, sin cambio de código; scripts, SQL, respaldo

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.89.1 — 2026-12-09
+
+Fuera la unidad «ND» (DEC-L114).
+
+- V62: productos con ND → UND (guantes → PAR); `requerimiento_item`, `necesidad_compra`, `consolidacion`, `rfq_item` y `orden_item` toman la unidad de su producto; `solicitud_maestro_producto.proposed_uom_id` ND → UND; ND inactiva.
+- Tests: `MigracionesFlywayTest` (62).
+
 ## 0.89.0 — 2026-12-01
 
 Dirección de entrega en la ficha del CECO (DEC-L112).

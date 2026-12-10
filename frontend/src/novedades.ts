@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.89.1",
+    titulo: "Unidades de medida corregidas",
+    cambios: [
+      "Los productos que figuraban con unidad «ND» ahora figuran en unidades (UND); los guantes, en pares (PAR). El cambio se ve en el catálogo, los requerimientos, las compras y las órdenes.",
+    ],
+  },
+  {
     version: "0.89.0",
     titulo: "Dirección de entrega de cada CECO",
     cambios: [
