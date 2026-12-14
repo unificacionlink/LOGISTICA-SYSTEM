@@ -9,6 +9,7 @@ import com.tdem.logistica.entity.Usuario;
 import com.tdem.logistica.modules.almacen.DespachoService;
 import com.tdem.logistica.modules.compras.ComprasService;
 import com.tdem.logistica.modules.compras.EnlaceCotizacionService;
+import com.tdem.logistica.modules.maestro.MaestroService;
 import com.tdem.logistica.modules.requerimientos.DireccionEntrega;
 import com.tdem.logistica.modules.requerimientos.RequerimientoService;
 import com.tdem.logistica.modules.requerimientos.SlaAtencion;
@@ -128,9 +129,9 @@ public class DocumentosService {
         java.math.BigDecimal total = java.math.BigDecimal.ZERO;
         boolean conValor = false;
         List<PdfRequerimiento.Linea> lineas = new ArrayList<>();
+        // Solo lo que escribio el solicitante (DEC-L115): el proposito, la fecha requerida
+        // y las notas que pone el sistema alteran el formato que se presenta en auditoria.
         List<String> especificaciones = new ArrayList<>();
-        especificaciones.add("Propósito: " + Etiquetas.legible(r.purpose()) + "   ·   Fecha requerida: "
-                + fecha(r.requiredDate()));
         if (r.justification() != null && !r.justification().isBlank()) {
             especificaciones.add("Justificación: " + r.justification().trim());
         }
@@ -146,7 +147,8 @@ public class DocumentosService {
             lineas.add(new PdfRequerimiento.Linea(codigo, descripcion, cantidad(i.cantidad()), i.unidadMedida(),
                     valor == null ? "" : cantidad(valor)));
             String nota = String.join(" / ", java.util.stream.Stream.of(i.requisitoTecnico(), i.observacion())
-                    .filter(t -> t != null && !t.isBlank()).map(String::trim).toList());
+                    .filter(t -> t != null && !t.isBlank() && !MaestroService.esNotaDeAlta(t))
+                    .map(String::trim).toList());
             if (!nota.isEmpty()) {
                 especificaciones.add(codigo + ": " + nota);
             }

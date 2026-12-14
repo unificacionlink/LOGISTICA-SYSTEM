@@ -29,8 +29,12 @@ public record CompraCajaChicaDto(
         String estado,
         String motivoAnulacion,
         Instant registrada,
-        List<Linea> lineas) {
+        List<Linea> lineas,
+        /** Para editarla (DEC-L115). */
+        UUID cecoId) {
 
-    public record Linea(String sku, String descripcion, BigDecimal cantidad, BigDecimal precioUnitario, BigDecimal total) {
+    /** {@code variantId}: el producto del catalogo, o null si la linea es libre. */
+    public record Linea(String sku, String descripcion, BigDecimal cantidad, BigDecimal precioUnitario, BigDecimal total,
+                        UUID variantId) {
     }
 }

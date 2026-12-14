@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { FileUp, Plus, ScanText, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ExternalLink, FileUp, Plus, ScanText, Trash2 } from "lucide-react";
 import {
+  editarCompraCajaChica,
   leerComprobanteCajaChica,
   registrarCompraCajaChica,
   TIPOS_REGISTRO,
+  verCompraCajaChica,
+  type CompraModuloCajaChica,
   type LecturaComprobante,
   type TipoComprobanteCajaChica,
 } from "../api/cajachica";
@@ -51,6 +54,21 @@ function totalLinea(l: Linea): number {
 
 const lineaEnBlanco = (l: Linea) => !l.variante && !l.descripcion.trim() && !l.precio;
 
+/** DEC-L115: las líneas de una compra registrada, para corregirla. */
+function lineasDe(c: CompraModuloCajaChica, variantes: VarianteCatalogo[]): Linea[] {
+  return c.lineas.map((l) => {
+    const variante = l.variantId ? (variantes.find((v) => v.variantId === l.variantId) ?? null) : null;
+    return {
+      clave: siguiente++,
+      variante,
+      delCatalogo: !!variante,
+      descripcion: variante ? "" : l.descripcion,
+      cantidad: String(l.cantidad),
+      precio: String(l.precioUnitario),
+    };
+  });
+}
+
 /**
  * Registrar una compra con la caja chica del proyecto (DEC-L092): a la izquierda
  * el formulario y a la derecha la factura (obligatoria, PDF o foto),
@@ -60,6 +78,10 @@ const lineaEnBlanco = (l: Linea) => !l.variante && !l.descripcion.trim() && !l.p
  */
 export default function CajaChicaNueva() {
   const navigate = useNavigate();
+  // DEC-L115: /caja-chica/:id/editar corrige una compra registrada con el mismo formulario.
+  const { id } = useParams();
+  const compra = useDatos(id ? `cajachica:compra:${id}` : null, () => verCompraCajaChica(id ?? ""));
+  const cargada = useRef(false);
   const catalogo = useDatos("catalogo-formulario", obtenerCatalogoFormulario);
   const cecos = catalogo.datos?.cecos ?? [];
   const variantes = catalogo.datos?.variantes ?? [];
@@ -86,6 +108,23 @@ export default function CajaChicaNueva() {
   }, [vista]);
 
   const marca = (campo: Campo) => (leidos.has(campo) ? LEIDO : "");
+
+  // Llena el formulario una sola vez, cuando llegan la compra y el catálogo.
+  useEffect(() => {
+    const c = compra.datos;
+    if (!id || cargada.current || !c || !catalogo.datos) return;
+    cargada.current = true;
+    setCecoId(c.cecoId);
+    setFecha(c.fecha);
+    setTipo(c.tipoComprobante);
+    setSerie(c.serie ?? "");
+    setNumero(c.numero);
+    setRuc(c.proveedorRuc ?? "");
+    setProveedor(c.proveedorNombre);
+    setLineas(lineasDe(c, catalogo.datos.variantes));
+  }, [id, compra.datos, catalogo.datos]);
+
+  const facturaActual = compra.datos ? (compra.datos.facturaArchivoUrl ?? compra.datos.facturaUrl) : null;
 
   function cambiar(clave: number, cambio: Partial<Linea>) {
     setLineas((prev) => prev.map((l) => (l.clave === clave ? { ...l, ...cambio } : l)));
@@ -176,7 +215,7 @@ export default function CajaChicaNueva() {
       if (l.precio === "") return "Indica el precio unitario de cada línea.";
     }
     if (!(total > 0)) return "El total de la compra debe ser mayor que cero.";
-    if (!archivo) return "Adjunta la factura (PDF o foto).";
+    if (!archivo && !id) return "Adjunta la factura (PDF o foto).";
     return null;
   }
 
@@ -189,26 +228,24 @@ export default function CajaChicaNueva() {
     setGuardando(true);
     setError(null);
     try {
-      const res = await registrarCompraCajaChica(
-        {
-          cecoId,
-          fecha,
-          proveedorRuc: ruc || null,
-          proveedorNombre: proveedor.trim(),
-          tipoComprobante: tipo,
-          serie: serie.trim() || null,
-          numero: numero.trim(),
-          facturaUrl: null,
-          nota: null,
-          lineas: lineas.map((l) => ({
-            variantId: l.delCatalogo ? (l.variante?.variantId ?? null) : null,
-            descripcion: l.delCatalogo ? null : l.descripcion.trim(),
-            cantidad: Number(l.cantidad),
-            precioUnitario: Number(l.precio),
-          })),
-        },
-        archivo,
-      );
+      const datos = {
+        cecoId,
+        fecha,
+        proveedorRuc: ruc || null,
+        proveedorNombre: proveedor.trim(),
+        tipoComprobante: tipo,
+        serie: serie.trim() || null,
+        numero: numero.trim(),
+        facturaUrl: null,
+        nota: null,
+        lineas: lineas.map((l) => ({
+          variantId: l.delCatalogo ? (l.variante?.variantId ?? null) : null,
+          descripcion: l.delCatalogo ? null : l.descripcion.trim(),
+          cantidad: Number(l.cantidad),
+          precioUnitario: Number(l.precio),
+        })),
+      };
+      const res = id ? await editarCompraCajaChica(id, datos, archivo) : await registrarCompraCajaChica(datos, archivo);
       if (!res.ok) {
         setError(res.message);
         return;
@@ -222,11 +259,15 @@ export default function CajaChicaNueva() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Registrar compra" backTo="/caja-chica" backLabel="Caja chica" />
+      <PageHeader
+        title={id ? `Editar compra ${compra.datos?.codigo ?? ""}` : "Registrar compra"}
+        backTo="/caja-chica"
+        backLabel="Caja chica"
+      />
 
-      {catalogo.error && <Alert tone="danger" className="mb-4">{catalogo.error}</Alert>}
+      {(catalogo.error ?? compra.error) && <Alert tone="danger" className="mb-4">{catalogo.error ?? compra.error}</Alert>}
 
-      {!catalogo.datos ? (
+      {!catalogo.datos || (id && !compra.datos) ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -384,7 +425,7 @@ export default function CajaChicaNueva() {
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Factura <span className="text-rose-600" aria-hidden="true">*</span>
+                  Factura {!id && <span className="text-rose-600" aria-hidden="true">*</span>}
                 </h2>
                 <Button size="sm" icon={<ScanText className="size-4" />} disabled={!archivo} loading={leyendo} onClick={leer}>
                   Leer con OCR
@@ -399,6 +440,16 @@ export default function CajaChicaNueva() {
                 className="text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
               />
               {aviso && <Alert tone={aviso.tono}>{aviso.texto}</Alert>}
+              {id && !archivo && facturaActual && (
+                <a
+                  href={facturaActual}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"
+                >
+                  Ver la factura registrada <ExternalLink className="size-3.5" />
+                </a>
+              )}
               {vista && archivo ? (
                 archivo.type === "application/pdf" ? (
                   <iframe src={vista} title="Factura" className="min-h-[20rem] w-full flex-1 rounded-md border border-slate-200" />
@@ -424,7 +475,7 @@ export default function CajaChicaNueva() {
             Cancelar
           </Button>
           <Button loading={guardando} onClick={guardar}>
-            Registrar compra
+            {id ? "Guardar cambios" : "Registrar compra"}
           </Button>
         </div>
         </>

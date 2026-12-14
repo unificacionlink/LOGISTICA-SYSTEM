@@ -30,6 +30,7 @@ public class SpaController {
             "/presupuestos/{id}",
             "/caja-chica",
             "/caja-chica/nueva",
+            "/caja-chica/{id}/editar",
             "/stock",
             "/stock/ajustes",
             "/stock/carga",

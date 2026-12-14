@@ -127,7 +127,8 @@ class CorrelativoRequerimientoTest {
 				&& texto.contains("494.93"), texto);
 		assertTrue(texto.contains("EN ATENCIÓN") && texto.contains("IMPLEMENTACIÓN")
 				&& texto.contains("TERRESTRE NORMAL"), texto);
-		assertTrue(texto.contains("Propósito: Consumo"), texto);
+		// DEC-L115: sin proposito ni fecha requerida en las especificaciones adicionales.
+		assertFalse(texto.contains("Propósito:") || texto.contains("Fecha requerida"), texto);
 	}
 
 	/** DEC-L106: Logistica devuelve un REQ aprobado para corregirlo y vuelve a aprobacion. */
@@ -192,7 +193,7 @@ class CorrelativoRequerimientoTest {
 
 	/** DEC-L107: la solicitud de alta queda en el REQ y, al aprobarse, su SKU entra como item. */
 	@Test
-	void solicitudDeAltaEntraAlRequerimientoAlAprobarse() {
+	void solicitudDeAltaEntraAlRequerimientoAlAprobarse() throws IOException {
 		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
@@ -234,6 +235,8 @@ class CorrelativoRequerimientoTest {
 		assertEquals(0, new BigDecimal("3").compareTo(jdbc.queryForObject(
 				"select coalesce(sum(qty), 0) from necesidad_compra where request_item_id = ?", BigDecimal.class,
 				nuevo.id())), "sin stock: va a compra");
+		assertFalse(texto(documentos.requerimiento(req.id(), solicitante).contenido()).contains("Alta de producto"),
+				"la nota del sistema no va al F-LOG-02 (DEC-L115)");
 		assertEquals(1, jdbc.queryForObject("""
 				select count(*) from notificacion n join usuario u on u.user_id = n.user_id
 				 where u.corporate_email = 'solicitante@logistica.test' and n.kind = 'PRODUCTO_APROBADO'""",

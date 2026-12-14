@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { BarChart3, ExternalLink, Plus, Receipt, Wallet } from "lucide-react";
 import {
   anularCompraCajaChica,
@@ -15,7 +15,7 @@ import { useDatos } from "../api/useDatos";
 import { useAuth } from "../auth/AuthContext";
 import BotonDescarga from "../components/BotonDescarga";
 import { dinero } from "../components/compras/formato";
-import { EMPRESAS } from "../components/empresas";
+import { EMPRESAS, etiquetaCeco } from "../components/empresas";
 import { fmtCantidad, fmtDia } from "../components/formato";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
@@ -144,6 +144,7 @@ function TablaCompras({
   onAnular?: (c: CompraModuloCajaChica) => void;
   conSolicitante?: boolean;
 }) {
+  const navigate = useNavigate();
   return (
     <table className="tabla">
       <thead>
@@ -191,7 +192,15 @@ function TablaCompras({
                     </a>
                   )}
                   <BotonDescarga etiqueta="OC" descargar={() => descargarOrdenCajaChica(c.id, c.codigo)} />
-                  {onAnular && !anulada && <MenuAcciones acciones={[{ label: "Anular", onClick: () => onAnular(c) }]} />}
+                  {/* DEC-L115: se corrige mientras no esté anulada. */}
+                  {onAnular && !anulada && (
+                    <MenuAcciones
+                      acciones={[
+                        { label: "Editar", onClick: () => navigate(`/caja-chica/${c.id}/editar`) },
+                        { label: "Anular", onClick: () => onAnular(c) },
+                      ]}
+                    />
+                  )}
                 </div>
               </td>
             </FilaConDetalle>
@@ -208,7 +217,7 @@ function DetalleCompra({ c }: { c: CompraModuloCajaChica }) {
   return (
     <div className="flex w-80 flex-col gap-2">
       <p className="text-xs text-slate-500">
-        {c.cecoCode} — {c.cecoNombre}
+        {etiquetaCeco({ code: c.cecoCode, name: c.cecoNombre, empresaCode: c.empresaCode })}
         {c.proveedorRuc ? ` · RUC ${c.proveedorRuc}` : ""}
       </p>
       <ul className="flex flex-col gap-1">

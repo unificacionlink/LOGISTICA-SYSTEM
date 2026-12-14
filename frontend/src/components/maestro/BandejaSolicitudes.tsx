@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, PackagePlus } from "lucide-react";
 import { aprobarSolicitudProducto, rechazarSolicitudProducto } from "../../api/maestro";
 import type { Clasificacion, SolicitudProducto, TipoAtributo } from "../../api/types";
@@ -29,10 +29,13 @@ export default function BandejaSolicitudes({
   solicitudes,
   clasificacion,
   onActualizada,
+  abrir,
 }: {
   solicitudes: SolicitudProducto[];
   clasificacion: Clasificacion;
   onActualizada: (s: SolicitudProducto, mensaje: string) => void;
+  /** DEC-L115: la solicitud que llega desde el REQ (?smp=) se abre lista para aprobar. */
+  abrir?: string | null;
 }) {
   const pendientes = solicitudes.filter((s) => s.estado === PENDIENTE);
   const revisadas = solicitudes.filter((s) => s.estado !== PENDIENTE);
@@ -45,7 +48,7 @@ export default function BandejaSolicitudes({
         </Card>
       ) : (
         pendientes.map((s) => (
-          <Pendiente key={s.id} s={s} clasificacion={clasificacion} onActualizada={onActualizada} />
+          <Pendiente key={s.id} s={s} clasificacion={clasificacion} onActualizada={onActualizada} abierta={s.id === abrir} />
         ))
       )}
       {revisadas.length > 0 && (
@@ -76,12 +79,17 @@ function Pendiente({
   s,
   clasificacion,
   onActualizada,
+  abierta = false,
 }: {
   s: SolicitudProducto;
   clasificacion: Clasificacion;
   onActualizada: (s: SolicitudProducto, mensaje: string) => void;
+  abierta?: boolean;
 }) {
-  const [modo, setModo] = useState<"ver" | "aprobar" | "rechazar">("ver");
+  const [modo, setModo] = useState<"ver" | "aprobar" | "rechazar">(abierta ? "aprobar" : "ver");
+  useEffect(() => {
+    if (abierta) document.getElementById(`smp-${s.id}`)?.scrollIntoView({ block: "center" });
+  }, [abierta, s.id]);
   const [nombre, setNombre] = useState(s.nombre);
   const [familyId, setFamilyId] = useState(s.familyId);
   const [uomId, setUomId] = useState(s.uomId);
@@ -105,7 +113,7 @@ function Pendiente({
   }
 
   return (
-    <Card className="p-4">
+    <Card id={`smp-${s.id}`} className={`p-4 ${abierta ? "ring-2 ring-brand-200" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-slate-900">{s.nombre}</p>

@@ -2,13 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import type { Ceco } from "../api/types";
 import { buscador } from "./busqueda";
-import { EMPRESAS, nombreEmpresa } from "./empresas";
+import { EMPRESAS, etiquetaCeco, nombreEmpresa } from "./empresas";
 import { inputClass } from "./ui/Field";
 import Flotante from "./ui/Flotante";
-
-function etiqueta(c: Ceco): string {
-  return c.code ? `${c.code} — ${c.name}` : c.name;
-}
 
 /**
  * Centro de costo escribiendo el codigo o el nombre (lista larga y con nombres
@@ -33,7 +29,6 @@ export default function CecoCombobox({
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
   const elegido = cecos.find((c) => c.cecoId === valor) ?? null;
-  const variasEmpresas = new Set(cecos.map((c) => c.empresaCode)).size > 1;
 
   const opciones = useMemo(() => {
     const coincide = buscador(texto);
@@ -49,9 +44,7 @@ export default function CecoCombobox({
     setAbierto(false);
   }
 
-  const mostrado = elegido
-    ? `${etiqueta(elegido)}${variasEmpresas ? ` · ${nombreEmpresa(elegido.empresaCode)}` : ""}`
-    : "";
+  const mostrado = elegido ? etiquetaCeco(elegido) : "";
 
   return (
     <div ref={caja} className="relative">
@@ -120,10 +113,9 @@ export default function CecoCombobox({
                   onMouseEnter={() => setActivo(i)}
                   className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${i === activo ? "bg-slate-100" : ""}`}
                 >
-                  <span className="min-w-0 flex-1 truncate text-slate-800" title={etiqueta(c)}>
-                    <span className="font-mono text-xs text-slate-500">{c.code}</span> {c.name}
+                  <span className="min-w-0 flex-1 truncate text-slate-800" title={etiquetaCeco(c)}>
+                    {etiquetaCeco(c)}
                   </span>
-                  {variasEmpresas && <span className="shrink-0 text-xs text-slate-500">{nombreEmpresa(c.empresaCode)}</span>}
                 </li>
               ))
             )}

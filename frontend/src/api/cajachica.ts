@@ -107,6 +107,8 @@ export interface LineaCompraCajaChica {
   cantidad: number;
   precioUnitario: number;
   total: number;
+  /** El producto del catálogo, o null si la línea es libre. */
+  variantId: string | null;
 }
 
 export interface CompraModuloCajaChica {
@@ -131,6 +133,7 @@ export interface CompraModuloCajaChica {
   motivoAnulacion: string | null;
   registrada: string;
   lineas: LineaCompraCajaChica[];
+  cecoId: string;
 }
 
 export interface MontoCajaChica {
@@ -188,6 +191,18 @@ export function leerComprobanteCajaChica(archivo: File) {
   const form = new FormData();
   form.append("file", archivo);
   return http.postForm<LecturaComprobante>("/api/caja-chica/compras/leer", form);
+}
+
+export function verCompraCajaChica(id: string) {
+  return http.get<CompraModuloCajaChica>(`/api/caja-chica/compras/${id}`);
+}
+
+/** DEC-L115: corrige una compra registrada; sin archivo se conserva la factura. */
+export function editarCompraCajaChica(id: string, datos: RegistrarCompraInput, factura: File | null) {
+  const form = new FormData();
+  form.append("datos", new Blob([JSON.stringify(datos)], { type: "application/json" }));
+  if (factura) form.append("file", factura);
+  return http.postForm<CompraModuloCajaChica>(`/api/caja-chica/compras/${id}/editar`, form);
 }
 
 export function misComprasCajaChica() {

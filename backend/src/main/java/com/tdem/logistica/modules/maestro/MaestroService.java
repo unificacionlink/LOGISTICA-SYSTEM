@@ -38,6 +38,13 @@ public class MaestroService {
 
     static final Set<String> TIPOS_ATRIBUTO = Set.of("TALLA", "CLASE", "COLOR", "MODELO", "OTRO");
     private static final String SIN_ATRIBUTO = "00";
+    /** Observacion que el sistema pone al item que entra por una solicitud de alta (DEC-L107). */
+    private static final String NOTA_ALTA = "Alta de producto ";
+
+    /** La observacion es la que puso el sistema al dar de alta (no la escribio el solicitante). */
+    public static boolean esNotaDeAlta(String observacion) {
+        return observacion != null && observacion.trim().matches(NOTA_ALTA.trim() + " SMP-\\d+");
+    }
 
     private final JdbcTemplate jdbc;
     private final AvisosPlataforma avisos;
@@ -322,7 +329,7 @@ public class MaestroService {
                 insert into requerimiento_item (request_item_id, request_id, product_id, variant_id, uom_id, qty_requested,
                   observation)
                 values (?, ?, ?, ?, ?, ?, ?)""", itemId, requestId, productId, v.get("variant_id"), v.get("base_uom_id"),
-                cantidad, "Alta de producto " + s.get("request_code"));
+                cantidad, NOTA_ALTA + s.get("request_code"));
         jdbc.update("update solicitud_maestro_producto set request_item_id = ? where product_master_request_id = ?",
                 itemId, solicitudId);
         if ("EN_ATENCION".equals(estado) || "ATENCION_PARCIAL".equals(estado)) {

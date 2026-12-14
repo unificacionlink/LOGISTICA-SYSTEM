@@ -53,7 +53,7 @@ public class CompraCajaChicaService {
             select c.purchase_id, c.purchase_code, e.code as empresa, ce.code as ceco_code, ce.name as ceco_nombre,
                    u.display_name as solicitante, c.purchase_user_id, c.purchase_date, c.supplier_ruc, c.supplier_name,
                    c.document_type, c.document_series, c.document_number, c.total, d.file_url as archivo,
-                   c.evidence_url, c.notes, c.status, c.annulment_reason, c.created_at
+                   c.evidence_url, c.notes, c.status, c.annulment_reason, c.created_at, c.ceco_id
               from caja_chica_compra c
               join empresa e on e.company_id = c.company_id
               join ceco ce on ce.ceco_id = c.ceco_id
@@ -81,8 +81,81 @@ public class CompraCajaChicaService {
 
     // ---------------------------------------------------------------- registro
 
+    /** Lo que se escribe de una compra, ya validado. */
+    private record Validada(UUID companyId, String empresa, String tipo, String ruc, BigDecimal total,
+                            List<Object[]> lineas) {
+    }
+
     @Transactional
     public CompraCajaChicaDto registrar(RegistrarCompraCajaChicaRequest r, MultipartFile factura, UsuarioPrincipal principal) {
+        Validada v = validar(r, principal);
+        validarFactura(factura, true);
+        UUID documento = guardarFactura(factura, principal);
+        UUID id = UUID.randomUUID();
+        String codigo = CodigoCompra.generar("CCH", v.empresa());
+        try {
+            jdbc.update("""
+                    insert into caja_chica_compra (purchase_id, purchase_code, company_id, ceco_id, purchase_user_id,
+                      purchase_date, supplier_ruc, supplier_name, document_type, document_series, document_number,
+                      total, evidence_document_id, evidence_url, notes)
+                    values (:id, :codigo, :company, :ceco, :yo, :fecha, :ruc, :nombre, :tipo, :serie, :numero,
+                            :total, :documento, :url, :nota)""",
+                    datos(r, v).addValue("id", id).addValue("codigo", codigo).addValue("company", v.companyId())
+                            .addValue("yo", principal.userId())
+                            .addValue("documento", documento, Types.OTHER).addValue("url", null, Types.VARCHAR));
+        } catch (DuplicateKeyException e) {
+            throw ApiException.badRequest("Ese comprobante ya está registrado en caja chica.");
+        }
+        insertarLineas(id, v.lineas());
+        auditoria.registrar("CAJA_CHICA_COMPRA", id, "REGISTRAR", null,
+                Map.of("codigo", codigo, "total", v.total(), "comprobante", v.tipo() + " " + r.numero().trim()),
+                principal.userId());
+        return obtener(id);
+    }
+
+    /**
+     * Corrige una compra REGISTRADA (DEC-L115): quien la registro o Logistica/Admin.
+     * Reemplaza datos y lineas; la factura solo si se adjunta una nueva. Auditado; la
+     * OC de sustento se vuelve a archivar como version EDITADA-n.
+     */
+    @Transactional
+    public CompraCajaChicaDto editar(UUID id, RegistrarCompraCajaChicaRequest r, MultipartFile factura,
+                                     UsuarioPrincipal principal) {
+        CompraCajaChicaDto antes = obtener(id);
+        exigirAutorOGestor(antes, principal, "Solo quien la registró o Logística la editan.");
+        if ("ANULADA".equals(antes.estado())) {
+            throw ApiException.badRequest("Una compra anulada no se edita.");
+        }
+        Validada v = validar(r, principal);
+        validarFactura(factura, false);
+        UUID documento = factura == null || factura.isEmpty() ? null : guardarFactura(factura, principal);
+        try {
+            jdbc.update("""
+                    update caja_chica_compra
+                       set company_id = :company, ceco_id = :ceco, purchase_date = :fecha, supplier_ruc = :ruc,
+                           supplier_name = :nombre, document_type = :tipo, document_series = :serie,
+                           document_number = :numero, total = :total, notes = :nota,
+                           evidence_document_id = coalesce(cast(:documento as uuid), evidence_document_id),
+                           evidence_url = case when cast(:documento as uuid) is null then evidence_url end,
+                           edit_count = edit_count + 1, updated_at = now(), updated_by = :yo
+                     where purchase_id = :id and status = 'REGISTRADA'""",
+                    datos(r, v).addValue("id", id).addValue("company", v.companyId())
+                            .addValue("yo", principal.userId()).addValue("documento", documento, Types.OTHER));
+        } catch (DuplicateKeyException e) {
+            throw ApiException.badRequest("Ese comprobante ya está registrado en caja chica.");
+        }
+        jdbc.update("delete from caja_chica_compra_linea where purchase_id = :id", new MapSqlParameterSource("id", id));
+        insertarLineas(id, v.lineas());
+        auditoria.registrar("CAJA_CHICA_COMPRA", id, "EDITAR",
+                Map.of("total", antes.total(), "comprobante", antes.tipoComprobante() + " " + antes.numero(),
+                        "ceco", antes.cecoCode()),
+                Map.of("total", v.total(), "comprobante", v.tipo() + " " + r.numero().trim(),
+                        "factura", documento != null ? "nueva" : "la misma"),
+                principal.userId());
+        return obtener(id);
+    }
+
+    private Validada validar(RegistrarCompraCajaChicaRequest r, UsuarioPrincipal principal) {
         boolean gestor = principal.tieneAlgunRol(Roles.LOGISTICA, Roles.ADMIN);
         Map<String, Object> ceco = jdbc.query("""
                         select c.ceco_id, c.company_id, e.code, c.active,
@@ -117,12 +190,6 @@ public class CompraCajaChicaService {
         if (limpio(r.facturaUrl()) != null) {
             throw ApiException.badRequest("Adjunta la factura como archivo (PDF o foto), no como enlace.");
         }
-        if (factura == null || factura.isEmpty()) {
-            throw ApiException.badRequest("Adjunta la factura (PDF o foto).");
-        }
-        if (!FORMATOS.contains(factura.getContentType())) {
-            throw ApiException.badRequest("La factura va en PDF o foto (PNG o JPG).");
-        }
 
         List<Object[]> lineas = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -144,31 +211,40 @@ public class CompraCajaChicaService {
         if (total.signum() <= 0) {
             throw ApiException.badRequest("El total de la compra debe ser mayor que cero.");
         }
+        return new Validada((UUID) ceco.get("company"), (String) ceco.get("empresa"), tipo, ruc, total, lineas);
+    }
 
+    /** Al registrar la factura es obligatoria; al editar, solo se valida si viene una nueva. */
+    private static void validarFactura(MultipartFile factura, boolean obligatoria) {
+        if (factura == null || factura.isEmpty()) {
+            if (obligatoria) {
+                throw ApiException.badRequest("Adjunta la factura (PDF o foto).");
+            }
+            return;
+        }
+        if (!FORMATOS.contains(factura.getContentType())) {
+            throw ApiException.badRequest("La factura va en PDF o foto (PNG o JPG).");
+        }
+    }
+
+    private UUID guardarFactura(MultipartFile factura, UsuarioPrincipal principal) {
         UUID documento = compras.guardarDocumento(factura, "COMPROBANTE_CAJA_CHICA", principal.userId()).documentId();
         // El documento se guarda por JPA y la compra por JDBC: se escribe antes para que exista la FK.
         documentoRepository.flush();
-        UUID id = UUID.randomUUID();
-        String codigo = CodigoCompra.generar("CCH", (String) ceco.get("empresa"));
-        try {
-            jdbc.update("""
-                    insert into caja_chica_compra (purchase_id, purchase_code, company_id, ceco_id, purchase_user_id,
-                      purchase_date, supplier_ruc, supplier_name, document_type, document_series, document_number,
-                      total, evidence_document_id, evidence_url, notes)
-                    values (:id, :codigo, :company, :ceco, :yo, :fecha, :ruc, :nombre, :tipo, :serie, :numero,
-                            :total, :documento, :url, :nota)""",
-                    new MapSqlParameterSource()
-                            .addValue("id", id).addValue("codigo", codigo).addValue("company", ceco.get("company"))
-                            .addValue("ceco", r.cecoId()).addValue("yo", principal.userId())
-                            .addValue("fecha", r.fecha()).addValue("ruc", ruc, Types.VARCHAR)
-                            .addValue("nombre", r.proveedorNombre().trim())
-                            .addValue("tipo", tipo).addValue("serie", limpioMayus(r.serie()), Types.VARCHAR)
-                            .addValue("numero", r.numero().trim().toUpperCase()).addValue("total", total)
-                            .addValue("documento", documento, Types.OTHER).addValue("url", null, Types.VARCHAR)
-                            .addValue("nota", limpio(r.nota()), Types.VARCHAR));
-        } catch (DuplicateKeyException e) {
-            throw ApiException.badRequest("Ese comprobante ya está registrado en caja chica.");
-        }
+        return documento;
+    }
+
+    /** Parametros comunes del INSERT y del UPDATE. */
+    private static MapSqlParameterSource datos(RegistrarCompraCajaChicaRequest r, Validada v) {
+        return new MapSqlParameterSource()
+                .addValue("ceco", r.cecoId()).addValue("fecha", r.fecha()).addValue("ruc", v.ruc(), Types.VARCHAR)
+                .addValue("nombre", r.proveedorNombre().trim())
+                .addValue("tipo", v.tipo()).addValue("serie", limpioMayus(r.serie()), Types.VARCHAR)
+                .addValue("numero", r.numero().trim().toUpperCase()).addValue("total", v.total())
+                .addValue("nota", limpio(r.nota()), Types.VARCHAR);
+    }
+
+    private void insertarLineas(UUID id, List<Object[]> lineas) {
         List<MapSqlParameterSource> filas = new ArrayList<>();
         for (Object[] l : lineas) {
             filas.add(new MapSqlParameterSource().addValue("compra", id).addValue("producto", l[0], Types.OTHER)
@@ -180,9 +256,13 @@ public class CompraCajaChicaService {
                   unit_price, line_total)
                 values (:compra, :producto, :variante, :descripcion, :cantidad, :precio, :total)""",
                 filas.toArray(MapSqlParameterSource[]::new));
-        auditoria.registrar("CAJA_CHICA_COMPRA", id, "REGISTRAR", null,
-                Map.of("codigo", codigo, "total", total, "comprobante", tipo + " " + r.numero().trim()), principal.userId());
-        return obtener(id);
+    }
+
+    private static void exigirAutorOGestor(CompraCajaChicaDto c, UsuarioPrincipal principal, String mensaje) {
+        boolean gestor = principal.tieneAlgunRol(Roles.LOGISTICA, Roles.ADMIN);
+        if (!gestor && !principal.userId().equals(c.solicitanteId())) {
+            throw ApiException.forbidden(mensaje);
+        }
     }
 
     /** [productId, sku, nombre] de las variantes activas elegidas. */
@@ -216,10 +296,7 @@ public class CompraCajaChicaService {
             throw ApiException.badRequest("Indica el motivo de la anulación.");
         }
         CompraCajaChicaDto c = obtener(id);
-        boolean gestor = principal.tieneAlgunRol(Roles.LOGISTICA, Roles.ADMIN);
-        if (!gestor && !principal.userId().equals(c.solicitanteId())) {
-            throw ApiException.forbidden("Solo quien la registró o Logística la anulan.");
-        }
+        exigirAutorOGestor(c, principal, "Solo quien la registró o Logística la anulan.");
         if ("ANULADA".equals(c.estado())) {
             throw ApiException.badRequest("La compra ya está anulada.");
         }
@@ -334,27 +411,28 @@ public class CompraCajaChicaService {
                 rs.getString(6), rs.getObject(7, UUID.class), rs.getObject(8, LocalDate.class), rs.getString(9),
                 rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13), rs.getBigDecimal(14),
                 rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19),
-                rs.getTimestamp(20).toInstant()});
+                rs.getTimestamp(20).toInstant(), rs.getObject(21, UUID.class)});
         if (filas.isEmpty()) {
             return List.of();
         }
         Map<UUID, List<CompraCajaChicaDto.Linea>> lineas = new HashMap<>();
         jdbc.query("""
-                select l.purchase_id, v.internal_variant_code, l.description, l.quantity, l.unit_price, l.line_total
+                select l.purchase_id, v.internal_variant_code, l.description, l.quantity, l.unit_price, l.line_total,
+                       l.variant_id
                   from caja_chica_compra_linea l left join producto_variante v on v.variant_id = l.variant_id
                  where l.purchase_id in (:ids) order by l.purchase_id, l.description""",
                 new MapSqlParameterSource("ids", filas.stream().map(f -> f[0]).toList()),
                 rs -> {
                     lineas.computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
                             .add(new CompraCajaChicaDto.Linea(rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
-                                    rs.getBigDecimal(5), rs.getBigDecimal(6)));
+                                    rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getObject(7, UUID.class)));
                 });
         return filas.stream().map(f -> new CompraCajaChicaDto((UUID) f[0], (String) f[1], (String) f[2],
                 (String) f[3], (String) f[4], (String) f[5], (UUID) f[6], (LocalDate) f[7], (String) f[8],
                 (String) f[9], (String) f[10], (String) f[11], (String) f[12], (BigDecimal) f[13],
                 f[14] != null && ((String) f[14]).startsWith("http") ? (String) f[14] : null, (String) f[15],
                 (String) f[16], (String) f[17], (String) f[18], (java.time.Instant) f[19],
-                lineas.getOrDefault((UUID) f[0], List.of()))).toList();
+                lineas.getOrDefault((UUID) f[0], List.of()), (UUID) f[20])).toList();
     }
 
     private static String limpio(String s) {

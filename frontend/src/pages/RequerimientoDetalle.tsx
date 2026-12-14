@@ -527,7 +527,17 @@ export default function RequerimientoDetalle() {
                   </td>
                   <td className="px-5 py-2.5 text-xs">
                     {a.estado === "PENDIENTE_APROBACION_LOGISTICA" ? (
-                      <span className="text-brand-700">Por dar de alta</span>
+                      // DEC-L115: Logística va directo a revisar y aprobar esa solicitud.
+                      esGestor ? (
+                        <Link
+                          to={`/catalogo?tab=solicitudes&smp=${a.id}`}
+                          className="font-medium text-brand-600 hover:text-brand-700"
+                        >
+                          Dar de alta
+                        </Link>
+                      ) : (
+                        <span className="text-brand-700">Por dar de alta</span>
+                      )
                     ) : a.estado === "RECHAZADO" ? (
                       <span className="text-rose-700">Alta rechazada</span>
                     ) : (

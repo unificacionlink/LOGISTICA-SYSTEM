@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.90.0",
+    titulo: "Mejoras pedidas por Logística",
+    cambios: [
+      "Caja chica: una compra registrada se puede corregir con «Editar» (en el menú de cada compra). La factura se cambia solo si adjuntas otra.",
+      "El PDF del requerimiento ya no agrega textos automáticos en «Especificaciones adicionales»: solo lo que escribió el solicitante.",
+      "Los centros de costo se muestran como en gestión de pagos, por ejemplo «(0104) TDEM LIMA TRANSPORTE».",
+      "Logística puede dar de alta un producto nuevo directo desde el requerimiento: «Dar de alta» abre la solicitud lista para aprobar.",
+    ],
+  },
+  {
     version: "0.89.2",
     titulo: "Actualización inmediata entre usuarios",
     cambios: [

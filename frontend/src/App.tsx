@@ -78,6 +78,7 @@ export default function App() {
               <Route path="/presupuestos/:id" element={<PresupuestoDetalle />} />
               <Route path="/caja-chica" element={<CajaChica />} />
               <Route path="/caja-chica/nueva" element={<CajaChicaNueva />} />
+              <Route path="/caja-chica/:id/editar" element={<CajaChicaNueva />} />
               <Route path="/stock" element={<Stock />} />
               <Route path="/stock/ajustes" element={<StockAjustes />} />
               <Route path="/stock/carga" element={<StockCarga />} />

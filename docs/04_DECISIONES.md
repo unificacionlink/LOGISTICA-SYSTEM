@@ -5,6 +5,28 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L115 — Observaciones de Logística (Daysi, 07/12): caja chica editable, F-LOG-02 sin texto del sistema, CECO como en gestión de pagos y alta directa desde el REQ (2026-12-14, v0.90.0).**
+  - **Caja chica editable** (obs. #9): quien registró la compra o LOGISTICA/ADMIN la corrige mientras
+    esté REGISTRADA (`CompraCajaChicaService.editar`, `POST /api/caja-chica/compras/{id}/editar`,
+    pantalla `/caja-chica/:id/editar` = el mismo formulario). Mismas validaciones que al registrar
+    (CECO propio para el solicitante, comprobante único, boleta o factura); la factura se reemplaza
+    solo si se adjunta otra. Auditado (`EDITAR`, antes/después). V63: `edit_count`, `updated_at`,
+    `updated_by`; el repositorio vuelve a archivar la OC de sustento como versión `EDITADA-n`
+    (archivo `-e<n>`). No se edita una anulada: se anula y se registra de nuevo.
+  - **F-LOG-02 sin especificaciones del sistema** (obs. #6): «Especificaciones adicionales» lleva solo
+    lo que escribió el solicitante (justificación, requisito técnico y observación de cada ítem). Fuera
+    el propósito, la fecha requerida y la nota «Alta de producto SMP-…» (`MaestroService.esNotaDeAlta`),
+    que alteraban el formato que se presenta en auditoría. La nota sigue visible en el detalle del REQ.
+  - **CECO como en gestión de pagos** (obs. #8): «(0104) TDEM LIMA TRANSPORTE» = código, empresa corta
+    y nombre (`EtiquetaCeco` en el backend, `etiquetaCeco` en `components/empresas.ts`). Se usa en el
+    selector de CECO, en el REQ (detalle, PDF, correos) y en el detalle de caja chica; las tablas que
+    solo muestran el código siguen igual. Los nombres de CECO no se tocan (son datos).
+  - **Alta directa desde el REQ** (obs. #2 y #5): para LOGISTICA/ADMIN, «Dar de alta» en la fila de la
+    solicitud abre Catálogo › Solicitudes (`?smp=<id>`) con esa solicitud lista para aprobar.
+  - Sin cambio (obs. #3 y #4): los avisos sí salen (campana y correo a los demás de Logística); nunca
+    se avisa a quien hizo la acción (DEC-L076/L101). Pendiente de aclarar con Daysi la obs. #7
+    («pasar a emitido» desde el Tracking): el hito Emitido se marca solo al enviar a aprobación.
+
 - **DEC-L114 — Fuera la unidad «ND»: los productos sin unidad pasan a UND, los guantes a PAR (2026-12-09, v0.89.1).**
   - «ND» (no definida) era el placeholder del seed V1 para los SKU que el maestro origen no traía con
     unidad; 299 productos la seguían usando y en las pantallas se veía mezclada con UND.

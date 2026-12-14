@@ -130,6 +130,7 @@ const DETALLES: [RegExp, Carga][] = [
   [/^\/requerimientos\/[^/]+$/, c.requerimientoDetalle],
   [/^\/presupuestos\/[^/]+$/, c.presupuestoDetalle],
   [/^\/caja-chica\/nueva$/, c.cajaChicaNueva],
+  [/^\/caja-chica\/[^/]+\/editar$/, c.cajaChicaNueva],
   [/^\/proveedores\/nuevo$/, c.proveedorForm],
   [/^\/proveedores\/[^/]+\/editar$/, c.proveedorForm],
   [/^\/proveedores\/[^/]+$/, c.proveedorFicha],

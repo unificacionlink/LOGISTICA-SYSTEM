@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.90.0 — 2026-12-14
+
+Observaciones de Logística del 07/12 (DEC-L115).
+
+- Caja chica: `CompraCajaChicaService.editar` (autor o LOGISTICA/ADMIN, solo REGISTRADA, factura opcional, auditado); `GET /api/caja-chica/compras/{id}` y `POST /api/caja-chica/compras/{id}/editar`; `CompraCajaChicaDto.cecoId` y `Linea.variantId`. V63: `caja_chica_compra.edit_count`, `updated_at`, `updated_by`.
+- Repositorio: la OC de caja chica editada se archiva como `EDITADA-n` (`-e<n>.pdf`, «Editada n»); los nombres de descarga y del ZIP distinguen también `-v<n>` de un REQ reaprobado.
+- F-LOG-02: «Especificaciones adicionales» sin propósito, fecha requerida ni la nota «Alta de producto SMP-…» (`MaestroService.esNotaDeAlta`).
+- CECO «(código) EMPRESA nombre» como en gestión de pagos: `EtiquetaCeco` (REQ: `RequerimientoMapper`, `AvisosCorreo`) y `etiquetaCeco` (`CecoCombobox`, detalle de caja chica).
+- Frontend: pantalla `/caja-chica/:id/editar` (mismo formulario; `SpaController`, `paginas.ts`), «Editar» en Mis compras; «Dar de alta» en el REQ abre `/catalogo?tab=solicitudes&smp=<id>` con la solicitud lista para aprobar.
+- Tests: `CompraCajaChicaTest` (edición), `CorrelativoRequerimientoTest` (F-LOG-02), `MigracionesFlywayTest` (63).
+
 ## 0.89.2 — 2026-12-09
 
 Los avisos en vivo salen después de guardar.

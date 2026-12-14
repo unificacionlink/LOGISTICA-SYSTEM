@@ -10,3 +10,9 @@ export const EMPRESAS: { code: string; label: string; marca: string }[] = [
 export function nombreEmpresa(code: string | null): string {
   return EMPRESAS.find((e) => e.code === code)?.label ?? code ?? "";
 }
+
+/** Un CECO como en gestión de pagos (DEC-L115): "(0104) TDEM LIMA TRANSPORTE". */
+export function etiquetaCeco(c: { code: string | null; name: string; empresaCode: string | null }): string {
+  const empresa = nombreEmpresa(c.empresaCode);
+  return `${c.code ? `(${c.code}) ` : ""}${empresa ? `${empresa} ` : ""}${c.name}`;
+}

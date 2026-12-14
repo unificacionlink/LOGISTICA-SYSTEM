@@ -64,11 +64,14 @@ public class ArchivadorDocumentos {
                 join orden_abastecimiento o on o.order_id = v.order_id
                 join empresa e on e.company_id = o.company_id
               union all
-              -- DEC-L108: la OC de caja chica al registrarse y otra vez si se anula.
+              -- DEC-L108: la OC de caja chica al registrarse y otra vez si se anula;
+              -- DEC-L115: y en cada edicion (EDITADA-1, EDITADA-2...).
               select 'ORDEN_CAJA_CHICA', c.purchase_id, 'OC_' || c.purchase_code, c.company_id, e.code,
                      to_char(c.created_at at time zone 'America/Lima', 'YYYY-MM'),
-                     case when c.status = 'ANULADA' then 'ANULADA' else 'EMITIDA' end,
-                     coalesce(c.annulled_by, c.purchase_user_id), coalesce(c.annulled_at, c.created_at)
+                     case when c.status = 'ANULADA' then 'ANULADA'
+                          when c.edit_count > 0 then 'EDITADA-' || c.edit_count else 'EMITIDA' end,
+                     coalesce(c.annulled_by, c.updated_by, c.purchase_user_id),
+                     coalesce(c.annulled_at, c.updated_at, c.created_at)
                 from caja_chica_compra c
                 join empresa e on e.company_id = c.company_id
             ) p
@@ -142,7 +145,8 @@ public class ArchivadorDocumentos {
         };
         String clave = "repositorio/" + p.tipo() + "/" + p.empresa() + "/" + p.periodo() + "/"
                 + p.codigo() + ("ANULADA".equals(p.version()) ? "-ANULADA" : "")
-                + (p.version().startsWith("APROBADO-") ? "-v" + p.version().substring("APROBADO-".length()) : "") + ".pdf";
+                + (p.version().startsWith("APROBADO-") ? "-v" + p.version().substring("APROBADO-".length()) : "")
+                + (p.version().startsWith("EDITADA-") ? "-e" + p.version().substring("EDITADA-".length()) : "") + ".pdf";
         storage.subirPrivado(clave, pdf.contenido(), "application/pdf");
         jdbc.update("""
                 insert into repositorio_documento (doc_type, entity_id, doc_code, company_id, period, version_key,

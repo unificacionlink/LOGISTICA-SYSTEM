@@ -158,6 +158,32 @@ class CompraCajaChicaTest {
 		assertNotNull(documentos.ordenCajaChica(c1.id(), logistica));
 		assertThrows(ApiException.class, () -> documentos.ordenCajaChica(c1.id(), principal("pyc@logistica.test", "PYC")),
 				"solo quien la registro, Logistica/Gerencia/Admin o el aprobador del CECO");
+
+		// DEC-L115: quien la registro (o Logistica) la corrige; sin archivo nuevo conserva la factura.
+		CompraCajaChicaDto.Linea delCatalogo = c1.lineas().stream().filter(l -> l.variantId() != null).findFirst().orElseThrow();
+		assertEquals(pilas, delCatalogo.variantId());
+		assertEquals(adm, c1.cecoId());
+		CompraCajaChicaDto editada = cajaChica.editar(c1.id(), request(adm, hoy, "20512345678", "FACTURA", "F001", "124", null,
+				List.of(new Linea(pilas, null, new BigDecimal("3"), new BigDecimal("12.50")))), null, solicitante);
+		assertEquals(0, editada.total().compareTo(new BigDecimal("37.50")));
+		assertEquals(1, editada.lineas().size());
+		assertEquals("124", editada.numero());
+		assertEquals(c1.facturaArchivoUrl(), editada.facturaArchivoUrl(), "conserva la factura");
+		assertEquals(1, jdbc.queryForObject("select edit_count from caja_chica_compra where purchase_id = ?",
+				Integer.class, c1.id()));
+		assertEquals(1, jdbc.queryForObject("""
+				select count(*) from log_cambios where entidad_id = ? and accion = 'EDITAR'""", Integer.class, c1.id()));
+		assertEquals("125", cajaChica.editar(c1.id(), request(adm, hoy, "20512345678", "FACTURA", "F001", "125", null,
+				List.of(new Linea(null, "Pilas AA", BigDecimal.ONE, BigDecimal.TEN))), factura(), logistica).numero(),
+				"Logistica tambien la corrige, con factura nueva");
+		assertThrows(ApiException.class, () -> cajaChica.editar(c1.id(), request(adm, hoy, "20512345678", "FACTURA", "F001",
+				"126", null, List.of(new Linea(null, "x", BigDecimal.ONE, BigDecimal.TEN))), null, aprobador),
+				"el aprobador no la edita");
+		assertThrows(ApiException.class, () -> cajaChica.editar(c2.id(), request(adm, hoy, null, "BOLETA", "B001", "77", null,
+				List.of(new Linea(null, "x", BigDecimal.ONE, BigDecimal.TEN))), null, solicitante), "anulada no se edita");
+		assertThrows(ApiException.class, () -> cajaChica.editar(c1.id(), request(ajeno, hoy, "20512345678", "FACTURA",
+				"F001", "125", null, List.of(new Linea(null, "x", BigDecimal.ONE, BigDecimal.TEN))), null, solicitante),
+				"solo a sus CECOs");
 	}
 
 	private static String texto(byte[] pdf) {

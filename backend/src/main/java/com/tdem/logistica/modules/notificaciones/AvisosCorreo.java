@@ -1,5 +1,6 @@
 package com.tdem.logistica.modules.notificaciones;
 
+import com.tdem.logistica.modules.requerimientos.EtiquetaCeco;
 import com.tdem.logistica.modules.requerimientos.SlaAtencion;
 import com.tdem.logistica.config.UrlPublica;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -136,14 +137,16 @@ public class AvisosCorreo {
 
     private Req req(UUID requestId) {
         return jdbc.query("""
-                select r.request_id, r.request_code, r.ceco_id, coalesce(c.code || ' — ', '') || c.name,
-                       r.priority, r.justification, r.required_date, r.requester_user_id
+                select r.request_id, r.request_code, r.ceco_id, c.code, c.name,
+                       r.priority, r.justification, r.required_date, r.requester_user_id, e.code
                   from requerimiento r
                   join ceco c on c.ceco_id = r.ceco_id
+                  join empresa e on e.company_id = c.company_id
                  where r.request_id = ?""",
                 (rs, n) -> new Req(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
-                        rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, LocalDate.class),
-                        rs.getObject(8, UUID.class)),
+                        EtiquetaCeco.de(rs.getString(4), rs.getString(5), rs.getString(10)),
+                        rs.getString(6), rs.getString(7), rs.getObject(8, LocalDate.class),
+                        rs.getObject(9, UUID.class)),
                 requestId).stream().findFirst().orElse(null);
     }
 

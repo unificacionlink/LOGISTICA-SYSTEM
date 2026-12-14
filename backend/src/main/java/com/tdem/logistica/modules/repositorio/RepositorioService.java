@@ -40,8 +40,10 @@ public class RepositorioService {
     private static final String SQL = """
             select * from (
               select d.doc_type as tipo, d.doc_code as codigo,
-                     case d.version_key when 'ANULADA' then 'Anulada' when 'EMITIDA' then 'Emitida'
-                                        when 'VERIFICADA' then 'Verificada' else 'Aprobado' end
+                     case when d.version_key = 'ANULADA' then 'Anulada' when d.version_key = 'EMITIDA' then 'Emitida'
+                          when d.version_key = 'VERIFICADA' then 'Verificada'
+                          when d.version_key like 'EDITADA-%' then 'Editada ' || substr(d.version_key, 9)
+                          else 'Aprobado' end
                        as detalle,
                      e.code as empresa, d.period as periodo, d.archived_at as fecha, cast(null as date) as vence,
                      '/api/repositorio/' || d.archive_id || '/archivo' as descarga, cast(null as text) as url,
@@ -152,6 +154,20 @@ public class RepositorioService {
     public record Archivo(String nombre, byte[] contenido) {
     }
 
+    /** Lo que distingue el nombre de cada version: -ANULADA, -v2 (reaprobado), -e1 (editada, DEC-L115). */
+    private static String sufijo(String version) {
+        if ("ANULADA".equals(version)) {
+            return "-ANULADA";
+        }
+        if (version != null && version.startsWith("APROBADO-")) {
+            return "-v" + version.substring("APROBADO-".length());
+        }
+        if (version != null && version.startsWith("EDITADA-")) {
+            return "-e" + version.substring("EDITADA-".length());
+        }
+        return "";
+    }
+
     /** Un PDF archivado por el ERP (bucket privado). */
     public Archivo descargar(UUID archiveId, UsuarioPrincipal principal) {
         exigirAcceso(principal);
@@ -163,7 +179,7 @@ public class RepositorioService {
             throw ApiException.notFound("Documento no encontrado.");
         }
         String[] f = filas.get(0);
-        return new Archivo(f[1] + ("ANULADA".equals(f[2]) ? "-ANULADA" : "") + ".pdf", storage.leerPrivado(f[0]));
+        return new Archivo(f[1] + sufijo(f[2]) + ".pdf", storage.leerPrivado(f[0]));
     }
 
     /** Los PDF archivados del filtro en un ZIP con carpetas tipo/empresa/mes (hasta {@value #MAXIMO_ZIP}). */
@@ -179,7 +195,7 @@ public class RepositorioService {
             Set<String> usados = new HashSet<>();
             for (String[] a : archivos) {
                 String nombre = a[1] + "/" + a[2] + "/" + a[3] + "/" + a[4]
-                        + ("ANULADA".equals(a[5]) ? "-ANULADA" : "") + ".pdf";
+                        + sufijo(a[5]) + ".pdf";
                 if (!usados.add(nombre)) {
                     continue;
                 }

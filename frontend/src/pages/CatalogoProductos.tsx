@@ -324,6 +324,7 @@ export default function CatalogoProductos() {
         <BandejaSolicitudes
           solicitudes={solicitudes}
           clasificacion={clasificacion}
+          abrir={params.get("smp")}
           onActualizada={(s, mensaje) => {
             setSolicitudes((prev) => prev.map((x) => (x.id === s.id ? s : x)));
             setExito(mensaje);

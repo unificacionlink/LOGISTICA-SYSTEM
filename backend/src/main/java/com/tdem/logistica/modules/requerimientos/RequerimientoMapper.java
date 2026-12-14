@@ -23,7 +23,9 @@ public final class RequerimientoMapper {
     }
 
     public static RequerimientoDto toDto(Requerimiento r) {
-        String cecoNombre = r.getCeco() != null ? r.getCeco().getCode() + " — " + r.getCeco().getName() : null;
+        // La empresa del REQ es la de su CECO (DEC-L029).
+        String cecoNombre = r.getCeco() != null ? EtiquetaCeco.de(r.getCeco().getCode(), r.getCeco().getName(),
+                r.getEmpresa() != null ? r.getEmpresa().getCode() : null) : null;
         String requesterNombre = r.getRequester() != null ? r.getRequester().getDisplayName() : null;
         return new RequerimientoDto(
                 r.getRequestId(),

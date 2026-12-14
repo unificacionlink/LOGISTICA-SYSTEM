@@ -53,6 +53,21 @@ public class CompraCajaChicaController {
         return ApiResponse.ok(service.mias(principal));
     }
 
+    @GetMapping("/compras/{id}")
+    public ApiResponse<CompraCajaChicaDto> ver(@PathVariable UUID id, @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.ver(id, principal));
+    }
+
+    /** DEC-L115: como al registrar; sin {@code file} se conserva la factura. */
+    @PostMapping(value = "/compras/{id}/editar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<CompraCajaChicaDto> editar(
+            @PathVariable UUID id,
+            @Valid @RequestPart("datos") RegistrarCompraCajaChicaRequest datos,
+            @RequestPart(value = "file", required = false) MultipartFile factura,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.editar(id, datos, factura, principal), "Compra corregida.");
+    }
+
     @PostMapping("/compras/{id}/anular")
     public ApiResponse<CompraCajaChicaDto> anular(@PathVariable UUID id, @Valid @RequestBody MotivoRequest request,
                                                  @AuthenticationPrincipal UsuarioPrincipal principal) {

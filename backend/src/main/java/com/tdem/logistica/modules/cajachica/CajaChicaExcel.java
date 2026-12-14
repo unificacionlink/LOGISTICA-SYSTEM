@@ -47,7 +47,7 @@ final class CajaChicaExcel {
             int fila = 1;
             for (CompraCajaChicaDto co : compras) {
                 List<CompraCajaChicaDto.Linea> lineas = co.lineas().isEmpty()
-                        ? List.of(new CompraCajaChicaDto.Linea(null, "", null, null, null)) : co.lineas();
+                        ? List.of(new CompraCajaChicaDto.Linea(null, "", null, null, null, null)) : co.lineas();
                 for (CompraCajaChicaDto.Linea l : lineas) {
                     Row row = hoja.createRow(fila++);
                     int c = 0;
