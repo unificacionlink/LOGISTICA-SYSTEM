@@ -46,9 +46,15 @@ const VACIO: Record<string, string> = {
   proceso: "Nada en proceso",
 };
 
-function leerEmpresaGuardada(): string {
+/**
+ * Empresa elegida por Logistica/ADMIN, recordada por usuario. Quien pide no la
+ * recuerda: si el navegador lo compartio otra cuenta, un filtro ajeno le dejaba
+ * la bandeja en 0 sin selector para quitarlo.
+ */
+function leerEmpresaGuardada(usuarioId: string | undefined): string {
+  if (!usuarioId) return "";
   try {
-    return localStorage.getItem(CLAVE_EMPRESA) ?? "";
+    return localStorage.getItem(`${CLAVE_EMPRESA}:${usuarioId}`) ?? "";
   } catch {
     return "";
   }
@@ -87,13 +93,13 @@ const ORDENES = [
  * el detalle se abre en un panel lateral sin salir de la bandeja.
  */
 export default function Requerimientos() {
-  const { tieneAlgunRol } = useAuth();
+  const { tieneAlgunRol, usuario } = useAuth();
   const esGestor = tieneAlgunRol("LOGISTICA", "ADMIN");
   const vistasBase = esGestor ? VISTAS_GESTOR : VISTAS_SOLICITANTE;
   const [params, setParams] = useSearchParams();
 
   const vista = vistasBase.find((v) => v.id === params.get("vista"))?.id ?? vistasBase[0].id;
-  const empresa = params.get("empresa") ?? leerEmpresaGuardada();
+  const empresa = params.get("empresa") ?? (esGestor ? leerEmpresaGuardada(usuario?.id) : "");
   const q = params.get("q") ?? "";
   // Orden de la lista (DEC-L105): por defecto el numero de requerimiento.
   const orden = ORDENES.some((o) => o.id === params.get("orden")) ? (params.get("orden") as string) : "";
@@ -181,8 +187,9 @@ export default function Requerimientos() {
 
   function elegirEmpresa(code: string) {
     cambiar({ empresa: code || null });
+    if (!esGestor || !usuario) return;
     try {
-      localStorage.setItem(CLAVE_EMPRESA, code);
+      localStorage.setItem(`${CLAVE_EMPRESA}:${usuario.id}`, code);
     } catch {
       // Sin almacenamiento: solo no se recuerda la eleccion.
     }

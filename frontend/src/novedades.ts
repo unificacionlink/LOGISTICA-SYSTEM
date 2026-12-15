@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.92.1",
+    titulo: "Tus requerimientos, siempre a la vista",
+    cambios: [
+      "Si otra persona usó antes el mismo navegador, su filtro de empresa ya no oculta tus requerimientos en la bandeja.",
+    ],
+  },
+  {
     version: "0.92.0",
     titulo: "Cada aprobador, sus centros de costo",
     cambios: [

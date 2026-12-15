@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.92.1 — 2026-12-15
+
+Corrección: la bandeja de Requerimientos de un solicitante salía en 0.
+
+- `pages/Requerimientos.tsx`: la empresa elegida se recordaba en el navegador para cualquier cuenta. Si un ADMIN filtraba por una empresa y luego entraba un solicitante de otra, el filtro le dejaba la bandeja en 0, sin selector para quitarlo (solo tiene una empresa). Ahora se recuerda por usuario (`requerimientos.empresa:<id>`) y solo para LOGISTICA/ADMIN; quien pide no hereda filtros.
+
 ## 0.92.0 — 2026-12-15
 
 Un Aprobador solo aprueba los CECOs que tiene asignados (DEC-L117).
