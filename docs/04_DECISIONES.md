@@ -5,6 +5,17 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L116 — Los solicitantes de un mismo CECO ven los requerimientos de los demás, solo lectura (2026-12-15, v0.91.0).**
+  - Para no pedir dos veces lo mismo, un usuario con rol SOLICITANTE ve en la bandeja (vistas
+    «En proceso» y «Cerrados») y en el detalle, avance, Tracking, PDF y entregas directas los REQ
+    **ya enviados** de los CECOs que tiene asignados en `usuario_ceco`, aunque los haya pedido otro.
+    Los borradores siguen siendo solo de su autor; «Pendientes míos» solo lista los propios.
+  - Es solo lectura: `RequerimientoService.exigirLectura` amplía `exigirAcceso` únicamente donde se
+    consulta. Editar, enviar, caja chica y recibir siguen exigiendo ser el dueño (o
+    LOGISTICA/ADMIN); `exigirAcceso` no cambia, porque también autoriza operaciones de GERENCIA en
+    destino. Solo cuenta el rol SOLICITANTE: el sync de RR.HH. pone el CECO de toda cuenta en
+    `usuario_ceco`, y no debe abrirle a cualquier rol los REQ de su CECO.
+
 - **DEC-L115 — Observaciones de Logística (Daysi, 07/12): caja chica editable, F-LOG-02 sin texto del sistema, CECO como en gestión de pagos y alta directa desde el REQ (2026-12-14, v0.90.0).**
   - **Caja chica editable** (obs. #9): quien registró la compra o LOGISTICA/ADMIN la corrige mientras
     esté REGISTRADA (`CompraCajaChicaService.editar`, `POST /api/caja-chica/compras/{id}/editar`,

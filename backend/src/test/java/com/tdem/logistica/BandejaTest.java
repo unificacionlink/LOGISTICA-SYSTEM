@@ -10,6 +10,8 @@ import com.tdem.logistica.modules.compras.AbastecimientoService;
 import com.tdem.logistica.modules.compras.ComparativoService;
 import com.tdem.logistica.modules.compras.dto.*;
 import com.tdem.logistica.modules.requerimientos.BandejaService;
+import com.tdem.logistica.modules.requerimientos.RequerimientoService;
+import com.tdem.logistica.modules.tracking.TrackingService;
 import com.tdem.logistica.modules.requerimientos.dto.AvanceRequerimientoDto;
 import com.tdem.logistica.modules.requerimientos.dto.BandejaDto;
 import com.tdem.logistica.modules.requerimientos.dto.TableroDto;
@@ -58,6 +60,8 @@ class BandejaTest {
 	@Autowired private RecepcionService recepcion;
 	@Autowired private DespachoService despacho;
 	@Autowired private StockService stock;
+	@Autowired private RequerimientoService requerimientos;
+	@Autowired private TrackingService tracking;
 
 	@DynamicPropertySource
 	static void bd(DynamicPropertyRegistry registry) throws IOException, SQLException {
@@ -179,15 +183,41 @@ class BandejaTest {
 		assertEquals(List.of(b), busq.filas().stream().map(BandejaDto.Fila::id).toList());
 		assertEquals(0, bandeja.bandeja("seguimiento", "METRIN", null, 0, log).total());
 
-		// Alcance: el solicitante no ve el REQ de otro; sus vistas son las suyas
-		UUID ajeno = requerimiento(Map.of("EP01006-00", 1), usuario("admin@logistica.test"));
+		// Alcance (DEC-L116): el solicitante ve, solo para consultar, lo que otro envio para un CECO
+		// suyo; nunca sus borradores ni lo de un CECO que no tiene asignado.
+		UUID companero = requerimiento(Map.of("EP01006-00", 1), usuario("admin@logistica.test"));
+		UUID observado = requerimiento(Map.of("EP01006-00", 1), usuario("admin@logistica.test"));
+		jdbc.update("update requerimiento set status = 'OBSERVADO' where request_id = ?", observado);
+		UUID borrador = requerimiento(Map.of("EP01006-00", 1), usuario("admin@logistica.test"));
+		jdbc.update("update requerimiento set status = 'BORRADOR' where request_id = ?", borrador);
+		UUID ajeno = requerimiento(Map.of("EP01006-00", 1), usuario("admin@logistica.test"), cecoSinAsignar());
 		UsuarioPrincipal sol = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		BandejaDto suya = bandeja.bandeja("proceso", null, null, 0, sol);
 		assertEquals(List.of("pendientes", "proceso", "cerrados"), suya.vistas().stream().map(BandejaDto.Vista::id).toList());
-		assertTrue(suya.filas().stream().noneMatch(f -> f.id().equals(ajeno)));
+		assertTrue(enVista(companero, "proceso", sol) && enVista(observado, "proceso", sol));
+		assertFalse(enVista(observado, "pendientes", sol), "corregirlo le toca a su autor");
+		assertTrue(fila(companero, sol).acciones().stream().allMatch(BandejaDto.Accion::espera), "solo lectura");
+		assertTrue(fila(observado, sol).acciones().stream().allMatch(BandejaDto.Accion::espera), "solo lectura");
+		assertThrows(AssertionError.class, () -> fila(borrador, sol));
+		assertThrows(AssertionError.class, () -> fila(ajeno, sol));
 		assertTrue(suya.filas().stream().allMatch(f -> f.acciones().stream().noneMatch(x -> x.codigo().equals("DESPACHAR"))),
 				"las acciones de almacen son solo de Logistica");
+		bandeja.avance(companero, sol);
+		tracking.obtener(companero, sol);
+		assertNull(requerimientos.obtener(companero, sol).pendingApprovalId(), "ver no es decidir");
 		assertThrows(ApiException.class, () -> bandeja.avance(ajeno, sol));
+		assertThrows(ApiException.class, () -> requerimientos.obtener(borrador, sol));
+		assertThrows(ApiException.class, () -> requerimientos.obtener(ajeno, sol));
+		// Solo cuenta el rol SOLICITANTE: PYC con el mismo CECO asignado no lo ve por eso.
+		UsuarioPrincipal pyc = new UsuarioPrincipal(usuario("pyc@logistica.test"), List.of("PYC"));
+		assertThrows(ApiException.class, () -> requerimientos.obtener(companero, pyc));
+	}
+
+	private UUID cecoSinAsignar() {
+		return jdbc.queryForObject("""
+				insert into ceco (company_id, code, name)
+				select company_id, 'PRY', 'Proyecto sin asignar' from empresa where code = 'TDEMSRL'
+				returning ceco_id""", UUID.class);
 	}
 
 	// ------------------------------------------------------------------
@@ -236,8 +266,13 @@ class BandejaTest {
 
 	/** REQ de TDEM pendiente de aprobacion, con su aprobacion. */
 	private UUID requerimiento(Map<String, Integer> pedido, UUID requester) {
+		return requerimiento(pedido, requester, jdbc.queryForObject(
+				"select c.ceco_id from ceco c join empresa e on e.company_id = c.company_id where e.code = 'TDEMSRL' and c.code = 'ADM'",
+				UUID.class));
+	}
+
+	private UUID requerimiento(Map<String, Integer> pedido, UUID requester, UUID cecoId) {
 		UUID empresa = jdbc.queryForObject("select company_id from empresa where code = 'TDEMSRL'", UUID.class);
-		UUID cecoId = jdbc.queryForObject("select ceco_id from ceco where company_id = ? and code = 'ADM'", UUID.class, empresa);
 		UUID reqId = jdbc.queryForObject("""
 				insert into requerimiento (request_code, company_id, ceco_id, requester_user_id, requester_type,
 				  purpose, justification, status, priority)

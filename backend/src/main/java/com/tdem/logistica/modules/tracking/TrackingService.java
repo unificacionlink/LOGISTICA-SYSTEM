@@ -98,7 +98,7 @@ public class TrackingService {
     public TrackingDto obtener(UUID requestId, UsuarioPrincipal principal) {
         Requerimiento r = requerimientoRepository.findByIdsConDetalle(List.of(requestId)).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("Requerimiento no encontrado."));
-        requerimientoService.exigirAcceso(r, principal);
+        requerimientoService.exigirLectura(r, principal);
 
         List<RequerimientoItem> items = requerimientoItemRepository.findByRequerimiento(requestId);
         List<Aprobacion> aprobaciones = aprobacionRepository.findPorEntidad(EntidadAprobacion.REQUERIMIENTO, requestId);

@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.91.0",
+    titulo: "Pedidos de tu centro de costo",
+    cambios: [
+      "En «En proceso» y «Cerrados» ahora también ves los requerimientos que tus compañeros enviaron para tus mismos centros de costo, así evitas pedir dos veces lo mismo. Solo puedes consultarlos; no editarlos.",
+    ],
+  },
+  {
     version: "0.90.0",
     titulo: "Mejoras pedidas por Logística",
     cambios: [

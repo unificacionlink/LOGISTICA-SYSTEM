@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.91.0 — 2026-12-15
+
+Los solicitantes de un mismo CECO ven los REQ de los demás (DEC-L116).
+
+- `RequerimientoService.exigirLectura` (SOLICITANTE + CECO en `usuario_ceco` + REQ no BORRADOR): detalle, PDF, avance (`BandejaService.avance`), Tracking y `EntregaDirectaService.delRequerimiento`. `exigirAcceso` sin cambios.
+- Bandeja: la consulta incluye los REQ enviados de los CECOs asignados (`:solicitante`); los ajenos nunca van a «Pendientes míos» ni traen acciones.
+- Tests: `BandejaTest` (compañero de CECO en solo lectura; borrador, CECO no asignado y otros roles siguen fuera).
+
 ## 0.90.0 — 2026-12-14
 
 Observaciones de Logística del 07/12 (DEC-L115).

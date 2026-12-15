@@ -66,7 +66,10 @@ public class BandejaService {
                 join empresa e on e.company_id = r.company_id
                 left join ceco c on c.ceco_id = r.ceco_id
                 left join usuario u on u.user_id = r.requester_user_id
-               where (:todos or r.requester_user_id = :yo)
+               where (:todos or r.requester_user_id = :yo
+                      -- DEC-L116: el SOLICITANTE ve los REQ de los CECOs que tiene asignados
+                      or (:solicitante and exists (select 1 from usuario_ceco uc
+                                                    where uc.user_id = :yo and uc.ceco_id = r.ceco_id)))
                  and (r.status <> 'BORRADOR' or r.requester_user_id = :yo)
             ),
             it as (
@@ -271,6 +274,7 @@ public class BandejaService {
 
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("todos", gestor)
+                .addValue("solicitante", principal.tieneAlgunRol(Roles.SOLICITANTE))
                 .addValue("yo", principal.userId());
         LocalDate hoy = LocalDate.now(LIMA);
         List<Registro> todos = jdbc.query(SQL, params, (rs, n) -> registro(rs, gestor, principal.userId()));
@@ -323,6 +327,7 @@ public class BandejaService {
         }
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("todos", true)
+                .addValue("solicitante", false)
                 .addValue("yo", principal.userId());
         LocalDate hoy = LocalDate.now(LIMA);
         List<Registro> todos = jdbc.query(SQL, params, (rs, n) -> registro(rs, true, principal.userId()));
@@ -514,8 +519,8 @@ public class BandejaService {
             }
         } else if (cerrado) {
             vistas.add("cerrados");
-        } else if (EstadoRequerimiento.BORRADOR.equals(status) || EstadoRequerimiento.OBSERVADO.equals(status)
-                || acciones.stream().anyMatch(a -> !a.espera() && DEL_SOLICITANTE.contains(a.codigo()))) {
+        } else if (propio && (EstadoRequerimiento.BORRADOR.equals(status) || EstadoRequerimiento.OBSERVADO.equals(status)
+                || acciones.stream().anyMatch(a -> !a.espera() && DEL_SOLICITANTE.contains(a.codigo())))) {
             vistas.add("pendientes");
         } else {
             vistas.add("proceso");
@@ -622,7 +627,7 @@ public class BandejaService {
     public AvanceRequerimientoDto avance(UUID requestId, UsuarioPrincipal principal) {
         Requerimiento r = requerimientoRepository.findByIdsConDetalle(List.of(requestId)).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("Requerimiento no encontrado."));
-        requerimientoService.exigirAcceso(r, principal);
+        requerimientoService.exigirLectura(r, principal);
         List<AvanceRequerimientoDto.Item> items = jdbc.query(SQL_AVANCE, new MapSqlParameterSource("id", requestId),
                 (rs, n) -> {
                     BigDecimal despachado = rs.getBigDecimal("despachado");

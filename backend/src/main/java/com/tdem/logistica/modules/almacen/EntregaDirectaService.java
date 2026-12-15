@@ -106,7 +106,7 @@ public class EntregaDirectaService {
     public List<EntregaDirectaDto> delRequerimiento(UUID requestId, UsuarioPrincipal principal) {
         Requerimiento r = requerimientoRepository.findByIdsConDetalle(List.of(requestId)).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("Requerimiento no encontrado."));
-        requerimientoService.exigirAcceso(r, principal);
+        requerimientoService.exigirLectura(r, principal);
         return recepcionItemRepository.ordenesDirectasDelRequerimiento(requestId).stream()
                 .map(id -> ordenRepository.findDetalleById(id).orElseThrow())
                 .sorted(Comparator.comparing(OrdenAbastecimiento::getCreatedAt))

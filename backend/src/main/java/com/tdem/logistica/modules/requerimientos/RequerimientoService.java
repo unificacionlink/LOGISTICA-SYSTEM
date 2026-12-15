@@ -150,11 +150,30 @@ public class RequerimientoService {
         }
     }
 
+    /**
+     * Solo para consultar (detalle, avance, Tracking, PDF): ademas de {@link #exigirAcceso},
+     * el SOLICITANTE ve los REQ ya enviados de los CECOs que tiene asignados, para no pedir
+     * dos veces lo mismo (DEC-L116). Nunca usar para autorizar una accion.
+     */
+    public void exigirLectura(Requerimiento r, UsuarioPrincipal principal) {
+        if (esCompaneroDeCeco(r, principal)) {
+            return;
+        }
+        exigirAcceso(r, principal);
+    }
+
+    private boolean esCompaneroDeCeco(Requerimiento r, UsuarioPrincipal principal) {
+        return principal.tieneAlgunRol(Roles.SOLICITANTE)
+                && r.getCeco() != null
+                && !EstadoRequerimiento.BORRADOR.equals(r.getStatus())
+                && cecoRepository.findIdsAsignados(principal.userId()).contains(r.getCeco().getCecoId());
+    }
+
     public RequerimientoDetalleDto obtener(UUID id, UsuarioPrincipal principal) {
         // CECO, empresa y solicitante en la misma consulta: con la BD lejos, cada ida y vuelta cuesta.
         Requerimiento r = requerimientoRepository.findByIdsConDetalle(List.of(id)).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("Requerimiento no encontrado."));
-        exigirAcceso(r, principal);
+        exigirLectura(r, principal);
 
         List<RequerimientoItemDto> items = requerimientoItemRepository.findByRequerimiento(id).stream()
                 .map(RequerimientoMapper::toDto)
