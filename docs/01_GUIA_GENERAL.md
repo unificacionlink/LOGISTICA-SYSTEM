@@ -14,7 +14,8 @@ demo/UAT, por un backend productivo real.
 - **LOGISTICA** — verifica stock, decide ruta de abastecimiento, gestiona
   proveedores/cotizaciones/compras/caja chica.
 - **APROBADOR** — decide los requerimientos de los CECOs que tiene asignados
-  (o de cualquiera sin aprobador asignado). Nunca los propios.
+  o donde es suplente (DEC-L117). Nunca los propios. Un CECO sin aprobador
+  asignado lo decide GERENCIA.
 - **GERENCIA** — decide en el ambito de sus CECOs; ve el dashboard. Aprobara
   presupuestos y ordenes de compra (lotes 14 y 17).
 - **PYC** — administra presupuestos y precios de venta (lotes 13–15). Los
