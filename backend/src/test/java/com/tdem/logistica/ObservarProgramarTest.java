@@ -67,6 +67,8 @@ class ObservarProgramarTest {
 	void observarCorregirReenviarYProgramarEntrega() {
 		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
 		LocalDate hoy = LocalDate.now(ZoneId.of("America/Lima"));
 

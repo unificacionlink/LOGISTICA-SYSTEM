@@ -152,7 +152,7 @@ public class AvisosCorreo {
 
     /**
      * Con aprobador asignado: ese usuario, el suplente del CECO (DEC-L087) y la GERENCIA que tenga el CECO.
-     * Sin asignado: todo APROBADOR y GERENCIA. Nunca el solicitante.
+     * Sin asignado: toda GERENCIA (DEC-L117: un APROBADOR solo recibe lo de sus CECOs). Nunca el solicitante.
      */
     private List<Destinatario> aprobadores(Req r, UUID asignado) {
         return jdbc.query("""
@@ -162,7 +162,7 @@ public class AvisosCorreo {
                   join rol ro on ro.role_id = ur.role_id and ro.active
                  where u.active and u.password_hash is not null
                    and ro.code in ('APROBADOR', 'GERENCIA')
-                   and (cast(? as uuid) is null
+                   and ((cast(? as uuid) is null and ro.code = 'GERENCIA')
                         or u.user_id = cast(? as uuid)
                         or u.user_id = (select backup_approver_user_id from ceco where ceco_id = ?)
                         or (ro.code = 'GERENCIA' and exists (

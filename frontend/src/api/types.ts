@@ -1486,7 +1486,7 @@ export interface CecoAdmin {
   code: string;
   nombre: string;
   activo: boolean;
-  /** Aprobador asignado del CECO (DEC-L030); null = cualquier aprobador. */
+  /** Aprobador asignado del CECO (DEC-L030); null = decide Gerencia (DEC-L117). */
   aprobadorId: string | null;
   /** Suplente del aprobador (DEC-L087): también decide y recibe los avisos. */
   suplenteId: string | null;

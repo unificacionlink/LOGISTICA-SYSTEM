@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.92.0 — 2026-12-15
+
+Un Aprobador solo aprueba los CECOs que tiene asignados (DEC-L117).
+
+- `AmbitoAprobacion`: un REQ sin aprobador asignado lo decide y lo ve solo GERENCIA (y ADMIN); el APROBADOR, solo como asignado o suplente.
+- `AvisosCorreo.aprobadores`: sin asignado, el correo y el recordatorio van solo a GERENCIA.
+- Tests: `AprobadorCecoTest` (un APROBADOR no asignado no ve ni decide; GERENCIA sí); los flujos que aprobaban con `aprobador@` le asignan sus CECOs o la aprobación.
+
 ## 0.91.0 — 2026-12-15
 
 Los solicitantes de un mismo CECO ven los REQ de los demás (DEC-L116).

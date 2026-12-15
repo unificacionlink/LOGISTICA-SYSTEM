@@ -76,6 +76,8 @@ class CorrelativoRequerimientoTest {
 	void numeraAlEnviarContinuandoLaNumeracionAnterior() throws IOException {
 		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
 		jdbc.update("update empresa set request_number_start = 730 where code = 'TDEMSRL'");
 		jdbc.update("update usuario set phone = '966017325' where corporate_email = 'solicitante@logistica.test'");
@@ -136,6 +138,8 @@ class CorrelativoRequerimientoTest {
 	void logisticaDevuelveUnAprobadoParaCorregirlo() {
 		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
 
 		RequerimientoDto req = requerimientos.crear(solicitud(4), solicitante);
@@ -196,6 +200,8 @@ class CorrelativoRequerimientoTest {
 	void solicitudDeAltaEntraAlRequerimientoAlAprobarse() throws IOException {
 		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
 		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
 		UUID familia = jdbc.queryForObject("""
 				select f.family_id from familia_producto f join tipo_producto t on t.product_type_id = f.product_type_id

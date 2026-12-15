@@ -5,6 +5,15 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L117 — Un Aprobador solo aprueba los CECOs que tiene asignados (2026-12-15, v0.92.0).**
+  - Decisión del usuario en el arranque de la marcha blanca: el aprobador de GOYDEL (CECO 0311)
+    recibía y podía aprobar los REQ de los CECOs de TDEM sin aprobador asignado.
+  - Antes (DEC-L030): REQ de un CECO sin aprobador asignado → decidía cualquier APROBADOR o GERENCIA.
+    Ahora: solo GERENCIA (y ADMIN, DEC-L100). Un APROBADOR decide, ve y recibe correo solo de los
+    CECOs donde es aprobador asignado (`ceco.approver_user_id`) o suplente (DEC-L087).
+  - `AmbitoAprobacion.puedeDecidir` / `puedeVerComoAprobador` y `AvisosCorreo.aprobadores`
+    (aviso al enviar y recordatorio de las 8:00). Sin cambios en presupuestos ni en OC.
+
 - **DEC-L116 — Los solicitantes de un mismo CECO ven los requerimientos de los demás, solo lectura (2026-12-15, v0.91.0).**
   - Para no pedir dos veces lo mismo, un usuario con rol SOLICITANTE ve en la bandeja (vistas
     «En proceso» y «Cerrados») y en el detalle, avance, Tracking, PDF y entregas directas los REQ

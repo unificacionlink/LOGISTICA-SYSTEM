@@ -565,7 +565,7 @@ public class RequerimientoService {
     /**
      * DEC-L030: el aprobador del CECO al momento de enviar. Si es el propio
      * solicitante o ya no esta activo, queda sin asignar (decide cualquier
-     * APROBADOR/GERENCIA distinto del solicitante, o ADMIN).
+     * GERENCIA distinta del solicitante, o ADMIN; DEC-L117).
      */
     private UUID aprobadorAsignado(Requerimiento r) {
         UUID aprobador = r.getCeco().getApproverUserId();

@@ -326,7 +326,7 @@ class ComparativoCotizacionesTest {
 				select ?, v.product_id, v.variant_id, p.base_uom_id, ?
 				from producto_variante v join producto p on p.product_id = v.product_id
 				where v.internal_variant_code = ?""", reqId, qty, variante));
-		return jdbc.queryForObject("insert into aprobacion (entity_type, entity_id) values ('REQUERIMIENTO', ?) returning approval_id",
+		return jdbc.queryForObject("insert into aprobacion (entity_type, entity_id, assigned_to) values ('REQUERIMIENTO', ?, (select user_id from usuario where corporate_email = 'aprobador@logistica.test')) returning approval_id",
 				UUID.class, reqId);
 	}
 

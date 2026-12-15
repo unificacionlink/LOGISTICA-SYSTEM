@@ -21,7 +21,8 @@ import java.util.UUID;
  *   <li>Fuera de ADMIN, nadie decide su propio requerimiento.</li>
  *   <li>Con aprobador asignado: ese usuario (APROBADOR o GERENCIA) y la
  *       GERENCIA que tenga el CECO entre los suyos.</li>
- *   <li>Sin aprobador asignado: cualquier APROBADOR o GERENCIA.</li>
+ *   <li>Sin aprobador asignado: cualquier GERENCIA. Un APROBADOR solo decide
+ *       los CECOs que tiene asignados o donde es suplente (DEC-L117).</li>
  *   <li>El suplente del CECO (DEC-L087) decide y ve igual que el aprobador.</li>
  * </ul>
  */
@@ -53,11 +54,11 @@ public class AmbitoAprobacion {
         if (r.getRequester() != null && r.getRequester().getUserId().equals(p.userId())) {
             return false;
         }
-        if (a.getAssignedTo() == null) {
+        if (p.userId().equals(a.getAssignedTo()) || esSuplente(r, p)) {
             return p.tieneAlgunRol(Roles.APROBADOR, Roles.GERENCIA);
         }
-        if (a.getAssignedTo().equals(p.userId()) || esSuplente(r, p)) {
-            return p.tieneAlgunRol(Roles.APROBADOR, Roles.GERENCIA);
+        if (a.getAssignedTo() == null) {
+            return p.tieneAlgunRol(Roles.GERENCIA);  // DEC-L117
         }
         return p.tieneAlgunRol(Roles.GERENCIA) && cecosDelUsuario.contains(r.getCeco().getCecoId());
     }
@@ -79,7 +80,8 @@ public class AmbitoAprobacion {
             return true;
         }
         for (Aprobacion a : aprobacionRepository.findPorEntidad(EntidadAprobacion.REQUERIMIENTO, r.getRequestId())) {
-            if (a.getAssignedTo() == null || p.userId().equals(a.getAssignedTo()) || p.userId().equals(a.getDecidedBy())) {
+            boolean sinAsignar = a.getAssignedTo() == null && p.tieneAlgunRol(Roles.GERENCIA);  // DEC-L117
+            if (sinAsignar || p.userId().equals(a.getAssignedTo()) || p.userId().equals(a.getDecidedBy())) {
                 return true;
             }
         }

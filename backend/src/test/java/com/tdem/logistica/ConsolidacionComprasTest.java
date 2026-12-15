@@ -398,7 +398,7 @@ class ConsolidacionComprasTest {
 		Req tdem = requerimiento("ADM", "APROVISIONAMIENTO", null, Map.of("AC01010-00", 2));
 		Req goydel = requerimientoDe("GOYDELSAC", "DEC86-G", Map.of("AC01010-00", 3));
 		aprobar(tdem);
-		aprobarComoGerencia(goydel);
+		aprobar(goydel);
 
 		ConsolidadoDto c = consolidado("AC01010-00");
 		assertEquals(0, c.totalQty().compareTo(new BigDecimal("5")), "un solo consolidado con lo de ambas empresas");
@@ -436,11 +436,6 @@ class ConsolidacionComprasTest {
 
 	private void aprobarYLiberar(UUID orderId) {
 		ordenCompra.decidir(orderId, new DecidirOrdenRequest("APROBADO", null),
-				new UsuarioPrincipal(usuario("gerencia@logistica.test"), List.of("GERENCIA")));
-	}
-
-	private void aprobarComoGerencia(Req req) {
-		aprobacionService.decidir(req.approvalId, new DecidirAprobacionRequest("APROBADO", null, null),
 				new UsuarioPrincipal(usuario("gerencia@logistica.test"), List.of("GERENCIA")));
 	}
 
@@ -503,7 +498,7 @@ class ConsolidacionComprasTest {
 				from producto_variante v join producto p on p.product_id = v.product_id
 				where v.internal_variant_code = ? returning request_item_id""", UUID.class, reqId, qty, variante)));
 		UUID approvalId = jdbc.queryForObject("""
-				insert into aprobacion (entity_type, entity_id) values ('REQUERIMIENTO', ?) returning approval_id""",
+				insert into aprobacion (entity_type, entity_id, assigned_to) values ('REQUERIMIENTO', ?, (select user_id from usuario where corporate_email = 'aprobador@logistica.test')) returning approval_id""",
 				UUID.class, reqId);
 		return new Req(reqId, codigo, approvalId, items);
 	}

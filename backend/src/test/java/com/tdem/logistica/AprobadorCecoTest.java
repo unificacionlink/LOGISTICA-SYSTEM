@@ -113,6 +113,15 @@ class AprobadorCecoTest {
 		assertThrows(ApiException.class, () -> aprobaciones.decidir(aprobacionDelAprobador,
 				new DecidirAprobacionRequest("APROBADO", null, null), aprobadorSolicitante));
 
+		// --- DEC-L117: sin aprobador asignado decide Gerencia; otro Aprobador ni lo ve ni lo decide ---
+		assertTrue(aprobaciones.listarPendientes(aprobador).stream()
+				.noneMatch(a -> a.approvalId().equals(aprobacionDelAprobador)));
+		assertThrows(ApiException.class, () -> requerimientos.obtener(delAprobador.id(), aprobador));
+		assertThrows(ApiException.class, () -> aprobaciones.decidir(aprobacionDelAprobador,
+				new DecidirAprobacionRequest("APROBADO", null, null), aprobador));
+		assertTrue(aprobaciones.listarPendientes(gerencia).stream()
+				.anyMatch(a -> a.approvalId().equals(aprobacionDelAprobador)));
+
 		// --- DEC-L100: ADMIN decide todo, tambien lo que el mismo pidio ---
 		UsuarioPrincipal adminSolicitante = new UsuarioPrincipal(adminP.userId(), List.of("ADMIN", "SOLICITANTE"));
 		RequerimientoDto propio = requerimientos.crear(solicitud(ceco), adminSolicitante);

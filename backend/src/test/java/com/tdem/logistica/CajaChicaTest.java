@@ -76,6 +76,8 @@ class CajaChicaTest {
 		UsuarioPrincipal solicitante = principal("solicitante@logistica.test", "SOLICITANTE");
 		UsuarioPrincipal logistica = principal("logistica@logistica.test", "LOGISTICA");
 		UsuarioPrincipal aprobador = principal("aprobador@logistica.test", "APROBADOR");
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		UsuarioPrincipal ajeno = principal("pyc@logistica.test", "PYC");
 
 		// --- El solicitante sugiere comprar con la caja chica del proyecto ---
@@ -168,6 +170,8 @@ class CajaChicaTest {
 		UsuarioPrincipal solicitante = principal("solicitante@logistica.test", "SOLICITANTE");
 		UsuarioPrincipal logistica = principal("logistica@logistica.test", "LOGISTICA");
 		UsuarioPrincipal aprobador = principal("aprobador@logistica.test", "APROBADOR");
+		// DEC-L117: el APROBADOR solo decide los CECOs que tiene asignados.
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
 		jdbc.update("""
 				insert into movimiento_inventario (company_id, warehouse_id, product_id, variant_id, movement_type,
 				  qty, reference_type, reference_id, created_by)

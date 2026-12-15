@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.92.0",
+    titulo: "Cada aprobador, sus centros de costo",
+    cambios: [
+      "Un aprobador solo recibe y aprueba los requerimientos de los centros de costo que tiene asignados. Los de un centro de costo sin aprobador los aprueba Gerencia.",
+    ],
+  },
+  {
     version: "0.91.0",
     titulo: "Pedidos de tu centro de costo",
     cambios: [
