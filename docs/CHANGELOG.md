@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.92.2 — 2026-12-16
+
+Corrección: el menú lateral se descuadraba en el modo reporte (DEC-L104).
+
+- `styles/globals.css`: con `html.modo-reporte` el riel queda plegado (`clip-path`), el contenido no se corre (`padding-left: 4rem`) y el menú y la barra superior de móvil no reciben el puntero. Antes, al pasar el mouse por el riel se abría, el contenido se corría sin evento de scroll/resize y el esqueleto (z-44) quedaba desalineado encima del menú (z-40).
+- `ModoReporte`: `ResizeObserver` sobre `#contenido` repinta ante cambios de tamaño; en móvil el esqueleto empieza bajo la barra superior fija en vez de taparla.
+
 ## 0.92.1 — 2026-12-15
 
 Corrección: la bandeja de Requerimientos de un solicitante salía en 0.

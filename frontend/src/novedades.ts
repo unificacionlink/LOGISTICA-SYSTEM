@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.92.2",
+    titulo: "Reportar sin que se mueva el menú",
+    cambios: [
+      "Al reportar una observación, el menú lateral queda quieto y el esquema de la pantalla ya no se le monta encima.",
+    ],
+  },
+  {
     version: "0.92.1",
     titulo: "Tus requerimientos, siempre a la vista",
     cambios: [

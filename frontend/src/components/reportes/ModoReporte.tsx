@@ -192,7 +192,9 @@ export default function ModoReporte({ onSalir }: { onSalir: (mensaje?: string) =
     const raiz = document.getElementById("contenido");
     if (!canvas || !raiz) return;
     const r = raiz.getBoundingClientRect();
-    const top = Math.max(0, r.top);
+    // En movil la barra superior es fija: el esqueleto empieza debajo de ella, no la tapa.
+    const barra = document.querySelector(".contenido-app > header")?.getBoundingClientRect();
+    const top = Math.max(0, r.top, barra && barra.height > 0 ? barra.bottom : 0);
     const a: Caja = { x: r.left, y: top, w: r.width, h: Math.max(0, Math.min(window.innerHeight, r.bottom) - top) };
     cajas.current = medir(bloques.current, a);
 
@@ -265,10 +267,14 @@ export default function ModoReporte({ onSalir }: { onSalir: (mensaje?: string) =
       espera = setTimeout(armar, 200);
     });
     observador.observe(raiz, { childList: true, subtree: true, characterData: true });
+    // Cambios de tamano que no son scroll ni resize de la ventana (el contenido se corre, se pliega una seccion).
+    const tamano = new ResizeObserver(repintar);
+    tamano.observe(raiz);
     window.addEventListener("scroll", repintar, { capture: true, passive: true });
     window.addEventListener("resize", repintar);
     return () => {
       observador.disconnect();
+      tamano.disconnect();
       if (espera) clearTimeout(espera);
       window.removeEventListener("scroll", repintar, { capture: true });
       window.removeEventListener("resize", repintar);

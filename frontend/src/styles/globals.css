@@ -389,4 +389,25 @@
     clip-path: inset(0 0 0 0);
     transition: clip-path 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.12s;
   }
+
+  /* Modo reporte (DEC-L104): el riel queda plegado y quieto; si se abriera,
+     correria el contenido y el esqueleto quedaria encima del menu. */
+  html.modo-reporte .sidebar {
+    clip-path: inset(0 11rem 0 0);
+  }
+
+  /* Clase doble: le gana a `body:has(.sidebar:hover) .contenido-app`. */
+  html.modo-reporte .contenido-app.contenido-app {
+    padding-left: 4rem;
+  }
+
+  html.modo-reporte .sidebar .sidebar-texto {
+    opacity: 0;
+  }
+}
+
+/* Modo reporte: el menu y la barra superior no se operan mientras se senala. */
+html.modo-reporte .sidebar,
+html.modo-reporte .contenido-app > header {
+  pointer-events: none;
 }
