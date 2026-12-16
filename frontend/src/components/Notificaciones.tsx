@@ -24,6 +24,7 @@ const TONO: Record<Notificacion["tipo"], string> = {
   PRODUCTO_SOLICITADO: "bg-amber-500",
   PRODUCTO_APROBADO: "bg-emerald-500",
   PRODUCTO_RECHAZADO: "bg-rose-500",
+  OC_POR_APROBAR: "bg-amber-500",
 };
 
 function hace(iso: string): string {
@@ -60,6 +61,7 @@ export default function Notificaciones({
   async function abrir(n: Notificacion) {
     setAbierto(false);
     if (n.tipo === "PRODUCTO_SOLICITADO") navigate("/catalogo?tab=solicitudes");
+    else if (n.tipo === "OC_POR_APROBAR") navigate("/aprobaciones");
     else if (n.requestId) navigate(`/requerimientos?req=${n.requestId}`);
     if (!n.leida) {
       const res = await marcarNotificacionLeida(n.id);

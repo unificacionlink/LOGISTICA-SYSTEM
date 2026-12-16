@@ -181,6 +181,7 @@ public class OrdenDirectaService {
         ordenRepository.flush();
         if (!saleAprobada) {
             ordenCompra.registrarAprobacionPendiente(orden.getOrderId());
+            ordenCompra.avisarSiEspera(orden, null, principal.userId());
         }
 
         // Como en la OC por cotizacion: el proveedor queda habilitado para esos productos.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.94.0 — 2026-12-16
+
+Aviso de la OC por aprobar a PyC/Gerencia y tope visible en caja chica (DEC-L119).
+
+- `notificaciones/AvisosOrden`: correo `OC_POR_APROBAR` + campana a PYC (o GERENCIA si no hay PYC) o a GERENCIA según `AprobacionPorMonto`; `recordatorio` para el aviso de las 8:00 (`RECORDATORIO_OC`).
+- `OrdenCompraService.avisarSiEspera`: al abrir la aprobación, al editar Condiciones si cambia el tramo y desde `OrdenDirectaService` cuando la directa pasa el tope.
+- `RecordatorioAprobaciones.recordarOrdenes`; `AvisosCorreo.encolar/plantilla` y `AvisosPlataforma.avisarA` visibles en el paquete.
+- V65: `OC_POR_APROBAR` en `notificacion_kind_check`; `OC_POR_APROBAR` y `RECORDATORIO_OC` en `correo_saliente_event_type_check`.
+- Frontend: la campana abre Aprobaciones para `OC_POR_APROBAR`; en `CajaChicaNueva` el tope junto al total, en rojo si no cabe.
+- Tests: avisos y recordatorio en `OrdenCompraAprobacionTest`; `MigracionesFlywayTest` cuenta 65.
+
 ## 0.93.0 — 2026-12-16
 
 Topes por monto para compras y comprobantes (DEC-L118, resuelve PD-04).

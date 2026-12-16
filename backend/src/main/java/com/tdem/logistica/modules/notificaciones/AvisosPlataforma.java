@@ -37,6 +37,8 @@ public class AvisosPlataforma {
     public static final String PRODUCTO_SOLICITADO = "PRODUCTO_SOLICITADO";
     public static final String PRODUCTO_APROBADO = "PRODUCTO_APROBADO";
     public static final String PRODUCTO_RECHAZADO = "PRODUCTO_RECHAZADO";
+    /** DEC-L119: OC que espera a PyC o a Gerencia por su monto (AvisosOrden). */
+    public static final String OC_POR_APROBAR = "OC_POR_APROBAR";
 
     private static final int MAXIMO_EN_BANDEJA = 40;
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -169,7 +171,7 @@ public class AvisosPlataforma {
                 codigo + (aprobado ? ": producto dado de alta" : ": solicitud rechazada"), detalle);
     }
 
-    private void avisarA(UUID destinatario, UUID requestId, String tipo, String titulo, String detalle) {
+    void avisarA(UUID destinatario, UUID requestId, String tipo, String titulo, String detalle) {
         String cuerpo = detalle == null || detalle.isBlank() ? null : recortar(detalle.trim(), 500);
         UUID id = jdbc.queryForObject("""
                 insert into notificacion (user_id, request_id, kind, title, body) values (?, ?, ?, ?, ?)

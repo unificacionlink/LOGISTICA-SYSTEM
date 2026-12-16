@@ -105,6 +105,13 @@ export default function CajaChicaNueva() {
 
   const total = useMemo(() => lineas.reduce((s, l) => s + totalLinea(l), 0), [lineas]);
   const sinComprobante = tipo === "SIN_COMPROBANTE";
+  // DEC-L118: el tope a la vista junto al total; en rojo si la compra no cabe.
+  const tope =
+    total > TOPE_CAJA_CHICA
+      ? { texto: "Pasa el tope de S/ 800: pídelo por requerimiento", fuera: true }
+      : total > TOPE_SIN_COMPROBANTE && tipo !== "FACTURA"
+        ? { texto: "Más de S/ 50: va con factura", fuera: true }
+        : { texto: "Hasta S/ 50 sin comprobante · hasta S/ 800 con factura", fuera: false };
   const vista = useMemo(() => (archivo ? URL.createObjectURL(archivo) : null), [archivo]);
   useEffect(() => () => {
     if (vista) URL.revokeObjectURL(vista);
@@ -360,7 +367,17 @@ export default function CajaChicaNueva() {
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold text-slate-900">Lo comprado</h2>
-                  <span className="text-sm font-semibold text-slate-900">{dinero(total, "PEN")}</span>
+                  <div className="text-right">
+                    <span className={`text-sm font-semibold ${tope.fuera ? "text-rose-700" : "text-slate-900"}`}>
+                      {dinero(total, "PEN")}
+                    </span>
+                    <span
+                      role={tope.fuera ? "alert" : undefined}
+                      className={`block text-xs ${tope.fuera ? "font-medium text-rose-700" : "text-slate-500"}`}
+                    >
+                      {tope.texto}
+                    </span>
+                  </div>
                 </div>
               </CardHeader>
               <div className="divide-y divide-slate-100">

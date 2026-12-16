@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.94.0",
+    titulo: "Aviso de órdenes por aprobar y tope a la vista en caja chica",
+    cambios: [
+      "PyC y Gerencia reciben un correo y un aviso en la campana cuando una orden de compra espera su aprobación, y un recordatorio a las 8:00 si sigue pendiente.",
+      "En caja chica, junto al total, se ve el tope: hasta S/ 50 sin comprobante y hasta S/ 800 con factura. Si la compra no cabe, se pone en rojo.",
+    ],
+  },
+  {
     version: "0.93.0",
     titulo: "Topes por monto en compras y caja chica",
     cambios: [

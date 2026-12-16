@@ -34,17 +34,26 @@ public final class AprobacionPorMonto {
 
     /** Total con IGV en soles; null si la OC esta en otra moneda y no tiene tipo de cambio. */
     public static BigDecimal totalEnSoles(OrdenAbastecimiento o) {
-        BigDecimal total = o.getTotal() != null ? o.getTotal() : BigDecimal.ZERO;
-        if (SOLES.equals(o.getMoneda().getCurrencyCode())) {
-            return total;
+        return totalEnSoles(o.getTotal(), o.getMoneda().getCurrencyCode(), o.getExchangeRate());
+    }
+
+    /** Lo mismo desde las columnas (recordatorio de las 8:00, que lee por SQL). */
+    public static BigDecimal totalEnSoles(BigDecimal total, String moneda, BigDecimal tipoCambio) {
+        BigDecimal t = total != null ? total : BigDecimal.ZERO;
+        if (SOLES.equals(moneda)) {
+            return t;
         }
-        BigDecimal tc = o.getExchangeRate();
-        return tc == null || tc.signum() <= 0 ? null : total.multiply(tc).setScale(2, RoundingMode.HALF_UP);
+        return tipoCambio == null || tipoCambio.signum() <= 0 ? null
+                : t.multiply(tipoCambio).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** LOGISTICA, PYC o GERENCIA. */
     public static String nivel(OrdenAbastecimiento o) {
-        BigDecimal soles = totalEnSoles(o);
+        return nivel(totalEnSoles(o));
+    }
+
+    /** El tramo de un total en soles (null = sin tipo de cambio: Gerencia). */
+    public static String nivel(BigDecimal soles) {
         if (soles == null || soles.compareTo(TOPE_PYC) > 0) {
             return GERENCIA;
         }

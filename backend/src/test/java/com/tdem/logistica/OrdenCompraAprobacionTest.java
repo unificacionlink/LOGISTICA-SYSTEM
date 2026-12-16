@@ -13,6 +13,7 @@ import com.tdem.logistica.modules.compras.ComprasService;
 import com.tdem.logistica.modules.compras.DocumentosOrdenService;
 import com.tdem.logistica.modules.compras.OrdenCompraService;
 import com.tdem.logistica.modules.compras.VerificacionOcService;
+import com.tdem.logistica.modules.notificaciones.RecordatorioAprobaciones;
 import com.tdem.logistica.documentos.DocumentosService;
 import com.tdem.logistica.modules.compras.dto.*;
 import com.tdem.logistica.security.UsuarioPrincipal;
@@ -58,6 +59,7 @@ class OrdenCompraAprobacionTest {
 	@Autowired private RecepcionService recepcion;
 	@Autowired private VerificacionOcService verificaciones;
 	@Autowired private DocumentosService documentos;
+	@Autowired private RecordatorioAprobaciones recordatorio;
 
 	@DynamicPropertySource
 	static void bd(DynamicPropertyRegistry registry) throws IOException, SQLException {
@@ -93,6 +95,7 @@ class OrdenCompraAprobacionTest {
 		// DEC-L118: hasta S/ 3,000 la decide Logistica, tambien quien la emitio (o Gerencia); PyC no;
 		// el solicitante no entra.
 		assertEquals("LOGISTICA", oc.nivelAprobacion());
+		assertEquals(0, avisosOc(oc.orderId(), null), "hasta S/ 3,000 no se avisa a nadie (DEC-L119)");
 		assertTrue(ordenCompra.listarPorAprobar(log).stream().anyMatch(o -> o.orderId().equals(oc.orderId())));
 		assertTrue(ordenCompra.listarPorAprobar(ger).stream().anyMatch(o -> o.orderId().equals(oc.orderId())));
 		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().noneMatch(o -> o.orderId().equals(oc.orderId())));
@@ -213,6 +216,12 @@ class OrdenCompraAprobacionTest {
 		OrdenDto media = emitir("AC01001-00", 2, "20100000074", "2000", "PEN");
 		assertEquals("PYC", media.nivelAprobacion());
 		assertEquals(0, new BigDecimal("4720.00").compareTo(media.totalSoles()));
+		// DEC-L119: PyC recibe el correo y el aviso de la campana; Gerencia no (hay PyC).
+		assertEquals(1, avisosOc(media.orderId(), "pyc@logistica.test"));
+		assertEquals(0, avisosOc(media.orderId(), "gerencia@logistica.test"));
+		assertEquals(1, jdbc.queryForObject("""
+				select count(*) from notificacion where kind = 'OC_POR_APROBAR' and user_id = ? and title like ?""",
+				Integer.class, usuario("pyc@logistica.test"), "%" + media.orderCode()));
 		assertTrue(ordenCompra.listarPorAprobar(log).stream().noneMatch(o -> o.orderId().equals(media.orderId())));
 		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().anyMatch(o -> o.orderId().equals(media.orderId())));
 		ApiException propia = assertThrows(ApiException.class, () -> ordenCompra.decidir(media.orderId(), aprobar(), log));
@@ -225,6 +234,15 @@ class OrdenCompraAprobacionTest {
 		// 2 x 3,000 + IGV = 7,080: solo Gerencia.
 		OrdenDto alta = emitir("AC01002-00", 2, "20100000075", "3000", "PEN");
 		assertEquals("GERENCIA", alta.nivelAprobacion());
+		assertEquals(1, avisosOc(alta.orderId(), "gerencia@logistica.test"));
+		assertEquals(0, avisosOc(alta.orderId(), "pyc@logistica.test"));
+		// Recordatorio de las 8:00 del dia siguiente: una vez por dia y persona.
+		java.time.LocalDate manana = java.time.LocalDate.now(java.time.ZoneId.of("America/Lima")).plusDays(1);
+		assertTrue(recordatorio.recordarOrdenes(manana) >= 1);
+		recordatorio.recordarOrdenes(manana);
+		assertEquals(1, jdbc.queryForObject("""
+				select count(*) from correo_saliente where event_type = 'RECORDATORIO_OC' and entity_id = ?
+				  and to_email = 'gerencia@logistica.test'""", Integer.class, alta.orderId()));
 		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().noneMatch(o -> o.orderId().equals(alta.orderId())));
 		ApiException sinRango = assertThrows(ApiException.class, () -> ordenCompra.decidir(alta.orderId(), aprobar(), pyc()));
 		assertTrue(sinRango.getMessage().contains("Gerencia"), sinRango.getMessage());
@@ -309,6 +327,13 @@ class OrdenCompraAprobacionTest {
 		comparativo.adjudicar(new AdjudicarComparativoRequest(List.of(cons),
 				List.of(new AdjudicarComparativoRequest.Eleccion(cons, item))), log);
 		return abastecimiento.emitirOrden(c.proveedores().get(0).quotationId(), log);
+	}
+
+	/** Correos OC_POR_APROBAR de la orden (a un correo, o a cualquiera con null). */
+	private int avisosOc(UUID orderId, String correo) {
+		return jdbc.queryForObject("""
+				select count(*) from correo_saliente where event_type = 'OC_POR_APROBAR' and entity_id = ?
+				  and (cast(? as varchar) is null or to_email = ?)""", Integer.class, orderId, correo, correo);
 	}
 
 	private RecepcionOrdenDto recibir(UUID orderId, int qty) {

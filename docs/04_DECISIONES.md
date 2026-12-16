@@ -5,6 +5,20 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L119 — Aviso de la OC que espera a PyC o Gerencia y tope a la vista en caja chica (2026-12-16, v0.94.0).**
+  - Cuando una OC queda `POR_APROBAR` en el tramo de PyC o de Gerencia (DEC-L118), `AvisosOrden` avisa
+    a quienes la deciden por correo (`OC_POR_APROBAR`) y en la campana (`notificacion.kind =
+    OC_POR_APROBAR`, abre Aprobaciones), nunca a quien actúa. Tramo PyC: a los usuarios PYC (si no hay
+    ninguno, a GERENCIA); tramo Gerencia: a GERENCIA. Se avisa al abrir la aprobación (OC por
+    cotización o directa sobre el tope) y al editar Condiciones solo si cambia el tramo (IGV, tipo de
+    cambio). El tramo de Logística no avisa: ya lo ve en su tablero. Dedupe por OC + tramo + usuario.
+  - `RecordatorioAprobaciones` (8:00) también recuerda las OC pendientes de días anteriores en el
+    tramo PyC/Gerencia (`RECORDATORIO_OC`, uno por OC, usuario y día).
+  - V65 amplía los check de `notificacion.kind` y `correo_saliente.event_type`.
+  - Caja chica: junto al total se ve el tope ("Hasta S/ 50 sin comprobante · hasta S/ 800 con
+    factura"); se pone en rojo y dice qué falta cuando la compra no cabe. Solo guía: el servidor sigue
+    validando con `exigirTopes`.
+
 - **DEC-L118 — Topes por monto para compras y comprobantes (2026-12-16, v0.93.0). Resuelve PD-04.**
   - Tabla de la empresa: sin comprobante hasta S/ 50 (en general); con factura y OC por regularizar
     hasta S/ 800 (proyectos, caja chica); OC normal y especial (OCN/OCE) hasta S/ 3,000 (Logística),

@@ -61,6 +61,7 @@ public class OrdenCompraService {
     private final DestinosEntrega destinosEntrega;
     private final PuntosEntregaService puntos;
     private final com.tdem.logistica.repository.DocumentoRelacionRepository documentoRelacionRepository;
+    private final com.tdem.logistica.modules.notificaciones.AvisosOrden avisosOrden;
 
     public OrdenCompraService(OrdenAbastecimientoRepository ordenRepository,
                               OrdenItemRepository ordenItemRepository,
@@ -72,7 +73,9 @@ public class OrdenCompraService {
                               RealtimeNotifier realtime,
                               DestinosEntrega destinosEntrega,
                               PuntosEntregaService puntos,
-                              com.tdem.logistica.repository.DocumentoRelacionRepository documentoRelacionRepository) {
+                              com.tdem.logistica.repository.DocumentoRelacionRepository documentoRelacionRepository,
+                              com.tdem.logistica.modules.notificaciones.AvisosOrden avisosOrden) {
+        this.avisosOrden = avisosOrden;
         this.puntos = puntos;
         this.documentoRelacionRepository = documentoRelacionRepository;
         this.ordenRepository = ordenRepository;
@@ -107,7 +110,22 @@ public class OrdenCompraService {
     @Transactional
     void abrirAprobacion(OrdenAbastecimiento orden, OrdenDto dto) {
         registrarAprobacionPendiente(orden.getOrderId());
+        avisarSiEspera(orden, null, orden.getCreatedBy().getUserId());
         realtime.ordenDeCompra(dto);
+    }
+
+    /**
+     * DEC-L119: si la OC quedo esperando a PyC o a Gerencia (al emitirla, o porque un
+     * cambio de IGV o de tipo de cambio la movio de tramo), se les avisa por correo y campana.
+     */
+    void avisarSiEspera(OrdenAbastecimiento o, String nivelAnterior, UUID actor) {
+        String nivel = AprobacionPorMonto.nivel(o);
+        if (!EstadoOrden.POR_APROBAR.equals(o.getStatus()) || nivel.equals(nivelAnterior)) {
+            return;
+        }
+        avisosOrden.porAprobar(new com.tdem.logistica.modules.notificaciones.AvisosOrden.OrdenPorAprobar(
+                o.getOrderId(), o.getOrderCode(), o.getProveedor().getLegalName(), o.getMoneda().getCurrencyCode(),
+                o.getTotal(), AprobacionPorMonto.totalEnSoles(o), o.getCreatedBy().getDisplayName(), nivel), actor);
     }
 
     /** La aprobacion pendiente de una OC (tambien la directa que pasa el tope, DEC-L118). */
@@ -202,6 +220,7 @@ public class OrdenCompraService {
             throw ApiException.badRequest("Solo se editan las condiciones de una orden pendiente de aprobacion.");
         }
         Map<String, Object> antes = condiciones(orden);
+        String nivelAntes = AprobacionPorMonto.nivel(orden);
         orden.setTaxMode(modo);
         PlazoEntrega.aplicar(orden, request.deliveryDays(), request.deliveryDayType());
         puntos.aplicar(orden, request.deliveryPointId());
@@ -222,6 +241,7 @@ public class OrdenCompraService {
         ImpuestoOrden.aplicar(orden, suma);
         ordenRepository.save(orden);
         auditoria.registrar(ENTIDAD_AUDITORIA, orderId, "CONDICIONES", antes, condiciones(orden), principal.userId());
+        avisarSiEspera(orden, nivelAntes, principal.userId());
         return ComprasMapper.toDto(orden, origen.deOrden(orderId));
     }
 

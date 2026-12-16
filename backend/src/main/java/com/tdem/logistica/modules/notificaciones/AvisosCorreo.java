@@ -127,12 +127,23 @@ public class AvisosCorreo {
     // ---------------------------------------------------------------- utilidades
 
     private void encolar(String evento, UUID requestId, Destinatario d, String asunto, String html, String dedupe) {
+        encolar(evento, "REQUERIMIENTO", requestId, d.userId(), d.correo(), asunto, html, dedupe);
+    }
+
+    /** Para otros avisos del modulo (AvisosOrden, DEC-L119). */
+    void encolar(String evento, String entidad, UUID entityId, UUID userId, String correo, String asunto, String html,
+                 String dedupe) {
         jdbc.update("""
                 insert into correo_saliente (event_type, entity_type, entity_id, recipient_user_id, to_email,
                                              subject, html, dedupe_key)
-                values (?, 'REQUERIMIENTO', ?, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (dedupe_key) do nothing""",
-                evento, requestId, d.userId(), d.correo(), recortar(asunto, 300), html, dedupe);
+                evento, entidad, entityId, userId, correo, recortar(asunto, 300), html, dedupe);
+    }
+
+    /** Correo con la plantilla corporativa y el boton a {@code ruta} de la plataforma. */
+    String plantilla(String titulo, String nombre, String parrafo, Map<String, String> datos, String ruta) {
+        return PlantillasCorreo.correo(titulo, nombre, parrafo, datos, url.de(ruta), "Revisar en la plataforma");
     }
 
     private Req req(UUID requestId) {

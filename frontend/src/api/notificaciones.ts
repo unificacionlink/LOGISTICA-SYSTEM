@@ -16,7 +16,9 @@ export interface Notificacion {
     /** DEC-L107: solicitudes de alta de producto. */
     | "PRODUCTO_SOLICITADO"
     | "PRODUCTO_APROBADO"
-    | "PRODUCTO_RECHAZADO";
+    | "PRODUCTO_RECHAZADO"
+    /** DEC-L119: OC que espera a PyC o a Gerencia por su monto. */
+    | "OC_POR_APROBAR";
   titulo: string;
   detalle: string | null;
   creadaEn: string;
