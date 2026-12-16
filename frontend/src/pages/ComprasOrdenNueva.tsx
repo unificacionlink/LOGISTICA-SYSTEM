@@ -11,7 +11,7 @@ import { useDatos } from "../api/useDatos";
 import ProductoCombobox from "../components/ProductoCombobox";
 import ProveedorCombobox from "../components/compras/ProveedorCombobox";
 import { CONDICIONES, ENTREGAS } from "../components/compras/condiciones";
-import { dinero } from "../components/compras/formato";
+import { dinero, QUIEN_APRUEBA } from "../components/compras/formato";
 import CecoCombobox from "../components/CecoCombobox";
 import { LugarEntregaCampo, PlazoEntregaCampo } from "../components/compras/CamposEntrega";
 import Alert from "../components/ui/Alert";
@@ -78,6 +78,7 @@ export default function ComprasOrdenNueva() {
 
   const [proveedor, setProveedor] = useState<string | null>(null);
   const [moneda, setMoneda] = useState("PEN");
+  const [tipoCambio, setTipoCambio] = useState("");
   const [formaPago, setFormaPago] = useState("CREDITO_30");
   const [entrega, setEntrega] = useState("ALMACEN_CLIENTE");
   const [modoIgv, setModoIgv] = useState<ModoIgv>("MAS_IGV");
@@ -96,6 +97,10 @@ export default function ComprasOrdenNueva() {
 
   const suma = lineas.reduce((acc, l) => acc + (Number(l.cantidad) || 0) * (Number(l.precio) || 0), 0);
   const t = totales(suma, modoIgv);
+  // DEC-L118 (AprobacionPorMonto): el total con IGV en soles dice si sale aprobada o quién la aprueba.
+  const enSoles = moneda === "PEN";
+  const totalSoles = enSoles ? t.total : Number(tipoCambio) > 0 ? t.total * Number(tipoCambio) : null;
+  const nivel = totalSoles == null || totalSoles > 5000 ? "GERENCIA" : totalSoles > 3000 ? "PYC" : "LOGISTICA";
 
   function agregar(tipo: TipoLinea) {
     setLineas((ls) => [
@@ -132,7 +137,10 @@ export default function ComprasOrdenNueva() {
     }
     const ok = await confirmar({
       titulo: "¿Emitir la orden de compra?",
-      mensaje: `Sale aprobada por ${dinero(t.total, moneda)}. Después no se pueden cambiar sus líneas.`,
+      mensaje:
+        nivel === "LOGISTICA"
+          ? `Sale aprobada por ${dinero(t.total, moneda)}. Después no se pueden cambiar sus líneas.`
+          : `Por ${dinero(t.total, moneda)} queda por aprobar de ${QUIEN_APRUEBA[nivel]}. Después no se pueden cambiar sus líneas.`,
       confirmar: "Emitir orden",
     });
     if (!ok) return;
@@ -151,6 +159,7 @@ export default function ComprasOrdenNueva() {
         cecoId: cecoId || null,
         requestCode: codigoReq.trim() || null,
         entregaDirecta: directa && !!cecoId,
+        exchangeRate: !enSoles && Number(tipoCambio) > 0 ? Number(tipoCambio) : null,
         lineas: lineas.map((l) => ({
           variantId: l.tipo === "CATALOGO" ? l.variante!.variantId : null,
           descripcion: l.descripcion.trim() || null,
@@ -215,6 +224,18 @@ export default function ComprasOrdenNueva() {
                     ))}
                   </select>
                 </Field>
+                {!enSoles && (
+                  <Field label={`Tipo de cambio (S/ por ${moneda})`}>
+                    <CampoNumero
+                      value={tipoCambio}
+                      onChange={setTipoCambio}
+                      decimales={4}
+                      maxEnteros={3}
+                      placeholder="3.7500"
+                      className={`${inputClass} w-full`}
+                    />
+                  </Field>
+                )}
                 <Field label="Forma de pago">
                   <select className={`${inputClass} w-full`} value={formaPago} onChange={(e) => setFormaPago(e.target.value)}>
                     {CONDICIONES.map((c) => (
@@ -385,6 +406,10 @@ export default function ComprasOrdenNueva() {
                 <dd className="text-right text-slate-700">{dinero(t.igv, moneda)}</dd>
                 <dt className="font-medium text-slate-700">Precio total</dt>
                 <dd className="text-right font-semibold text-slate-900">{dinero(t.total, moneda)}</dd>
+                <dt className="text-slate-500">Aprueba</dt>
+                <dd className="text-right text-slate-700">
+                  {nivel === "LOGISTICA" ? "Sale aprobada" : QUIEN_APRUEBA[nivel]}
+                </dd>
               </dl>
             </CardBody>
           </Card>

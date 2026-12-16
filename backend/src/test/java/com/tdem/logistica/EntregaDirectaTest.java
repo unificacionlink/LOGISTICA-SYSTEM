@@ -179,10 +179,10 @@ class EntregaDirectaTest {
 		List<CrearOrdenDirectaRequest.Linea> lineas = List.of(
 				new CrearOrdenDirectaRequest.Linea(variante, null, new BigDecimal("2"), BigDecimal.TEN, null));
 		assertThrows(ApiException.class, () -> directas.crear(new CrearOrdenDirectaRequest(prov, "PEN",
-				"CONTADO", "ALMACEN_CLIENTE", null, 5, "HABILES", "MAS_IGV", null, null, null, lineas, true), log));
+				"CONTADO", "ALMACEN_CLIENTE", null, 5, "HABILES", "MAS_IGV", null, null, null, lineas, true, null), log));
 
 		OrdenDto oc = directas.crear(new CrearOrdenDirectaRequest(prov, "PEN", "CONTADO", "ALMACEN_CLIENTE",
-				null, 5, "HABILES", "MAS_IGV", null, ceco("ADM"), null, lineas, true), log);
+				null, 5, "HABILES", "MAS_IGV", null, ceco("ADM"), null, lineas, true, null), log);
 		assertTrue(oc.entregaDirecta());
 		EntregaDirectaDto e = entregas.obtener(oc.orderId(), log);
 		assertEquals(1, e.destinos().size());
@@ -198,7 +198,7 @@ class EntregaDirectaTest {
 
 	private OrdenDto marcar(UUID orderId, boolean directa, UsuarioPrincipal quien) {
 		return ordenCompra.editarCondiciones(orderId,
-				new CondicionesOrdenRequest("MAS_IGV", 5, "CALENDARIO", null, null, directa), quien);
+				new CondicionesOrdenRequest("MAS_IGV", 5, "CALENDARIO", null, null, directa, null), quien);
 	}
 
 	private EntregaDirectaDto registrar(UUID orderId, UUID ceco, GuiaInput guia, UUID linea, UUID need, UUID item,

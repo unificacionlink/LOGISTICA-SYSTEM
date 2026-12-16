@@ -15,5 +15,9 @@ public record CondicionesOrdenRequest(
         java.util.UUID deliveryPointId,
         @Size(max = 2000, message = "Las especificaciones admiten hasta 2000 caracteres.") String additionalSpecs,
         /** Entrega directa del proveedor al CECO (DEC-L084); null = no cambia. */
-        Boolean entregaDirecta) {
+        Boolean entregaDirecta,
+        /** DEC-L118: soles por unidad de la moneda de la OC (solo fuera de PEN); ubica su tramo de aprobacion. */
+        @jakarta.validation.constraints.DecimalMin(value = "0.0001", message = "El tipo de cambio debe ser mayor que cero.")
+        @jakarta.validation.constraints.Digits(integer = 6, fraction = 6, message = "Tipo de cambio inválido.")
+        java.math.BigDecimal exchangeRate) {
 }

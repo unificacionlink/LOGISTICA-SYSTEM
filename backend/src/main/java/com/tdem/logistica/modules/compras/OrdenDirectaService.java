@@ -79,6 +79,7 @@ public class OrdenDirectaService {
     private final OrigenCompras origen;
     private final Auditoria auditoria;
     private final RealtimeNotifier realtime;
+    private final OrdenCompraService ordenCompra;
 
     public OrdenDirectaService(OrdenAbastecimientoRepository ordenRepository, OrdenItemRepository ordenItemRepository,
                                AlmacenCentral almacenCentral, PuntosEntregaService puntos,
@@ -86,7 +87,9 @@ public class OrdenDirectaService {
                                MonedaRepository monedaRepository, CecoRepository cecoRepository,
                                ProductoVarianteRepository varianteRepository, UsuarioRepository usuarioRepository,
                                JdbcTemplate jdbc, OrigenCompras origen, Auditoria auditoria,
-                               RealtimeNotifier realtime, UnidadMedidaRepository unidadRepository) {
+                               RealtimeNotifier realtime, UnidadMedidaRepository unidadRepository,
+                               OrdenCompraService ordenCompra) {
+        this.ordenCompra = ordenCompra;
         this.ordenRepository = ordenRepository;
         this.ordenItemRepository = ordenItemRepository;
         this.almacenCentral = almacenCentral;
@@ -140,20 +143,14 @@ public class OrdenDirectaService {
         puntos.aplicar(orden, r.deliveryPointId());
         orden.setAdditionalSpecs(limpio(r.additionalSpecs()));
         orden.setMoneda(moneda);
+        orden.setExchangeRate("PEN".equals(moneda.getCurrencyCode()) ? null : r.exchangeRate());
         orden.setTaxMode(modoIgv);
         orden.setCeco(ceco);
         orden.setRequestId(requestId);
-        // La emite quien aprueba compras: sale aprobada, sin pasar por Gerencia (decision del usuario).
-        orden.setStatus(EstadoOrden.EMITIDA);
-        Instant ahora = Instant.now();
-        orden.setApprovedAt(ahora);
-        orden.setApprovedBy(principal.userId());
         orden.setCreatedBy(usuario);
 
         List<OrdenItem> items = lineas(r.lineas(), orden);
         orden.setServicesOnly(items.stream().allMatch(i -> i.getProducto() == null));
-        // DEC-L094: sale aprobada y, por eso, ya liberada para recibir.
-        OrdenCompraService.liberarAlAprobar(orden, ahora, principal.userId());
         if (Boolean.TRUE.equals(r.entregaDirecta())) {
             // DEC-L084: los productos van al CECO de la orden, no al almacen.
             if (ceco == null) {
@@ -166,10 +163,25 @@ public class OrdenDirectaService {
         }
         BigDecimal suma = items.stream().map(OrdenItem::getLineSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         ImpuestoOrden.aplicar(orden, suma);
+        // DEC-L118: hasta S/ 3,000 la emite quien aprueba compras y sale aprobada (y liberada, DEC-L094);
+        // por encima espera a PyC o Gerencia como cualquier OC.
+        boolean saleAprobada = AprobacionPorMonto.LOGISTICA.equals(AprobacionPorMonto.nivel(orden));
+        if (saleAprobada) {
+            orden.setStatus(EstadoOrden.EMITIDA);
+            Instant ahora = Instant.now();
+            orden.setApprovedAt(ahora);
+            orden.setApprovedBy(principal.userId());
+            OrdenCompraService.liberarAlAprobar(orden, ahora, principal.userId());
+        } else {
+            orden.setStatus(EstadoOrden.POR_APROBAR);
+        }
         ordenRepository.insertar(orden);
         ordenItemRepository.insertarTodos(items);
         // Lo que sigue (proveedor_producto, OrigenCompras) va por JDBC: tiene que ver la orden ya escrita.
         ordenRepository.flush();
+        if (!saleAprobada) {
+            ordenCompra.registrarAprobacionPendiente(orden.getOrderId());
+        }
 
         // Como en la OC por cotizacion: el proveedor queda habilitado para esos productos.
         Set<UUID> productos = items.stream().map(OrdenItem::getProducto).filter(Objects::nonNull)
@@ -189,6 +201,7 @@ public class OrdenDirectaService {
         despues.put("ceco", ceco != null ? ceco.getCode() : null);
         despues.put("requerimiento", requestId);
         despues.put("entregaDirecta", orden.isDirectDelivery());
+        despues.put("aprobacion", saleAprobada ? "SALE_APROBADA" : AprobacionPorMonto.nivel(orden));
         auditoria.registrar("ORDEN_ABASTECIMIENTO", orden.getOrderId(), "EMITIR_DIRECTA", null, despues,
                 principal.userId());
         OrdenDto dto = ComprasMapper.toDto(orden, origen.deOrden(orden.getOrderId()));

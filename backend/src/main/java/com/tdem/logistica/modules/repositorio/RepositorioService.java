@@ -84,7 +84,8 @@ public class RepositorioService {
               union all
               -- DEC-L092: factura de la caja chica como modulo (archivo o enlace).
               select 'COMPROBANTE_CAJA_CHICA', k.purchase_code,
-                     k.document_type || ' ' || coalesce(k.document_series || '-', '') || k.document_number
+                     case when k.document_type = 'SIN_COMPROBANTE' then 'SIN COMPROBANTE'
+                          else k.document_type || ' ' || coalesce(k.document_series || '-', '') || k.document_number end
                        || ' · ' || k.supplier_name || case when k.status = 'ANULADA' then ' (anulada)' else '' end,
                      e.code, to_char(k.purchase_date, 'YYYY-MM'), k.created_at, null,
                      null, coalesce(dk.file_url, k.evidence_url), '/caja-chica?tab=consolidado'

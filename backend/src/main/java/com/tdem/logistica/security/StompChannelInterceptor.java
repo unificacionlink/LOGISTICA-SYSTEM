@@ -31,8 +31,8 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     }
 
     private static final List<String> APROBADORES = List.of(Roles.APROBADOR, Roles.GERENCIA, Roles.ADMIN);
-    /** Mismo chequeo que OrdenCompraService.esDecisorDeOrden (DEC-L061). */
-    private static final List<String> DECISORES_OC = List.of(Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN);
+    /** Mismo chequeo que OrdenCompraService.esDecisorDeOrden (DEC-L061, DEC-L118). */
+    private static final List<String> DECISORES_OC = List.of(Roles.GERENCIA, Roles.LOGISTICA, Roles.PYC, Roles.ADMIN);
 
     @SuppressWarnings("unchecked")
     private boolean tieneRol(StompHeaderAccessor accessor, List<String> permitidos) {

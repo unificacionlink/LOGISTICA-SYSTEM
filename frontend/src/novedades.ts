@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.93.0",
+    titulo: "Topes por monto en compras y caja chica",
+    cambios: [
+      "Las órdenes de compra de hasta S/ 3,000 (con IGV) las confirma Logística; hasta S/ 5,000 las aprueba PyC y por encima, Gerencia.",
+      "Una orden directa de hasta S/ 3,000 sale aprobada; si pasa el tope, espera la aprobación que le corresponde.",
+      "En una orden en dólares se indica el tipo de cambio para saber quién la aprueba.",
+      "Caja chica: hasta S/ 50 se puede registrar sin comprobante (con una foto); de S/ 50 a S/ 800 va con factura y más de S/ 800 se pide por requerimiento.",
+    ],
+  },
+  {
     version: "0.92.2",
     titulo: "Reportar sin que se mueva el menú",
     cambios: [

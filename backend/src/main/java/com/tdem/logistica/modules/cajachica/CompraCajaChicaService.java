@@ -42,8 +42,13 @@ import java.util.regex.Pattern;
 public class CompraCajaChicaService {
 
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
-    /** DEC-L096: solo boleta o factura (los registros anteriores pueden tener otros tipos). */
-    private static final Set<String> TIPOS = Set.of("FACTURA", "BOLETA");
+    static final String SIN_COMPROBANTE = "SIN_COMPROBANTE";
+    /** DEC-L096/L118: boleta, factura o, hasta S/ 50, sin comprobante (los anteriores pueden tener otros tipos). */
+    private static final Set<String> TIPOS = Set.of("FACTURA", "BOLETA", SIN_COMPROBANTE);
+    /** DEC-L118: hasta este total se acepta cualquier comprobante, o ninguno. */
+    static final BigDecimal TOPE_SIN_COMPROBANTE = new BigDecimal("50.00");
+    /** DEC-L118: tope de una compra de caja chica (con factura); por encima va por requerimiento y OC. */
+    static final BigDecimal TOPE_CAJA_CHICA = new BigDecimal("800.00");
     private static final Set<String> FORMATOS = Set.of("application/pdf", "image/png", "image/jpeg");
     private static final Pattern RUC = Pattern.compile("\\d{11}");
     private static final Pattern PERIODO = Pattern.compile("\\d{4}-\\d{2}");
@@ -84,6 +89,9 @@ public class CompraCajaChicaService {
     /** Lo que se escribe de una compra, ya validado. */
     private record Validada(UUID companyId, String empresa, String tipo, String ruc, BigDecimal total,
                             List<Object[]> lineas) {
+        boolean sinComprobante() {
+            return SIN_COMPROBANTE.equals(tipo);
+        }
     }
 
     @Transactional
@@ -93,6 +101,7 @@ public class CompraCajaChicaService {
         UUID documento = guardarFactura(factura, principal);
         UUID id = UUID.randomUUID();
         String codigo = CodigoCompra.generar("CCH", v.empresa());
+        String numero = numero(r, v, codigo);
         try {
             jdbc.update("""
                     insert into caja_chica_compra (purchase_id, purchase_code, company_id, ceco_id, purchase_user_id,
@@ -100,7 +109,7 @@ public class CompraCajaChicaService {
                       total, evidence_document_id, evidence_url, notes)
                     values (:id, :codigo, :company, :ceco, :yo, :fecha, :ruc, :nombre, :tipo, :serie, :numero,
                             :total, :documento, :url, :nota)""",
-                    datos(r, v).addValue("id", id).addValue("codigo", codigo).addValue("company", v.companyId())
+                    datos(r, v, numero).addValue("id", id).addValue("codigo", codigo).addValue("company", v.companyId())
                             .addValue("yo", principal.userId())
                             .addValue("documento", documento, Types.OTHER).addValue("url", null, Types.VARCHAR));
         } catch (DuplicateKeyException e) {
@@ -108,7 +117,7 @@ public class CompraCajaChicaService {
         }
         insertarLineas(id, v.lineas());
         auditoria.registrar("CAJA_CHICA_COMPRA", id, "REGISTRAR", null,
-                Map.of("codigo", codigo, "total", v.total(), "comprobante", v.tipo() + " " + r.numero().trim()),
+                Map.of("codigo", codigo, "total", v.total(), "comprobante", v.tipo() + " " + numero),
                 principal.userId());
         return obtener(id);
     }
@@ -129,6 +138,7 @@ public class CompraCajaChicaService {
         Validada v = validar(r, principal);
         validarFactura(factura, false);
         UUID documento = factura == null || factura.isEmpty() ? null : guardarFactura(factura, principal);
+        String numero = numero(r, v, antes.codigo());
         try {
             jdbc.update("""
                     update caja_chica_compra
@@ -139,7 +149,7 @@ public class CompraCajaChicaService {
                            evidence_url = case when cast(:documento as uuid) is null then evidence_url end,
                            edit_count = edit_count + 1, updated_at = now(), updated_by = :yo
                      where purchase_id = :id and status = 'REGISTRADA'""",
-                    datos(r, v).addValue("id", id).addValue("company", v.companyId())
+                    datos(r, v, numero).addValue("id", id).addValue("company", v.companyId())
                             .addValue("yo", principal.userId()).addValue("documento", documento, Types.OTHER));
         } catch (DuplicateKeyException e) {
             throw ApiException.badRequest("Ese comprobante ya está registrado en caja chica.");
@@ -149,7 +159,7 @@ public class CompraCajaChicaService {
         auditoria.registrar("CAJA_CHICA_COMPRA", id, "EDITAR",
                 Map.of("total", antes.total(), "comprobante", antes.tipoComprobante() + " " + antes.numero(),
                         "ceco", antes.cecoCode()),
-                Map.of("total", v.total(), "comprobante", v.tipo() + " " + r.numero().trim(),
+                Map.of("total", v.total(), "comprobante", v.tipo() + " " + numero,
                         "factura", documento != null ? "nueva" : "la misma"),
                 principal.userId());
         return obtener(id);
@@ -176,7 +186,10 @@ public class CompraCajaChicaService {
         }
         String tipo = r.tipoComprobante().trim().toUpperCase();
         if (!TIPOS.contains(tipo)) {
-            throw ApiException.badRequest("El comprobante es una boleta o una factura.");
+            throw ApiException.badRequest("El comprobante es una boleta o una factura (o ninguno, hasta S/ 50).");
+        }
+        if (!SIN_COMPROBANTE.equals(tipo) && limpio(r.numero()) == null) {
+            throw ApiException.badRequest("Indica el número del comprobante.");
         }
         String ruc = limpio(r.proveedorRuc());
         if (ruc != null && !RUC.matcher(ruc).matches()) {
@@ -211,19 +224,42 @@ public class CompraCajaChicaService {
         if (total.signum() <= 0) {
             throw ApiException.badRequest("El total de la compra debe ser mayor que cero.");
         }
+        exigirTopes(tipo, total);
         return new Validada((UUID) ceco.get("company"), (String) ceco.get("empresa"), tipo, ruc, total, lineas);
+    }
+
+    /**
+     * Topes por monto (DEC-L118): hasta S/ 50 cualquier comprobante o ninguno; hasta
+     * S/ 800 solo con factura; por encima no es caja chica (va por requerimiento y OC).
+     */
+    static void exigirTopes(String tipo, BigDecimal total) {
+        if (total.compareTo(TOPE_CAJA_CHICA) > 0) {
+            throw ApiException.badRequest("Una compra de caja chica es de hasta S/ 800.00 (esta suma S/ "
+                    + total.toPlainString() + "). Por más, pide un requerimiento a Logística.");
+        }
+        if (total.compareTo(TOPE_SIN_COMPROBANTE) > 0 && !"FACTURA".equals(tipo)) {
+            throw ApiException.badRequest("Una compra de más de S/ 50.00 va con factura.");
+        }
+    }
+
+    /**
+     * Sin comprobante no hay numero: se arma del codigo de la compra (CCH-TDEMSRL-20261216-A1B2C3
+     * -> SC-20261216-A1B2C3, unico y dentro de los 20 caracteres de la columna).
+     */
+    private static String numero(RegistrarCompraCajaChicaRequest r, Validada v, String codigo) {
+        return v.sinComprobante() ? "SC-" + codigo.substring(codigo.length() - 15) : r.numero().trim().toUpperCase();
     }
 
     /** Al registrar la factura es obligatoria; al editar, solo se valida si viene una nueva. */
     private static void validarFactura(MultipartFile factura, boolean obligatoria) {
         if (factura == null || factura.isEmpty()) {
             if (obligatoria) {
-                throw ApiException.badRequest("Adjunta la factura (PDF o foto).");
+                throw ApiException.badRequest("Adjunta el comprobante, o una foto si no hay (PDF o imagen).");
             }
             return;
         }
         if (!FORMATOS.contains(factura.getContentType())) {
-            throw ApiException.badRequest("La factura va en PDF o foto (PNG o JPG).");
+            throw ApiException.badRequest("El comprobante va en PDF o foto (PNG o JPG).");
         }
     }
 
@@ -235,12 +271,13 @@ public class CompraCajaChicaService {
     }
 
     /** Parametros comunes del INSERT y del UPDATE. */
-    private static MapSqlParameterSource datos(RegistrarCompraCajaChicaRequest r, Validada v) {
+    private static MapSqlParameterSource datos(RegistrarCompraCajaChicaRequest r, Validada v, String numero) {
         return new MapSqlParameterSource()
                 .addValue("ceco", r.cecoId()).addValue("fecha", r.fecha()).addValue("ruc", v.ruc(), Types.VARCHAR)
                 .addValue("nombre", r.proveedorNombre().trim())
-                .addValue("tipo", v.tipo()).addValue("serie", limpioMayus(r.serie()), Types.VARCHAR)
-                .addValue("numero", r.numero().trim().toUpperCase()).addValue("total", v.total())
+                .addValue("tipo", v.tipo())
+                .addValue("serie", v.sinComprobante() ? null : limpioMayus(r.serie()), Types.VARCHAR)
+                .addValue("numero", numero).addValue("total", v.total())
                 .addValue("nota", limpio(r.nota()), Types.VARCHAR);
     }
 

@@ -52,5 +52,9 @@ public record OrdenDto(
         UUID deliveryPointId,
         LocalDate fechaEntregaComprometida,
         String invoiceNumber,
-        String invoiceUrl) {
+        String invoiceUrl,
+        // DEC-L118: quien la aprueba por su monto (LOGISTICA, PYC o GERENCIA), tipo de cambio y total en soles.
+        String nivelAprobacion,
+        BigDecimal exchangeRate,
+        BigDecimal totalSoles) {
 }

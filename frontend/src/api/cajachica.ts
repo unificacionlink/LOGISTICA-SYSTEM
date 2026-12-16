@@ -84,18 +84,24 @@ export function subirComprobanteCajaChica(requestId: string, file: File) {
 // Caja chica como modulo (DEC-L092): el solicitante registra lo que su proyecto
 // compro con caja chica, con la factura obligatoria, sin requerimiento ni revision.
 
-export type TipoComprobanteCajaChica = "FACTURA" | "BOLETA" | "TICKET" | "RECIBO" | "OTRO";
+export type TipoComprobanteCajaChica = "FACTURA" | "BOLETA" | "SIN_COMPROBANTE" | "TICKET" | "RECIBO" | "OTRO";
 
-/** DEC-L096: al registrar, solo boleta o factura. */
+/** DEC-L096/L118: al registrar, boleta o factura; hasta S/ 50, también sin comprobante. */
 export const TIPOS_REGISTRO: { id: TipoComprobanteCajaChica; label: string }[] = [
   { id: "FACTURA", label: "Factura" },
   { id: "BOLETA", label: "Boleta" },
+  { id: "SIN_COMPROBANTE", label: "Sin comprobante" },
 ];
+
+/** DEC-L118 (CompraCajaChicaService.exigirTopes): hasta S/ 50 cualquiera; hasta S/ 800 con factura. */
+export const TOPE_SIN_COMPROBANTE = 50;
+export const TOPE_CAJA_CHICA = 800;
 
 /** Etiquetas de todos los tipos (registros anteriores pueden ser ticket, recibo u otro). */
 export const TIPOS_COMPROBANTE: { id: TipoComprobanteCajaChica; label: string }[] = [
   { id: "FACTURA", label: "Factura" },
   { id: "BOLETA", label: "Boleta" },
+  { id: "SIN_COMPROBANTE", label: "Sin comprobante" },
   { id: "TICKET", label: "Ticket" },
   { id: "RECIBO", label: "Recibo" },
   { id: "OTRO", label: "Otro" },
@@ -161,7 +167,8 @@ export interface RegistrarCompraInput {
   proveedorNombre: string;
   tipoComprobante: TipoComprobanteCajaChica;
   serie: string | null;
-  numero: string;
+  /** null sin comprobante (DEC-L118): el servidor lo arma del código de la compra. */
+  numero: string | null;
   facturaUrl: string | null;
   nota: string | null;
   lineas: { variantId: string | null; descripcion: string | null; cantidad: number; precioUnitario: number }[];

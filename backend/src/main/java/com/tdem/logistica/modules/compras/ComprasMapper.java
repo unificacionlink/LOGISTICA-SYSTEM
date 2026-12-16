@@ -140,7 +140,10 @@ public final class ComprasMapper {
                 o.getPuntoEntrega() != null ? o.getPuntoEntrega().getDeliveryPointId() : null,
                 PlazoEntrega.fechaComprometida(o),
                 o.getInvoiceNumber(),
-                o.getFactura() != null ? o.getFactura().getFileUrl() : null);
+                o.getFactura() != null ? o.getFactura().getFileUrl() : null,
+                AprobacionPorMonto.nivel(o),
+                o.getExchangeRate(),
+                AprobacionPorMonto.totalEnSoles(o));
     }
 
     public static OrdenItemDto toDto(OrdenItem i) {

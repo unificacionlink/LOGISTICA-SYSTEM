@@ -5,6 +5,30 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L118 — Topes por monto para compras y comprobantes (2026-12-16, v0.93.0). Resuelve PD-04.**
+  - Tabla de la empresa: sin comprobante hasta S/ 50 (en general); con factura y OC por regularizar
+    hasta S/ 800 (proyectos, caja chica); OC normal y especial (OCN/OCE) hasta S/ 3,000 (Logística),
+    hasta S/ 5,000 con aprobación de PyC y más de S/ 5,000 con aprobación de Gerencia.
+  - Decisiones del usuario: los topes se comparan con el **total con IGV** (en otra moneda, con el tipo
+    de cambio de la OC); hasta S/ 3,000 la OC no espera a nadie; solo Logística emite OC (los
+    proyectos compran por caja chica); caja chica: hasta S/ 50 cualquier comprobante o ninguno, de
+    S/ 50 a S/ 800 solo factura, más de S/ 800 no se permite.
+  - **OC** (`AprobacionPorMonto`, calculado al leer, nada guardado): hasta S/ 3,000 decide Logística,
+    **también quien la emitió** (excepción a DEC-L100 solo en este tramo); hasta S/ 5,000 PyC; más,
+    Gerencia. Gerencia decide también los tramos menores y ADMIN todo. La OC por cotización sigue
+    naciendo `POR_APROBAR` porque Logística ajusta IGV, plazo y lugar antes de confirmarla; la
+    **OC directa** (OCE, DEC-L080) se crea con todo y sale aprobada hasta S/ 3,000; por encima queda
+    `POR_APROBAR` con su aprobación pendiente, como la normal.
+  - Moneda extranjera: `orden_abastecimiento.exchange_rate` (ya existía, nunca se llenaba) se ingresa
+    en Condiciones o al crear la OC directa; sin tipo de cambio la OC no se puede ubicar y la aprueba
+    Gerencia. `OrdenDto` trae `nivelAprobacion`, `exchangeRate` y `totalSoles`.
+  - PyC entra a Aprobaciones y ve el detalle, documentos y PDF de la OC (`esDecisorDeOrden` y el
+    tópico `/topic/ordenes-compra` lo incluyen); la lista "por aprobar" solo trae lo que cada uno decide.
+  - **Caja chica** (`CompraCajaChicaService.exigirTopes`): tipo `SIN_COMPROBANTE` (V64) solo hasta
+    S/ 50, con una foto como sustento obligatoria; su número sale del código de la compra
+    (`SC-AAAAMMDD-XXXXXX`) y la OC de sustento dice "Sin comprobante". Los topes se validan al
+    registrar y al editar. `regla_aprobacion` sigue vacía: los topes viven en código.
+
 - **DEC-L117 — Un Aprobador solo aprueba los CECOs que tiene asignados (2026-12-15, v0.92.0).**
   - Decisión del usuario en el arranque de la marcha blanca: el aprobador de GOYDEL (CECO 0311)
     recibía y podía aprobar los REQ de los CECOs de TDEM sin aprobador asignado.
@@ -1040,7 +1064,7 @@ actualizar esta lista y el CHANGELOG.
     la misma lógica que "Anular" (`ComprasService.anularInterna`): sus
     consolidados vuelven a cotización. Auditoría `APROBAR` / `RECHAZAR`.
   - **PD-04 resuelto así**: todas las OC pasan por aprobación, sin rangos por
-    monto; `regla_aprobacion` sigue vacía.
+    monto; `regla_aprobacion` sigue vacía. *Reemplazado por DEC-L118* (topes por monto).
   - Pago (`payment_status`: PENDIENTE → ANTICIPO → PAGADO, con documento
     `CONSTANCIA_PAGO` obligatorio desde ANTICIPO; no vuelve a PENDIENTE):
     lo registra LOGISTICA/ADMIN, solo con la OC aprobada. **Es un dato de
@@ -2557,8 +2581,8 @@ hardcodeadas), a validar antes de marchar en produccion:
 - PD-02 — Umbral/obligatoriedad de guia de remision (en la entrega directa al CECO ya es obligatoria, DEC-L084; falta decidirlo para la recepcion en almacen).
 - PD-03 — Porcentaje de penalidad y cuando aplica.
 - PD-04 — Rangos de aprobacion monetaria y excepciones por tipo de compra/proveedor.
-  **Resuelto en DEC-L061**: todas las OC se aprueban (Gerencia o Logística),
-  sin rangos por monto.
+  **Resuelto en DEC-L118** (antes DEC-L061, sin rangos): topes por el total con IGV —
+  Logística hasta S/ 3,000, PyC hasta S/ 5,000, Gerencia por encima; caja chica hasta S/ 800.
 - PD-05 — Umbral de alerta/aprobacion de Caja Chica (no usar el historico de
   S/ 4,900 como regla general).
 - PD-06 — Familias/productos de alta rotacion habilitados para orden

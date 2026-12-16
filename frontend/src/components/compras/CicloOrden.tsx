@@ -7,6 +7,7 @@ import Button from "../ui/Button";
 import { Card, CardBody } from "../ui/Card";
 import { inputClass } from "../ui/Field";
 import { useConfirmar } from "../ui/Confirmacion";
+import { puedeDecidirOrden, QUIEN_APRUEBA } from "./formato";
 
 const ETIQUETA_PAGO: Record<Orden["paymentStatus"], string> = {
   PENDIENTE: "Pendiente",
@@ -48,9 +49,8 @@ export default function CicloOrden({
   const [numeroFactura, setNumeroFactura] = useState("");
 
   const gestiona = tieneAlgunRol("LOGISTICA", "ADMIN");
-  const emitidaPorMi = usuario?.id === orden.createdById;
-  // DEC-L100: ADMIN también decide la OC que emitió.
-  const puedeDecidir = tieneAlgunRol("ADMIN") || (tieneAlgunRol("GERENCIA", "LOGISTICA") && !emitidaPorMi);
+  // DEC-L118: el monto dice quién decide (DEC-L100: ADMIN todo).
+  const puedeDecidir = puedeDecidirOrden(orden, usuario?.id, tieneAlgunRol);
   const porAprobar = orden.status === "POR_APROBAR";
   const anulada = orden.status === "ANULADA";
   // DEC-L080: la orden solo de servicios no pasa por el almacen; se cierra al pagarse.
@@ -104,7 +104,7 @@ export default function CicloOrden({
   const pasos = [
     {
       label: "Aprobación",
-      valor: porAprobar ? "Pendiente" : anulada && !orden.approvedAt ? "Rechazada" : `Aprobada ${fecha(orden.approvedAt)}`,
+      valor: porAprobar ? `Pendiente · ${QUIEN_APRUEBA[orden.nivelAprobacion]}` : anulada && !orden.approvedAt ? "Rechazada" : `Aprobada ${fecha(orden.approvedAt)}`,
       ok: !!orden.approvedAt,
     },
     {
@@ -164,7 +164,9 @@ export default function CicloOrden({
             )}
             {porAprobar && !puedeDecidir && (
               <span className="text-sm text-slate-500">
-                {emitidaPorMi ? "Espera la aprobación de Gerencia o de otro usuario de Logística." : "Espera su aprobación."}
+                {orden.nivelAprobacion === "LOGISTICA"
+                  ? "Espera la aprobación de Logística."
+                  : `Espera la aprobación de ${QUIEN_APRUEBA[orden.nivelAprobacion]}${orden.nivelAprobacion === "PYC" ? " o Gerencia" : ""}.`}
               </span>
             )}
             {!porAprobar && !servicios && !orden.bloqueoRecepcion && RECIBIBLES.has(orden.status) && gestiona && (

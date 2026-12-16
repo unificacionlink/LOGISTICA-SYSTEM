@@ -5,9 +5,10 @@ import type { ModoIgv, Orden, TipoPlazo } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import Button from "../ui/Button";
 import { Card, CardBody } from "../ui/Card";
+import CampoNumero from "../ui/CampoNumero";
 import Field, { inputClass } from "../ui/Field";
 import { LugarEntregaCampo, PlazoEntregaCampo } from "./CamposEntrega";
-import { dinero } from "./formato";
+import { dinero, QUIEN_APRUEBA } from "./formato";
 import { fmtDia } from "../formato";
 
 const ETIQUETA_IGV: Record<ModoIgv, string> = {
@@ -48,6 +49,8 @@ export default function CondicionesOrden({
   const [lugar, setLugar] = useState<string | null>(orden.deliveryPointId);
   const [especificaciones, setEspecificaciones] = useState(orden.additionalSpecs ?? "");
   const [directa, setDirecta] = useState(orden.entregaDirecta);
+  const [tipoCambio, setTipoCambio] = useState(orden.exchangeRate != null ? String(orden.exchangeRate) : "");
+  const enSoles = orden.currencyCode === "PEN";
 
   function abrir() {
     setModo(orden.taxMode);
@@ -56,6 +59,7 @@ export default function CondicionesOrden({
     setLugar(orden.deliveryPointId);
     setEspecificaciones(orden.additionalSpecs ?? "");
     setDirecta(orden.entregaDirecta);
+    setTipoCambio(orden.exchangeRate != null ? String(orden.exchangeRate) : "");
     setEditando(true);
   }
 
@@ -73,6 +77,7 @@ export default function CondicionesOrden({
         deliveryPointId: lugar,
         additionalSpecs: especificaciones.trim() || null,
         entregaDirecta: directa,
+        exchangeRate: !enSoles && Number(tipoCambio) > 0 ? Number(tipoCambio) : null,
       });
       if (res.ok && res.result) {
         onCambio(res.result);
@@ -108,6 +113,19 @@ export default function CondicionesOrden({
               <Field label="Lugar de entrega">
                 <LugarEntregaCampo valor={lugar} onCambio={setLugar} />
               </Field>
+              {/* DEC-L118: ubica en soles a la OC en otra moneda; sin él la aprueba Gerencia. */}
+              {!enSoles && (
+                <Field label={`Tipo de cambio (S/ por ${orden.currencyCode})`}>
+                  <CampoNumero
+                    value={tipoCambio}
+                    onChange={setTipoCambio}
+                    decimales={4}
+                    maxEnteros={3}
+                    placeholder="3.7500"
+                    className={`${inputClass} w-full`}
+                  />
+                </Field>
+              )}
             </div>
             {/* DEC-L084: el proveedor lleva cada parte al CECO de su requerimiento. */}
             <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -157,6 +175,13 @@ export default function CondicionesOrden({
               <Dato label="IGV">{dinero(orden.taxAmount, moneda)}</Dato>
               <Dato label="Precio total">
                 <span className="font-semibold text-slate-900">{dinero(orden.total, moneda)}</span>
+                {!enSoles && orden.totalSoles != null && (
+                  <span className="text-slate-500"> · {dinero(orden.totalSoles, "S/")}</span>
+                )}
+              </Dato>
+              <Dato label="Aprueba">
+                {QUIEN_APRUEBA[orden.nivelAprobacion]}
+                {!enSoles && orden.totalSoles == null && <span className="text-slate-500"> · sin tipo de cambio</span>}
               </Dato>
               {orden.additionalSpecs && (
                 <div className="sm:col-span-4">

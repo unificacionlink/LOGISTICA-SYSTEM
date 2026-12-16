@@ -31,7 +31,7 @@ export const NAV_GRUPOS: { id: string; titulo: string | null; items: NavItem[] }
     titulo: "Solicitudes",
     items: [
       { to: "/requerimientos", label: "Requerimientos", icon: ClipboardList, roles: null },
-      { to: "/aprobaciones", label: "Aprobaciones", icon: CheckSquare, roles: ["APROBADOR", "GERENCIA", "LOGISTICA", "ADMIN"] },
+      { to: "/aprobaciones", label: "Aprobaciones", icon: CheckSquare, roles: ["APROBADOR", "GERENCIA", "LOGISTICA", "PYC", "ADMIN"] },
       { to: "/presupuestos", label: "Presupuestos", icon: PiggyBank, roles: null },
       // DEC-L092: compras del proyecto con caja chica, con su factura.
       { to: "/caja-chica", label: "Caja chica", icon: Wallet, roles: null },

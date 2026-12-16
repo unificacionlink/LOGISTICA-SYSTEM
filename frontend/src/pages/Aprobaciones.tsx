@@ -6,7 +6,7 @@ import { listarOrdenesPorAprobar } from "../api/compras";
 import type { AprobacionPendiente, Orden } from "../api/types";
 import { useDatos } from "../api/useDatos";
 import { useAuth } from "../auth/AuthContext";
-import { etiquetaRequerimientos } from "../components/compras/formato";
+import { etiquetaRequerimientos, puedeDecidirOrden, QUIEN_APRUEBA } from "../components/compras/formato";
 import { useRealtime } from "../realtime/useRealtime";
 import PrioridadBadge from "../components/PrioridadBadge";
 import Alert from "../components/ui/Alert";
@@ -27,10 +27,9 @@ function fmtFechaHora(iso: string | null): string {
 export default function Aprobaciones() {
   const { onNuevaAprobacion, onOrdenDeCompra } = useRealtime();
   const { usuario, tieneAlgunRol } = useAuth();
-  // DEC-L061: las OC las deciden Gerencia y Logística (Admin de respaldo), no el aprobador de CECO.
-  const decideOrdenes = tieneAlgunRol("GERENCIA", "LOGISTICA", "ADMIN");
+  // DEC-L118: las OC las deciden Logística, PyC o Gerencia según su monto (Admin de respaldo).
+  const decideOrdenes = tieneAlgunRol("GERENCIA", "LOGISTICA", "PYC", "ADMIN");
   const decideReqs = tieneAlgunRol("APROBADOR", "GERENCIA", "ADMIN");
-  const esAdmin = tieneAlgunRol("ADMIN");
   // Memoria de la pestana (DEC-L073); los avisos en vivo se suman a la misma lista.
   const reqs = useDatos(decideReqs ? "aprobaciones-req" : null, listarPendientes);
   const ocs = useDatos(decideOrdenes ? "aprobaciones-oc" : null, listarOrdenesPorAprobar);
@@ -46,12 +45,13 @@ export default function Aprobaciones() {
     return onOrdenDeCompra((o) => {
       setOrdenes((prev) => {
         const resto = (prev ?? []).filter((p) => p.orderId !== o.orderId);
-        // DEC-L100: ADMIN también decide las OC que emitió.
-        return o.status === "POR_APROBAR" && (esAdmin || o.createdById !== usuario?.id) ? [o, ...resto] : resto;
+        return o.status === "POR_APROBAR" && puedeDecidirOrden(o, usuario?.id, tieneAlgunRol) ? [o, ...resto] : resto;
       });
-      if (o.status === "POR_APROBAR") setNuevos((prev) => new Set(prev).add(o.orderId));
+      if (o.status === "POR_APROBAR" && puedeDecidirOrden(o, usuario?.id, tieneAlgunRol)) {
+        setNuevos((prev) => new Set(prev).add(o.orderId));
+      }
     });
-  }, [onOrdenDeCompra, usuario?.id, esAdmin, setOrdenes]);
+  }, [onOrdenDeCompra, usuario?.id, tieneAlgunRol, setOrdenes]);
 
   useEffect(() => {
     return onNuevaAprobacion((pendiente) => {
@@ -92,7 +92,7 @@ export default function Aprobaciones() {
                     </td>
                     <td className="col-flex px-5 py-3 text-slate-600" title={o.proveedorNombre}>{o.proveedorNombre}</td>
                     <td className="col-sec px-5 py-3 font-mono text-xs text-slate-500">{etiquetaRequerimientos(o.requestCode)}</td>
-                    <td className="px-5 py-3 text-slate-600">
+                    <td className="px-5 py-3 text-slate-600" title={`La aprueba ${QUIEN_APRUEBA[o.nivelAprobacion]}`}>
                       {o.total} {o.currencyCode}
                     </td>
                     <td className="col-sec px-5 py-3 text-xs text-slate-500">{o.createdByName}</td>

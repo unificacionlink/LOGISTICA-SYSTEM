@@ -39,8 +39,8 @@ import java.util.UUID;
  * Ciclo de la OC despues de emitirla (Lote 17, DEC-L061, V38.7 approveBuy /
  * cvCoordinate / caRelease): aprobacion, pago y liberacion para el almacen.
  * <ul>
- *   <li>Deciden GERENCIA y LOGISTICA (ADMIN de respaldo); nadie decide la OC que emitio.</li>
- *   <li>Todas las OC pasan por aprobacion, sin umbral por monto (PD-04).</li>
+ *   <li>Quien decide depende del monto (DEC-L118, {@link AprobacionPorMonto}): Logistica hasta
+ *       S/ 3,000 (tambien la que emitio), PyC hasta S/ 5,000 y Gerencia por encima.</li>
  *   <li>El pago es control: no frena la recepcion, solo impide anular.</li>
  * </ul>
  */
@@ -86,9 +86,9 @@ public class OrdenCompraService {
         this.destinosEntrega = destinosEntrega;
     }
 
-    /** Quien puede aprobar o rechazar una OC. */
+    /** Quien puede ver una OC para decidirla (el monto dice cual decide: AprobacionPorMonto). */
     public static boolean esDecisorDeOrden(UsuarioPrincipal p) {
-        return p.tieneAlgunRol(Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN);
+        return p.tieneAlgunRol(Roles.GERENCIA, Roles.LOGISTICA, Roles.PYC, Roles.ADMIN);
     }
 
     private static void exigirDecisor(UsuarioPrincipal p) {
@@ -106,21 +106,27 @@ public class OrdenCompraService {
     /** Al emitir (AbastecimientoService.emitirOrden): deja la aprobacion pendiente y avisa. */
     @Transactional
     void abrirAprobacion(OrdenAbastecimiento orden, OrdenDto dto) {
-        Aprobacion a = new Aprobacion();
-        a.setApprovalId(UUID.randomUUID());
-        a.setEntityType(EntidadAprobacion.COMPRA);
-        a.setEntityId(orden.getOrderId());
-        a.setStatus(EstadoAprobacion.PENDIENTE);
-        aprobacionRepository.insertar(a);
+        registrarAprobacionPendiente(orden.getOrderId());
         realtime.ordenDeCompra(dto);
     }
 
-    /** OC esperando decision que este usuario puede tomar (no las que emitio). */
+    /** La aprobacion pendiente de una OC (tambien la directa que pasa el tope, DEC-L118). */
+    @Transactional
+    void registrarAprobacionPendiente(UUID orderId) {
+        Aprobacion a = new Aprobacion();
+        a.setApprovalId(UUID.randomUUID());
+        a.setEntityType(EntidadAprobacion.COMPRA);
+        a.setEntityId(orderId);
+        a.setStatus(EstadoAprobacion.PENDIENTE);
+        aprobacionRepository.insertar(a);
+    }
+
+    /** OC esperando una decision que este usuario puede tomar por su monto (DEC-L118). */
     public List<OrdenDto> listarPorAprobar(UsuarioPrincipal principal) {
         exigirDecisor(principal);
         List<OrdenAbastecimiento> ordenes = ordenRepository.findByStatusInConDetalle(List.of(EstadoOrden.POR_APROBAR))
                 .stream()
-                .filter(o -> principal.tieneAlgunRol(Roles.ADMIN) || !o.getCreatedBy().getUserId().equals(principal.userId()))
+                .filter(o -> AprobacionPorMonto.puedeDecidir(principal, o))
                 .toList();
         Map<UUID, List<OrigenCompras.ReqRef>> refs = origen.deOrdenes(
                 ordenes.stream().map(OrdenAbastecimiento::getOrderId).toList());
@@ -143,9 +149,11 @@ public class OrdenCompraService {
         if (!EstadoOrden.POR_APROBAR.equals(orden.getStatus())) {
             throw ApiException.badRequest("Esta orden ya no esta pendiente de aprobacion.");
         }
-        // DEC-L100: ADMIN decide todo, tambien lo que emitio.
-        if (!principal.tieneAlgunRol(Roles.ADMIN) && orden.getCreatedBy().getUserId().equals(principal.userId())) {
-            throw ApiException.forbidden("No puedes aprobar una orden de compra que emitiste.");
+        // DEC-L118: el monto dice quien decide; sobre S/ 3,000 nadie decide lo que emitio (salvo ADMIN, DEC-L100).
+        if (!AprobacionPorMonto.puedeDecidir(principal, orden)) {
+            boolean laEmitio = orden.getCreatedBy().getUserId().equals(principal.userId());
+            throw ApiException.forbidden((laEmitio ? "No puedes aprobar una orden de compra que emitiste. " : "")
+                    + AprobacionPorMonto.quienAprueba(orden));
         }
 
         Aprobacion a = aprobacionRepository.findPendientePorEntidad(EntidadAprobacion.COMPRA, orderId)
@@ -198,6 +206,8 @@ public class OrdenCompraService {
         PlazoEntrega.aplicar(orden, request.deliveryDays(), request.deliveryDayType());
         puntos.aplicar(orden, request.deliveryPointId());
         orden.setAdditionalSpecs(limpio(request.additionalSpecs()));
+        // DEC-L118: el tipo de cambio ubica en soles a la OC en otra moneda (decide quien la aprueba).
+        orden.setExchangeRate("PEN".equals(orden.getMoneda().getCurrencyCode()) ? null : request.exchangeRate());
         List<OrdenItem> items = ordenItemRepository.findByOrden(orderId);
         if (request.entregaDirecta() != null) {
             if (request.entregaDirecta()) {
@@ -223,6 +233,7 @@ public class OrdenCompraService {
         m.put("lugar", o.getDeliveryLocation());
         m.put("especificaciones", o.getAdditionalSpecs());
         m.put("entregaDirecta", o.isDirectDelivery());
+        m.put("tipoCambio", o.getExchangeRate());
         return m;
     }
 

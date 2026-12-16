@@ -279,7 +279,9 @@ public class DocumentosService {
         java.math.BigDecimal valor = factura
                 ? total.divide(new java.math.BigDecimal("1.18"), 2, java.math.RoundingMode.HALF_UP) : total;
         Usuario quien = usuarioRepository.findById(c.solicitanteId()).orElse(null);
-        String comprobante = Etiquetas.legible(c.tipoComprobante()) + " " + guion(c.serie()) + "-" + guion(c.numero());
+        // DEC-L118: hasta S/ 50 puede no haber comprobante (su numero es el codigo de la compra).
+        String comprobante = "SIN_COMPROBANTE".equals(c.tipoComprobante()) ? "Sin comprobante"
+                : Etiquetas.legible(c.tipoComprobante()) + " " + guion(c.serie()) + "-" + guion(c.numero());
         boolean anulada = "ANULADA".equals(c.estado());
         String fecha = c.fecha() == null ? "" : c.fecha().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         byte[] contenido = PdfOrdenCompra.generar(new PdfOrdenCompra.Datos(

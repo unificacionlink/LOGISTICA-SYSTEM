@@ -36,8 +36,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Lote 17 (DEC-L061): la OC nace por aprobar; la decide Gerencia o Logistica
- * (Admin de respaldo) y nunca quien la emitio; el rechazo la anula y devuelve
+ * Lote 17 (DEC-L061): la OC nace por aprobar; quien la decide depende de su monto
+ * (DEC-L118: Logistica hasta S/ 3,000, tambien quien la emitio; PyC hasta S/ 5,000;
+ * Gerencia por encima; Admin de respaldo); el rechazo la anula y devuelve
  * sus consolidados a cotizacion; el pago es control (no frena la recepcion,
  * impide anular); el almacen solo recibe una OC liberada.
  */
@@ -89,11 +90,14 @@ class OrdenCompraAprobacionTest {
 		ApiException sinAprobar = assertThrows(ApiException.class, () -> recibir(oc.orderId(), 1));
 		assertTrue(sinAprobar.getMessage().contains("aprobar"), sinAprobar.getMessage());
 
-		// Quien la emitio no la ve por decidir ni la puede decidir; el solicitante no entra.
-		assertTrue(ordenCompra.listarPorAprobar(log).stream().noneMatch(o -> o.orderId().equals(oc.orderId())));
+		// DEC-L118: hasta S/ 3,000 la decide Logistica, tambien quien la emitio (o Gerencia); PyC no;
+		// el solicitante no entra.
+		assertEquals("LOGISTICA", oc.nivelAprobacion());
+		assertTrue(ordenCompra.listarPorAprobar(log).stream().anyMatch(o -> o.orderId().equals(oc.orderId())));
 		assertTrue(ordenCompra.listarPorAprobar(ger).stream().anyMatch(o -> o.orderId().equals(oc.orderId())));
+		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().noneMatch(o -> o.orderId().equals(oc.orderId())));
+		assertThrows(ApiException.class, () -> ordenCompra.decidir(oc.orderId(), aprobar(), pyc()));
 		assertThrows(ApiException.class, () -> ordenCompra.listarPorAprobar(solicitante()));
-		assertThrows(ApiException.class, () -> ordenCompra.decidir(oc.orderId(), aprobar(), log));
 		assertThrows(ApiException.class, () -> ordenCompra.decidir(oc.orderId(), aprobar(), solicitante()));
 		// DEC-L100: si quien la emitio es ADMIN, si la ve por decidir.
 		UsuarioPrincipal logAdmin = new UsuarioPrincipal(log.userId(), List.of("LOGISTICA", "ADMIN"));
@@ -201,6 +205,42 @@ class OrdenCompraAprobacionTest {
 		assertEquals("EMITIDA", ordenCompra.decidir(otra.orderId(), aprobar(), admin()).status());
 	}
 
+	/** DEC-L118: el total con IGV en soles dice quien aprueba; se recalcula al cambiar las condiciones. */
+	@Test
+	void quienApruebaDependeDelMonto() {
+		UsuarioPrincipal log = logistica();
+		// 2 x 2,000 + IGV = 4,720: PyC (o Gerencia); quien la emitio ya no.
+		OrdenDto media = emitir("AC01001-00", 2, "20100000074", "2000", "PEN");
+		assertEquals("PYC", media.nivelAprobacion());
+		assertEquals(0, new BigDecimal("4720.00").compareTo(media.totalSoles()));
+		assertTrue(ordenCompra.listarPorAprobar(log).stream().noneMatch(o -> o.orderId().equals(media.orderId())));
+		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().anyMatch(o -> o.orderId().equals(media.orderId())));
+		ApiException propia = assertThrows(ApiException.class, () -> ordenCompra.decidir(media.orderId(), aprobar(), log));
+		assertTrue(propia.getMessage().contains("PyC"), propia.getMessage());
+		// Sin IGV baja a 4,000: sigue en PyC; la decide PyC.
+		ordenCompra.editarCondiciones(media.orderId(),
+				new CondicionesOrdenRequest("NO_AFECTO", 7, "HABILES", null, null, null, null), log);
+		assertEquals("EMITIDA", ordenCompra.decidir(media.orderId(), aprobar(), pyc()).status());
+
+		// 2 x 3,000 + IGV = 7,080: solo Gerencia.
+		OrdenDto alta = emitir("AC01002-00", 2, "20100000075", "3000", "PEN");
+		assertEquals("GERENCIA", alta.nivelAprobacion());
+		assertTrue(ordenCompra.listarPorAprobar(pyc()).stream().noneMatch(o -> o.orderId().equals(alta.orderId())));
+		ApiException sinRango = assertThrows(ApiException.class, () -> ordenCompra.decidir(alta.orderId(), aprobar(), pyc()));
+		assertTrue(sinRango.getMessage().contains("Gerencia"), sinRango.getMessage());
+		assertEquals("EMITIDA", ordenCompra.decidir(alta.orderId(), aprobar(), gerencia()).status());
+
+		// En dolares sin tipo de cambio no se puede ubicar: Gerencia. Con 3.75, 2 x 20 + IGV = 47.20 USD = S/ 177.00.
+		OrdenDto usd = emitir("AC01003-00", 2, "20100000076", "20", "USD");
+		assertEquals("GERENCIA", usd.nivelAprobacion());
+		assertNull(usd.totalSoles());
+		OrdenDto conTc = ordenCompra.editarCondiciones(usd.orderId(),
+				new CondicionesOrdenRequest("MAS_IGV", 7, "HABILES", null, null, null, new BigDecimal("3.75")), log);
+		assertEquals("LOGISTICA", conTc.nivelAprobacion());
+		assertEquals(0, new BigDecimal("177.00").compareTo(conTc.totalSoles()));
+		assertEquals("EMITIDA", ordenCompra.decidir(usd.orderId(), aprobar(), log).status());
+	}
+
 	/** DEC-L102: F-LOG-08 una vez recibido todo; DEC-L101: Logistica recibe el correo del REQ aprobado. */
 	@Test
 	void verificacionFLog08AlRecibirTodo() {
@@ -248,6 +288,10 @@ class OrdenCompraAprobacionTest {
 
 	/** REQ aprobado sin stock -> consolidado -> una oferta -> adjudicado -> OC emitida por Logistica. */
 	private OrdenDto emitir(String variante, int qty, String ruc) {
+		return emitir(variante, qty, ruc, "20", "PEN");
+	}
+
+	private OrdenDto emitir(String variante, int qty, String ruc, String precio, String moneda) {
 		UsuarioPrincipal log = logistica();
 		UUID req = requerimiento(Map.of(variante, qty), usuario("solicitante@logistica.test"));
 		UUID approvalId = jdbc.queryForObject(
@@ -258,9 +302,9 @@ class OrdenCompraAprobacionTest {
 				.findFirst().orElseThrow().consolidationId();
 		UUID prov = jdbc.queryForObject("insert into proveedor (ruc, legal_name) values (?, 'Prov OC') returning supplier_id",
 				UUID.class, ruc);
-		ComparativoDto c = comparativo.registrar(new RegistrarComparativoRequest(prov, List.of(cons), null, null, null, "PEN",
+		ComparativoDto c = comparativo.registrar(new RegistrarComparativoRequest(prov, List.of(cons), null, null, null, moneda,
 				"CONTADO", "AGENCIA", 3, null, null, false,
-				List.of(new RegistrarComparativoRequest.Precio(cons, new BigDecimal("20"), null, null, null, null, null))), log);
+				List.of(new RegistrarComparativoRequest.Precio(cons, new BigDecimal(precio), null, null, null, null, null))), log);
 		UUID item = c.proveedores().get(0).precios().get(0).quotationItemId();
 		comparativo.adjudicar(new AdjudicarComparativoRequest(List.of(cons),
 				List.of(new AdjudicarComparativoRequest.Eleccion(cons, item))), log);
@@ -311,6 +355,10 @@ class OrdenCompraAprobacionTest {
 
 	private UsuarioPrincipal gerencia() {
 		return new UsuarioPrincipal(usuario("gerencia@logistica.test"), List.of("GERENCIA"));
+	}
+
+	private UsuarioPrincipal pyc() {
+		return new UsuarioPrincipal(usuario("pyc@logistica.test"), List.of("PYC"));
 	}
 
 	private UsuarioPrincipal admin() {

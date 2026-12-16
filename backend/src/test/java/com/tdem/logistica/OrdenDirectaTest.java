@@ -183,11 +183,53 @@ class OrdenDirectaTest {
 				log), "proveedor no habilitado");
 	}
 
+	/** DEC-L118: hasta S/ 3,000 sale aprobada; por encima espera a PyC o Gerencia; en dolares, con su tipo de cambio. */
+	@Test
+	void sobreElTopeEsperaAprobacionPorMonto() {
+		UsuarioPrincipal log = logistica();
+		UsuarioPrincipal pyc = new UsuarioPrincipal(jdbc.queryForObject(
+				"select user_id from usuario where corporate_email = 'pyc@logistica.test'", UUID.class), List.of("PYC"));
+		// 3,500 + IGV = 4,130: espera a PyC, sin liberar.
+		OrdenDto media = directas.crear(request(proveedor("20100000085"), null, null, List.of(
+				new Linea(null, "Reparación de grupo electrógeno", BigDecimal.ONE, new BigDecimal("3500"), null))), log);
+		assertEquals("POR_APROBAR", media.status());
+		assertEquals("PYC", media.nivelAprobacion());
+		assertNull(media.approvedAt());
+		assertEquals("PENDIENTE", jdbc.queryForObject(
+				"select status from aprobacion where entity_type = 'COMPRA' and entity_id = ?", String.class, media.orderId()));
+		assertThrows(ApiException.class, () -> ordenCompra.decidir(media.orderId(), aprobar(), log), "no la suya");
+		assertEquals("EMITIDA", ordenCompra.decidir(media.orderId(), aprobar(), pyc).status());
+
+		// 5,000 + IGV = 5,900: solo Gerencia.
+		OrdenDto alta = directas.crear(request(proveedor("20100000086"), null, null, List.of(
+				new Linea(null, "Instalación eléctrica", BigDecimal.ONE, new BigDecimal("5000"), null))), log);
+		assertEquals("GERENCIA", alta.nivelAprobacion());
+		assertThrows(ApiException.class, () -> ordenCompra.decidir(alta.orderId(), aprobar(), pyc));
+
+		// 100 USD + IGV = 118 USD: sin tipo de cambio la aprueba Gerencia; con 3.75 (S/ 442.50) sale aprobada.
+		List<Linea> lineas = List.of(new Linea(null, "Licencia anual", BigDecimal.ONE, new BigDecimal("100"), null));
+		OrdenDto sinTc = directas.crear(enDolares(proveedor("20100000087"), lineas, null), log);
+		assertEquals("POR_APROBAR", sinTc.status());
+		assertEquals("GERENCIA", sinTc.nivelAprobacion());
+		OrdenDto conTc = directas.crear(enDolares(proveedor("20100000088"), lineas, new BigDecimal("3.75")), log);
+		assertEquals("EMITIDA", conTc.status());
+		assertEquals(0, new BigDecimal("442.50").compareTo(conTc.totalSoles()));
+	}
+
 	// ------------------------------------------------------------------
+
+	private static com.tdem.logistica.modules.compras.dto.DecidirOrdenRequest aprobar() {
+		return new com.tdem.logistica.modules.compras.dto.DecidirOrdenRequest("APROBADO", null);
+	}
+
+	private static CrearOrdenDirectaRequest enDolares(UUID prov, List<Linea> lineas, BigDecimal tipoCambio) {
+		return new CrearOrdenDirectaRequest(prov, "USD", "CONTADO", "ALMACEN_CLIENTE", null,
+				3, "CALENDARIO", "MAS_IGV", null, null, null, lineas, null, tipoCambio);
+	}
 
 	private static CrearOrdenDirectaRequest request(UUID prov, UUID ceco, String req, List<Linea> lineas) {
 		return new CrearOrdenDirectaRequest(prov, "PEN", "CONTADO", "ALMACEN_CLIENTE", null,
-				3, "CALENDARIO", "MAS_IGV", null, ceco, req, lineas, null);
+				3, "CALENDARIO", "MAS_IGV", null, ceco, req, lineas, null, null);
 	}
 
 	private UUID proveedor(String ruc) {

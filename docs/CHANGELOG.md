@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.93.0 — 2026-12-16
+
+Topes por monto para compras y comprobantes (DEC-L118, resuelve PD-04).
+
+- `compras/AprobacionPorMonto`: el total con IGV en soles (tipo de cambio de la OC fuera de PEN) dice quién aprueba: Logística hasta S/ 3,000 (también quien la emitió), PyC hasta S/ 5,000, Gerencia por encima o sin tipo de cambio. `OrdenCompraService.listarPorAprobar`/`decidir` lo usan; `esDecisorDeOrden` y el tópico de OC incluyen PYC.
+- `OrdenDirectaService.crear`: sale aprobada solo hasta S/ 3,000; por encima queda `POR_APROBAR` con su aprobación (`registrarAprobacionPendiente`).
+- `CondicionesOrdenRequest`/`CrearOrdenDirectaRequest.exchangeRate` y `OrdenDto.nivelAprobacion/exchangeRate/totalSoles`.
+- Caja chica: `SIN_COMPROBANTE` (V64) hasta S/ 50; de S/ 50 a S/ 800 solo factura; más de S/ 800 no (`exigirTopes`). Número `SC-AAAAMMDD-XXXXXX`; OC de sustento y repositorio dicen "Sin comprobante".
+- Frontend: Aprobaciones para PyC, `puedeDecidirOrden`/`QUIEN_APRUEBA` (`compras/formato.ts`), tipo de cambio y "Aprueba" en Condiciones y en la OC directa, "Sin comprobante" y topes en el formulario de caja chica.
+- Tests: `OrdenCompraAprobacionTest.quienApruebaDependeDelMonto`, `OrdenDirectaTest.sobreElTopeEsperaAprobacionPorMonto`, topes en `CompraCajaChicaTest`.
+
 ## 0.92.2 — 2026-12-16
 
 Corrección: el menú lateral se descuadraba en el modo reporte (DEC-L104).

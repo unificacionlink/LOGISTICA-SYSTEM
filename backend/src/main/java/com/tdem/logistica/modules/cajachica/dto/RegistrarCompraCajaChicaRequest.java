@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Compra con la caja chica del proyecto (DEC-L092). La factura es obligatoria:
- * se adjunta como archivo en el mismo envio o se indica {@code facturaUrl}.
+ * Compra con la caja chica del proyecto (DEC-L092). El comprobante (o, sin
+ * comprobante hasta S/ 50, una foto; DEC-L118) se adjunta como archivo.
  */
 public record RegistrarCompraCajaChicaRequest(
         @NotNull(message = "Elige el centro de costo (CECO).") UUID cecoId,
@@ -26,7 +26,7 @@ public record RegistrarCompraCajaChicaRequest(
         @Size(max = 200, message = "El nombre admite hasta 200 caracteres.") String proveedorNombre,
         @NotBlank(message = "Indica el tipo de comprobante.") String tipoComprobante,
         @Size(max = 10, message = "La serie admite hasta 10 caracteres.") String serie,
-        @NotBlank(message = "Indica el número del comprobante.")
+        /** Obligatorio salvo SIN_COMPROBANTE (DEC-L118): lo exige el servicio. */
         @Size(max = 20, message = "El número admite hasta 20 caracteres.") String numero,
         /** Enlace a la factura (Drive, correo, SUNAT...) cuando no se adjunta el archivo. */
         @Size(max = 500, message = "El enlace admite hasta 500 caracteres.") String facturaUrl,

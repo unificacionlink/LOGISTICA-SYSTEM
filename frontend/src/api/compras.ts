@@ -274,6 +274,8 @@ export interface OrdenDirectaInput {
   requestCode: string | null;
   /** El proveedor entrega en el CECO de la orden (DEC-L084). */
   entregaDirecta: boolean;
+  /** DEC-L118: soles por unidad de la moneda (solo fuera de PEN); sin él la aprueba Gerencia. */
+  exchangeRate: number | null;
   /**
    * variantId = producto del catalogo (descripcion opcional = texto propio en la OC);
    * sin variantId: con uomId, producto escrito a mano (solo texto, DEC-L094); sin uomId, servicio.
@@ -287,7 +289,7 @@ export interface OrdenDirectaInput {
   }[];
 }
 
-/** OC directa sin cotizacion (DEC-L080): sale aprobada. */
+/** OC directa sin cotizacion (DEC-L080): hasta S/ 3,000 sale aprobada; por encima espera aprobacion (DEC-L118). */
 export function crearOrdenDirecta(input: OrdenDirectaInput) {
   return http.post<Orden>("/api/compras/ordenes/directa", input);
 }
@@ -300,6 +302,8 @@ export interface CondicionesOrden {
   additionalSpecs: string | null;
   /** Entrega directa del proveedor al CECO (DEC-L084). */
   entregaDirecta: boolean;
+  /** DEC-L118: tipo de cambio de una OC fuera de PEN. */
+  exchangeRate: number | null;
 }
 
 /** Solo mientras la OC espera aprobacion (DEC-L079). */

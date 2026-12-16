@@ -40,7 +40,11 @@ public record CrearOrdenDirectaRequest(
         @Size(max = 100, message = "Una orden admite hasta 100 lineas.")
         @Valid List<Linea> lineas,
         /** Entrega directa del proveedor al CECO de la orden (DEC-L084); exige el CECO. */
-        Boolean entregaDirecta) {
+        Boolean entregaDirecta,
+        /** DEC-L118: soles por unidad de la moneda (solo fuera de PEN); sin el, la aprueba Gerencia. */
+        @jakarta.validation.constraints.DecimalMin(value = "0.0001", message = "El tipo de cambio debe ser mayor que cero.")
+        @jakarta.validation.constraints.Digits(integer = 6, fraction = 6, message = "Tipo de cambio inválido.")
+        java.math.BigDecimal exchangeRate) {
 
     public record Linea(
             UUID variantId,

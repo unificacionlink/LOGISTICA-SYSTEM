@@ -1,4 +1,4 @@
-import type { Necesidad } from "../../api/types";
+import type { Necesidad, Orden } from "../../api/types";
 
 export const ETIQUETA_SUGERENCIA: Record<NonNullable<Necesidad["suggestedReason"]>, string> = {
   BAJO_MONTO: "Bajo monto",
@@ -38,3 +38,26 @@ export function unitarioDeLinea(importes: number[], qty: number): number | null 
   const candidatos = importes.filter((m) => m !== qty);
   return (candidatos.length ? candidatos : importes).reduce((a, b) => Math.min(a, b));
 }
+
+/**
+ * DEC-L118 (AprobacionPorMonto.puedeDecidir): hasta S/ 3,000 Logística, también quien la
+ * emitió; hasta S/ 5,000 PyC; por encima Gerencia. Gerencia decide también los tramos
+ * menores y ADMIN todo. El servidor vuelve a validar.
+ */
+export function puedeDecidirOrden(
+  o: Pick<Orden, "nivelAprobacion" | "createdById">,
+  usuarioId: string | undefined,
+  tieneAlgunRol: (...roles: string[]) => boolean,
+): boolean {
+  if (tieneAlgunRol("ADMIN")) return true;
+  const laEmitio = o.createdById === usuarioId;
+  if (o.nivelAprobacion === "LOGISTICA") return tieneAlgunRol("LOGISTICA", "GERENCIA");
+  if (o.nivelAprobacion === "PYC") return !laEmitio && tieneAlgunRol("PYC", "GERENCIA");
+  return !laEmitio && tieneAlgunRol("GERENCIA");
+}
+
+export const QUIEN_APRUEBA: Record<Orden["nivelAprobacion"], string> = {
+  LOGISTICA: "Logística",
+  PYC: "PyC",
+  GERENCIA: "Gerencia",
+};

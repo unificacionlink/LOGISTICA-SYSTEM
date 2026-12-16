@@ -6,6 +6,8 @@ import {
   leerComprobanteCajaChica,
   registrarCompraCajaChica,
   TIPOS_REGISTRO,
+  TOPE_CAJA_CHICA,
+  TOPE_SIN_COMPROBANTE,
   verCompraCajaChica,
   type CompraModuloCajaChica,
   type LecturaComprobante,
@@ -102,6 +104,7 @@ export default function CajaChicaNueva() {
   const [aviso, setAviso] = useState<{ tono: "good" | "info"; texto: string } | null>(null);
 
   const total = useMemo(() => lineas.reduce((s, l) => s + totalLinea(l), 0), [lineas]);
+  const sinComprobante = tipo === "SIN_COMPROBANTE";
   const vista = useMemo(() => (archivo ? URL.createObjectURL(archivo) : null), [archivo]);
   useEffect(() => () => {
     if (vista) URL.revokeObjectURL(vista);
@@ -208,14 +211,17 @@ export default function CajaChicaNueva() {
     if (tipo === "FACTURA" && !/^\d{11}$/.test(ruc)) return "Una factura lleva el RUC del proveedor (11 dígitos).";
     if (ruc && !/^\d{11}$/.test(ruc)) return "El RUC tiene 11 dígitos.";
     if (!proveedor.trim()) return "Indica dónde se compró.";
-    if (!numero.trim()) return "Indica el número del comprobante.";
+    if (!sinComprobante && !numero.trim()) return "Indica el número del comprobante.";
     for (const l of lineas) {
       if (l.delCatalogo ? !l.variante : !l.descripcion.trim()) return "Cada línea lleva un producto o una descripción.";
       if (!(Number(l.cantidad) > 0)) return "La cantidad de cada línea debe ser mayor que cero.";
       if (l.precio === "") return "Indica el precio unitario de cada línea.";
     }
     if (!(total > 0)) return "El total de la compra debe ser mayor que cero.";
-    if (!archivo && !id) return "Adjunta la factura (PDF o foto).";
+    // DEC-L118: mismos topes que el servidor.
+    if (total > TOPE_CAJA_CHICA) return "Una compra de caja chica es de hasta S/ 800.00. Por más, pide un requerimiento a Logística.";
+    if (total > TOPE_SIN_COMPROBANTE && tipo !== "FACTURA") return "Una compra de más de S/ 50.00 va con factura.";
+    if (!archivo && !id) return sinComprobante ? "Adjunta una foto de lo comprado o del recibo." : "Adjunta la factura (PDF o foto).";
     return null;
   }
 
@@ -234,8 +240,8 @@ export default function CajaChicaNueva() {
         proveedorRuc: ruc || null,
         proveedorNombre: proveedor.trim(),
         tipoComprobante: tipo,
-        serie: serie.trim() || null,
-        numero: numero.trim(),
+        serie: sinComprobante ? null : serie.trim() || null,
+        numero: sinComprobante ? null : numero.trim(),
         facturaUrl: null,
         nota: null,
         lineas: lineas.map((l) => ({
@@ -312,6 +318,8 @@ export default function CajaChicaNueva() {
                     ))}
                   </select>
                 </Field>
+                {!sinComprobante && (
+                <>
                 <Field label="Serie">
                   <input
                     value={serie}
@@ -331,6 +339,8 @@ export default function CajaChicaNueva() {
                     className={`${inputClass} w-full ${marca("numero")}`}
                   />
                 </Field>
+                </>
+                )}
                 <Field label="RUC" required={tipo === "FACTURA"}>
                   <CampoNumero value={ruc} onChange={setRuc} maxEnteros={11} className={`${inputClass} w-full ${marca("ruc")}`} />
                 </Field>
@@ -425,7 +435,7 @@ export default function CajaChicaNueva() {
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Factura {!id && <span className="text-rose-600" aria-hidden="true">*</span>}
+                  {sinComprobante ? "Foto de sustento" : "Factura"} {!id && <span className="text-rose-600" aria-hidden="true">*</span>}
                 </h2>
                 <Button size="sm" icon={<ScanText className="size-4" />} disabled={!archivo} loading={leyendo} onClick={leer}>
                   Leer con OCR

@@ -184,6 +184,28 @@ class CompraCajaChicaTest {
 		assertThrows(ApiException.class, () -> cajaChica.editar(c1.id(), request(ajeno, hoy, "20512345678", "FACTURA",
 				"F001", "125", null, List.of(new Linea(null, "x", BigDecimal.ONE, BigDecimal.TEN))), null, solicitante),
 				"solo a sus CECOs");
+
+		// DEC-L118: hasta S/ 50 sin comprobante (el numero sale del codigo; la OC de sustento lo dice) ...
+		CompraCajaChicaDto sinComprobante = cajaChica.registrar(request(adm, hoy, null, "SIN_COMPROBANTE", "X1", null, null,
+				List.of(new Linea(null, "Pasaje en mototaxi", BigDecimal.ONE, new BigDecimal("50")))), factura(), solicitante);
+		assertTrue(sinComprobante.numero().startsWith("SC-")
+				&& sinComprobante.codigo().endsWith(sinComprobante.numero().substring(3)), sinComprobante.numero());
+		assertNull(sinComprobante.serie());
+		assertTrue(texto(documentos.ordenCajaChica(sinComprobante.id(), solicitante).contenido()).contains("Sin comprobante"));
+		// ... de S/ 50 a S/ 800 solo con factura, y nada por encima de S/ 800.
+		assertThrows(ApiException.class, () -> cajaChica.registrar(request(adm, hoy, null, "SIN_COMPROBANTE", null, null,
+				null, List.of(new Linea(null, "x", BigDecimal.ONE, new BigDecimal("50.01")))), factura(), solicitante));
+		assertThrows(ApiException.class, () -> cajaChica.registrar(request(adm, hoy, null, "BOLETA", "B001", "80", null,
+				List.of(new Linea(null, "x", BigDecimal.ONE, new BigDecimal("60")))), factura(), solicitante));
+		assertThrows(ApiException.class, () -> cajaChica.registrar(request(adm, hoy, null, "BOLETA", "B001", null, null,
+				List.of(new Linea(null, "x", BigDecimal.ONE, BigDecimal.TEN))), factura(), solicitante), "boleta con numero");
+		ApiException tope = assertThrows(ApiException.class, () -> cajaChica.registrar(request(adm, hoy, "20512345678",
+				"FACTURA", "F001", "900", null, List.of(new Linea(null, "x", BigDecimal.ONE, new BigDecimal("800.01")))),
+				factura(), solicitante));
+		assertTrue(tope.getMessage().contains("800"), tope.getMessage());
+		assertEquals(0, cajaChica.registrar(request(adm, hoy, "20512345678", "FACTURA", "F001", "800", null,
+				List.of(new Linea(null, "Herramientas", BigDecimal.ONE, new BigDecimal("800")))), factura(), solicitante)
+				.total().compareTo(new BigDecimal("800.00")));
 	}
 
 	private static String texto(byte[] pdf) {

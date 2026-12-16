@@ -816,7 +816,15 @@ export interface Orden {
   /** DEC-L089: factura del proveedor registrada en el pago final. */
   invoiceNumber: string | null;
   invoiceUrl: string | null;
+  /** DEC-L118: quién la aprueba por su monto (total con IGV en soles). */
+  nivelAprobacion: NivelAprobacionOrden;
+  /** Soles por unidad de la moneda (solo fuera de PEN). */
+  exchangeRate: number | null;
+  /** null: en otra moneda sin tipo de cambio. */
+  totalSoles: number | null;
 }
+
+export type NivelAprobacionOrden = "LOGISTICA" | "PYC" | "GERENCIA";
 
 export type TipoPlazo = "HABILES" | "CALENDARIO";
 
