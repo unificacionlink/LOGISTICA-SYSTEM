@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { etiquetaRequerimientos } from "../components/compras/formato";
 import { useParams } from "react-router-dom";
 import { AlertTriangle, PackageOpen } from "lucide-react";
@@ -100,6 +101,12 @@ export default function AlmacenRecepcion() {
       })
       .finally(() => setCargando(false));
   }, [id]);
+
+  // DEC-L121: lo pendiente de la OC al día; las filas que el usuario llena se conservan.
+  useEnVivo(["almacen", "compras"], () => {
+    if (!id) return;
+    obtenerRecepcionOrden(id).then((res) => res.ok && res.result && setDatos(res.result));
+  }, { pausar: guardando });
 
   async function onEntregaRegistrada(e: EntregaDirecta) {
     setEntrega(e);

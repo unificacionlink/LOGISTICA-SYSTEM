@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { useSearchParams } from "react-router-dom";
 import { Camera, Clock, Images, Loader2, PackagePlus, Plus, Search, Truck, Upload } from "lucide-react";
 import { guardarProveedoresProducto, listarProveedoresProducto } from "../api/compras";
@@ -147,6 +148,14 @@ export default function CatalogoProductos() {
     obtenerClasificacion().then((res) => res.ok && res.result && setClasificacion(res.result));
     listarSolicitudesProducto().then((res) => res.ok && res.result && setSolicitudes(res.result));
   }, [puedeEditarImagenes]);
+
+  // DEC-L121: altas, precios, fotos o stock que cambió otro usuario; no mientras se edita un producto.
+  useEnVivo(["maestro", "stock", "admin"], () => {
+    cargarCatalogo();
+    if (puedeEditarImagenes) {
+      listarSolicitudesProducto().then((res) => res.ok && res.result && setSolicitudes(res.result));
+    }
+  }, { pausar: editando !== null });
 
   async function onInactivar(productId: string, sku: string) {
     const r = await confirmar({

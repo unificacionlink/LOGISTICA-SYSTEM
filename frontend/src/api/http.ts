@@ -1,5 +1,6 @@
 import { avisarSesionReemplazada } from "../auth/sesion";
 import { conProgreso } from "./progreso";
+import { PESTANA } from "../realtime/pestana";
 
 /**
  * Base de la API. En desarrollo, el backend corre aparte (VITE_API_URL en
@@ -60,6 +61,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<ApiRespo
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      // DEC-L121: el aviso en vivo de esta escritura no vuelve a esta pestana.
+      "X-Pestana": PESTANA,
       ...(options?.headers ?? {}),
     },
   });
@@ -108,11 +111,11 @@ export const http = {
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   // Sin header Content-Type manual: el navegador arma el boundary de multipart.
   postForm: <T>(path: string, form: FormData) =>
-    fetchSeguro<T>(`${API_URL}${path}`, { method: "POST", credentials: "include", body: form }),
+    fetchSeguro<T>(`${API_URL}${path}`, { method: "POST", credentials: "include", headers: { "X-Pestana": PESTANA }, body: form }),
   /** Igual que postForm pero sin la capa que bloquea la pantalla: para lotes con su propio progreso. */
   postFormEnLote: <T>(path: string, form: FormData) =>
     conProgreso("cargando", () =>
-      fetchSinProgreso<T>(`${API_URL}${path}`, { method: "POST", credentials: "include", body: form }),
+      fetchSinProgreso<T>(`${API_URL}${path}`, { method: "POST", credentials: "include", headers: { "X-Pestana": PESTANA }, body: form }),
     ),
   descargar,
 };

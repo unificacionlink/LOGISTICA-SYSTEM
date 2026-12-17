@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { Link, useParams } from "react-router-dom";
 import { FileText, Trophy } from "lucide-react";
 import { adjudicar, anularConsolidado, obtenerConsolidado } from "../api/compras";
@@ -43,6 +44,11 @@ export default function ComprasConsolidado() {
       })
       .finally(() => setCargando(false));
   }, [id]);
+
+  useEnVivo(["compras", "requerimientos", "almacen"], () => {
+    if (!id) return;
+    obtenerConsolidado(id).then((res) => res.ok && res.result && setDetalle(res.result));
+  }, { pausar: procesando !== null });
 
   async function onAdjudicar(o: Oferta) {
     if (!id || !o.quotationItemId) return;

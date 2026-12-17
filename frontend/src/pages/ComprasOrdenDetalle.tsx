@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { etiquetaRequerimientos } from "../components/compras/formato";
 import { useParams } from "react-router-dom";
 import { anularOrden, obtenerOrden } from "../api/compras";
@@ -40,6 +41,9 @@ export default function ComprasOrdenDetalle() {
     cargar()?.finally(() => setCargando(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // DEC-L121: aprobación, pago, recepción o anulación hecha por otro usuario.
+  useEnVivo(["compras", "aprobaciones", "almacen"], cargar, { pausar: anulando });
 
   async function onAnular() {
     if (!id || !detalle) return;

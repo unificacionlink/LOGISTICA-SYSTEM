@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../../realtime/useEnVivo";
 import { createPortal } from "react-dom";
 import { ArrowDownLeft, ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
 import { fijarMinimoStock, obtenerKardex } from "../../api/stock";
@@ -48,6 +49,11 @@ export default function PanelKardex({
       else setError(res.message);
     });
   }, [saldo.variantId]);
+
+  // DEC-L121: movimientos nuevos (recepción, despacho, ajuste) sin cerrar el panel.
+  useEnVivo(["stock", "almacen", "requerimientos"], () =>
+    obtenerKardex(saldo.variantId).then((res) => res.ok && res.result && setMovimientos(res.result.movimientos)),
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();

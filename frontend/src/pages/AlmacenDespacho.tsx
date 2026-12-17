@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PackageCheck } from "lucide-react";
 import { crearNotaInventario, obtenerDespacho } from "../api/almacen";
@@ -47,6 +48,12 @@ export default function AlmacenDespacho() {
       })
       .finally(() => setCargando(false));
   }, [id]);
+
+  // DEC-L121: stock y reservas al día; las cantidades que el usuario escribe se conservan.
+  useEnVivo(["almacen", "requerimientos", "stock", "compras"], () => {
+    if (!id) return;
+    obtenerDespacho(id).then((res) => res.ok && res.result && setDatos(res.result));
+  }, { pausar: guardando });
 
   async function onEmitir(e: React.FormEvent) {
     e.preventDefault();

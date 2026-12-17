@@ -308,7 +308,7 @@ public class PresupuestoService {
                 select l.product_id, p.sku_base, p.name, f.name, u.code,
                        l.qty_m1, l.qty_m2, l.qty_m3, l.qty_m4, l.qty_m5, l.qty_m6,
                        """ + PRECIO + """
-                , (b.status = 'APROBADO' and vl.sale_price is not null)
+                , (b.status = 'APROBADO' and vl.sale_price is not null), l.initial_stock
                 from presupuesto_linea l
                 join presupuesto b on b.budget_id = l.budget_id
                 join periodo_presupuestal pp on pp.budget_period_id = b.budget_period_id
@@ -330,7 +330,8 @@ public class PresupuestoService {
             BigDecimal precio = rs.getBigDecimal(12);
             return new LineaPresupuestoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5), meses, cantidad, precio,
-                    precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP), rs.getBoolean(13));
+                    precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP), rs.getBoolean(13),
+                    rs.getBigDecimal(14));
         }, budgetId);
     }
 
@@ -425,13 +426,15 @@ public class PresupuestoService {
         }
         jdbc.update("delete from presupuesto_linea where budget_id = ?", id);
         jdbc.batchUpdate("""
-                insert into presupuesto_linea (budget_id, product_id, qty_m1, qty_m2, qty_m3, qty_m4, qty_m5, qty_m6)
-                values (?, ?, ?, ?, ?, ?, ?, ?)""", lineas, lineas.size(), (ps, l) -> {
+                insert into presupuesto_linea (budget_id, product_id, qty_m1, qty_m2, qty_m3, qty_m4, qty_m5, qty_m6,
+                  initial_stock)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?)""", lineas, lineas.size(), (ps, l) -> {
             ps.setObject(1, id);
             ps.setObject(2, l.productId());
             for (int m = 0; m < 6; m++) {
                 ps.setBigDecimal(m + 3, l.meses().get(m));
             }
+            ps.setBigDecimal(9, l.stockInicialOCero());
         });
         jdbc.update("update presupuesto set updated_at = now() where budget_id = ?", id);
         auditoria.registrar("PRESUPUESTO", id, "PROGRAMACION", Map.of("partidas", anteriores.size()),
@@ -543,11 +546,11 @@ public class PresupuestoService {
 
     private Congelada congelar(Ctx c, UsuarioPrincipal principal) {
         record Fila(UUID productId, String sku, BigDecimal[] meses, BigDecimal venta, BigDecimal costo,
-                    String moneda, UUID orden) {
+                    String moneda, UUID orden, BigDecimal stockInicial) {
         }
         List<Fila> filas = jdbc.query("""
                 select l.product_id, p.sku_base, l.qty_m1, l.qty_m2, l.qty_m3, l.qty_m4, l.qty_m5, l.qty_m6,
-                       pv.sale_price, oc.unit_cost, oc.currency_code, oc.order_id
+                       pv.sale_price, oc.unit_cost, oc.currency_code, oc.order_id, l.initial_stock
                 from presupuesto_linea l
                 join producto p on p.product_id = l.product_id
                 left join precio_venta_producto pv on pv.company_id = ? and pv.product_id = l.product_id and pv.active
@@ -564,7 +567,7 @@ public class PresupuestoService {
                 meses[m] = rs.getBigDecimal(m + 3);
             }
             return new Fila(rs.getObject(1, UUID.class), rs.getString(2), meses, rs.getBigDecimal(9),
-                    rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class));
+                    rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class), rs.getBigDecimal(13));
         }, c.companyId(), c.id());
         List<String> sinPrecio = filas.stream().filter(f -> f.venta() == null).map(Fila::sku).toList();
         if (filas.isEmpty() || !sinPrecio.isEmpty()) {
@@ -580,8 +583,8 @@ public class PresupuestoService {
                 values (?, ?, ?, ?)""", versionId, c.id(), version, principal.userId());
         jdbc.batchUpdate("""
                 insert into presupuesto_version_linea (budget_version_id, product_id, qty_m1, qty_m2, qty_m3, qty_m4,
-                  qty_m5, qty_m6, sale_price, purchase_price, purchase_status, purchase_order_id)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", filas, filas.size(), (ps, f) -> {
+                  qty_m5, qty_m6, sale_price, purchase_price, purchase_status, purchase_order_id, initial_stock)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", filas, filas.size(), (ps, f) -> {
             boolean enSoles = f.orden() != null && "PEN".equals(f.moneda());
             ps.setObject(1, versionId);
             ps.setObject(2, f.productId());
@@ -592,6 +595,7 @@ public class PresupuestoService {
             ps.setBigDecimal(10, enSoles ? f.costo() : null);
             ps.setString(11, f.orden() == null ? "SIN_COMPRA" : enSoles ? "CONGELADO" : "NO_VALORIZABLE_PEN");
             ps.setObject(12, f.orden());
+            ps.setBigDecimal(13, f.stockInicial());
         });
         jdbc.update("""
                 update presupuesto set status = 'APROBADO', current_version_id = ?, decision_reason = null,
@@ -767,6 +771,20 @@ public class PresupuestoService {
     }
 
     // ---------------------------------------------------------------- autorizacion
+
+    /**
+     * Solo lectura (DEC-L120): quien ve el presupuesto tambien consulta los REQ en
+     * borrador que genero (enlaces de «Requerimientos generados»). Nunca autoriza acciones.
+     */
+    public boolean puedeVerPresupuesto(UUID budgetId, UsuarioPrincipal principal) {
+        if (budgetId == null || !principal.tieneAlgunRol(Roles.SOLICITANTE, Roles.APROBADOR, Roles.GERENCIA,
+                Roles.PYC, Roles.LOGISTICA, Roles.ADMIN)) {
+            return false;
+        }
+        List<Ctx> c = jdbc.query("select " + CTX_COLUMNAS + "\n" + CTX_FROM + "\nwhere b.budget_id = ?",
+                (rs, i) -> mapearCtx(rs), principal.userId(), principal.userId(), budgetId);
+        return !c.isEmpty() && puedeVer(c.get(0), principal);
+    }
 
     private Ctx ctx(UUID id, UsuarioPrincipal principal, boolean bloquear) {
         List<Ctx> c = jdbc.query("select " + CTX_COLUMNAS + "\n" + CTX_FROM + "\nwhere b.budget_id = ?"

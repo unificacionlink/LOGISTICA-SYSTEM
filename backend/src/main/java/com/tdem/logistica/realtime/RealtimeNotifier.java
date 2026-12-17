@@ -70,6 +70,18 @@ public class RealtimeNotifier {
         despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(requesterUserId.toString(), "/queue/mis-requerimientos", dto));
     }
 
+    /**
+     * DEC-L121: algo cambio en un modulo. Sin datos (cada cliente relee por REST con sus
+     * permisos): hilo, entidad de la ruta, quien actuo y desde que pestana.
+     */
+    public record AvisoCambio(String hilo, UUID entidad, UUID actor, String pestana) {
+    }
+
+    /** A todos los conectados al hilo del modulo ({@code /topic/cambios/<hilo>}), ver CambiosEnVivoFilter. */
+    public void cambio(String hilo, AvisoCambio aviso) {
+        despuesDelCommit(() -> messagingTemplate.convertAndSend("/topic/cambios/" + hilo, aviso));
+    }
+
     /** DEC-L076: aviso de la campana, solo al dueno del requerimiento. */
     public void notificacion(UUID userId, NotificacionDto dto) {
         despuesDelCommit(() -> messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/notificaciones", dto));

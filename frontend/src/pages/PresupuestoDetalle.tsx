@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { X } from "lucide-react";
+import { Repeat, X } from "lucide-react";
 import {
   anularPresupuesto,
   catalogoPresupuesto,
@@ -13,6 +13,7 @@ import {
 } from "../api/presupuestos";
 import type { ApiResponse } from "../api/http";
 import type { PresupuestoDetalle as Detalle, ProductoPresupuesto } from "../api/types";
+import { useEnVivo } from "../realtime/useEnVivo";
 import BotonDescarga from "../components/BotonDescarga";
 import EstadoBadge from "../components/EstadoBadge";
 import PresupuestoEstadoBadge from "../components/PresupuestoEstadoBadge";
@@ -40,6 +41,8 @@ interface Borrador {
   unidad: string;
   precio: number | null;
   meses: string[];
+  /** Lo que el proyecto ya tiene del SKU (DEC-L120). */
+  stock: string;
 }
 
 const ACCION: Record<string, string> = {
@@ -52,6 +55,21 @@ const ACCION: Record<string, string> = {
 };
 
 const cantidad = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 3 });
+
+/** DEC-L120: lo requerido en el semestre que el stock inicial del proyecto no cubre. */
+function PorCubrir({ requerido, stock }: { requerido: number; stock: number }) {
+  if (requerido <= 0) return <span className="text-slate-300">—</span>;
+  const falta = requerido - stock;
+  if (falta > 0) return <>{cantidad.format(falta)}</>;
+  return (
+    <span
+      className="text-xs font-medium text-emerald-700"
+      title={falta < 0 ? `Sobran ${cantidad.format(-falta)}` : undefined}
+    >
+      Cubierto
+    </span>
+  );
+}
 
 function fmtFechaHora(iso: string | null): string {
   if (!iso) return "—";
@@ -66,34 +84,65 @@ const FilaBorrador = memo(function FilaBorrador({
   b,
   semestre,
   onCambiar,
+  onStock,
+  onRepetir,
   onQuitar,
 }: {
   b: Borrador;
   semestre: number;
   onCambiar: (productId: string, mes: number, valor: string) => void;
+  onStock: (productId: string, valor: string) => void;
+  onRepetir: (productId: string) => void;
   onQuitar: (productId: string) => void;
 }) {
   const meses = mesesDelSemestre(semestre);
   const total = b.meses.reduce((s, q) => s + (Number(q) || 0), 0);
+  const hayBase = b.meses.some((q) => Number(q) > 0);
   return (
     <tr>
       <td className="max-w-64 px-4 py-2">
         <div className="font-mono text-xs text-slate-600">{b.sku}</div>
         <div className="truncate text-xs text-slate-500" title={b.nombre}>{b.nombre}</div>
       </td>
+      <td className="px-1 py-2">
+        <CampoNumero
+          decimales={0}
+          aria-label={`${b.sku} stock inicial`}
+          value={b.stock}
+          onChange={(v) => onStock(b.productId, v)}
+          className={`${inputClass} w-20 px-2 text-right tabular-nums`}
+        />
+      </td>
       {b.meses.map((q, m) => (
         <td key={m} className="px-1 py-2">
-          <CampoNumero
-            decimales={0}
-            aria-label={`${b.sku} ${meses[m]}`}
-            value={q}
-            onChange={(v) => onCambiar(b.productId, m, v)}
-            className={`${inputClass} w-20 px-2 text-right tabular-nums`}
-          />
+          <div className="flex items-center gap-1">
+            <CampoNumero
+              decimales={0}
+              aria-label={`${b.sku} ${meses[m]}`}
+              value={q}
+              onChange={(v) => onCambiar(b.productId, m, v)}
+              className={`${inputClass} w-20 px-2 text-right tabular-nums`}
+            />
+            {m === 0 && (
+              <button
+                type="button"
+                disabled={!hayBase}
+                title="Repetir en todos los meses"
+                aria-label={`Repetir la cantidad de ${b.sku} en todos los meses`}
+                onClick={() => onRepetir(b.productId)}
+                className="text-slate-400 hover:text-brand-700 disabled:opacity-40 disabled:hover:text-slate-400"
+              >
+                <Repeat className="size-4" />
+              </button>
+            )}
+          </div>
         </td>
       ))}
       <td className="px-3 py-2 text-right tabular-nums text-slate-700">
         {cantidad.format(total)} <span className="text-xs text-slate-400">{b.unidad}</span>
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums text-slate-700">
+        <PorCubrir requerido={total} stock={Number(b.stock) || 0} />
       </td>
       <td className="px-3 py-2 text-right tabular-nums text-slate-600">
         {b.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(b.precio)}
@@ -127,6 +176,7 @@ export default function PresupuestoDetalle() {
   const [borrador, setBorrador] = useState<Borrador[] | null>(null);
   const [catalogo, setCatalogo] = useState<ProductoPresupuesto[] | null>(null);
   const [vista, setVista] = useState<"programacion" | "cumplimiento">("programacion");
+  const [cambioEnVivo, setCambioEnVivo] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -138,6 +188,20 @@ export default function PresupuestoDetalle() {
       .finally(() => setCargando(false));
   }, [id]);
 
+  // DEC-L121: lo aprobó, observó o emitió otra persona: se actualiza sin recargar. Si cambió
+  // el estado, se avisa; la programación en edición no se toca (vive en `borrador`).
+  useEnVivo(["presupuestos", "requerimientos"], () => {
+    if (!id) return;
+    obtenerPresupuesto(id).then((res) => {
+      if (!res.ok || !res.result) return;
+      const nuevo = res.result;
+      setDetalle((prev) => {
+        if (prev && prev.estado !== nuevo.estado) setCambioEnVivo(true);
+        return nuevo;
+      });
+    });
+  });
+
   const excluir = useMemo(() => new Set(borrador?.map((b) => b.productId)), [borrador]);
 
   // Fijas para que FilaBorrador (memorizada) solo se redibuje en la fila que cambia.
@@ -146,6 +210,19 @@ export default function PresupuestoDetalle() {
       prev!.map((x) =>
         x.productId === productId ? { ...x, meses: x.meses.map((y, j) => (j === mes ? valor : y)) } : x,
       ),
+    );
+  }, []);
+  const cambiarStock = useCallback((productId: string, valor: string) => {
+    setBorrador((prev) => prev!.map((x) => (x.productId === productId ? { ...x, stock: valor } : x)));
+  }, []);
+  /** Copia la primera cantidad escrita a los 6 meses: casi siempre se pide lo mismo. */
+  const repetirMeses = useCallback((productId: string) => {
+    setBorrador((prev) =>
+      prev!.map((x) => {
+        if (x.productId !== productId) return x;
+        const base = x.meses.find((q) => Number(q) > 0);
+        return base ? { ...x, meses: x.meses.map(() => base) } : x;
+      }),
     );
   }, []);
   const quitarPartida = useCallback((productId: string) => {
@@ -178,6 +255,7 @@ export default function PresupuestoDetalle() {
         unidad: l.unidad,
         precio: l.precio,
         meses: l.meses.map((q) => String(Number(q))),
+        stock: String(Number(l.stockInicial ?? 0)),
       })),
     );
     if (!catalogo && id) {
@@ -190,8 +268,12 @@ export default function PresupuestoDetalle() {
 
   async function guardar() {
     if (!id || !borrador) return;
-    const lineas = borrador.map((b) => ({ productId: b.productId, meses: b.meses.map((q) => Number(q || 0)) }));
-    if (lineas.some((l) => l.meses.some((q) => !Number.isFinite(q) || q < 0))) {
+    const lineas = borrador.map((b) => ({
+      productId: b.productId,
+      meses: b.meses.map((q) => Number(q || 0)),
+      stockInicial: Number(b.stock || 0),
+    }));
+    if (lineas.some((l) => [...l.meses, l.stockInicial].some((q) => !Number.isFinite(q) || q < 0))) {
       setError("Ingresa cantidades mayores o iguales a cero.");
       return;
     }
@@ -277,6 +359,7 @@ export default function PresupuestoDetalle() {
 
       <div className="mb-4 flex flex-col gap-3">
         {exito && <Alert tone="good">{exito}</Alert>}
+        {cambioEnVivo && !exito && <Alert tone="good">El estado de este presupuesto acaba de cambiar.</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
         {d.periodoCerrado && <Alert tone="info">Periodo cerrado: solo consulta.</Alert>}
         {(d.estado === "OBSERVADO" || d.estado === "ANULADO") && d.motivoDecision && (
@@ -419,7 +502,7 @@ export default function PresupuestoDetalle() {
                 onSeleccionar={(p) =>
                   setBorrador((prev) => [
                     ...(prev ?? []),
-                    { ...p, meses: ["0", "0", "0", "0", "0", "0"] },
+                    { ...p, meses: ["0", "0", "0", "0", "0", "0"], stock: "0" },
                   ])
                 }
               />
@@ -434,12 +517,14 @@ export default function PresupuestoDetalle() {
               <thead>
                 <tr className="border-y border-slate-200 cabecera-tabla">
                   <th className="px-4 py-2.5">SKU</th>
+                  <th className="px-2 py-2.5 text-right">Stock inicial</th>
                   {meses.map((m) => (
                     <th key={m} className="px-2 py-2.5 text-right">
                       {m}
                     </th>
                   ))}
-                  <th className="px-3 py-2.5 text-right">Total</th>
+                  <th className="px-3 py-2.5 text-right">Requerido</th>
+                  <th className="px-3 py-2.5 text-right">Por cubrir</th>
                   <th className="px-3 py-2.5 text-right">Precio</th>
                   <th className="px-4 py-2.5 text-right">Importe</th>
                   {editando && <th className="px-2 py-2.5" />}
@@ -453,6 +538,8 @@ export default function PresupuestoDetalle() {
                         b={b}
                         semestre={d.semestre}
                         onCambiar={cambiarCantidad}
+                        onStock={cambiarStock}
+                        onRepetir={repetirMeses}
                         onQuitar={quitarPartida}
                       />
                     ))
@@ -462,6 +549,9 @@ export default function PresupuestoDetalle() {
                           <div className="font-mono text-xs text-slate-600">{l.sku}</div>
                           <div className="truncate text-xs text-slate-500" title={l.nombre}>{l.nombre}</div>
                         </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums text-slate-600">
+                          {Number(l.stockInicial) === 0 ? <span className="text-slate-300">0</span> : cantidad.format(l.stockInicial)}
+                        </td>
                         {l.meses.map((q, m) => (
                           <td key={m} className="px-2 py-2.5 text-right tabular-nums text-slate-600">
                             {Number(q) === 0 ? <span className="text-slate-300">0</span> : cantidad.format(q)}
@@ -469,6 +559,9 @@ export default function PresupuestoDetalle() {
                         ))}
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">
                           {cantidad.format(l.cantidad)} <span className="text-xs text-slate-400">{l.unidad}</span>
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">
+                          <PorCubrir requerido={Number(l.cantidad)} stock={Number(l.stockInicial)} />
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
                           {l.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(l.precio)}

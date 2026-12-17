@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { useParams, useSearchParams } from "react-router-dom";
 import { BarChart3, ClipboardCheck, FileText, Info, Landmark, ShoppingCart, Star } from "lucide-react";
 import {
@@ -120,6 +121,8 @@ export default function ProveedorFicha() {
   }, [id]);
 
   useEffect(cargar, [cargar]);
+  // DEC-L121: otro usuario revisó, habilitó o le compró; no mientras se edita la ficha.
+  useEnVivo(["proveedores", "compras", "almacen"], cargar, { pausar: panel !== null || ocupado });
 
   function cambiarTab(t: Tab) {
     setParams(t === "general" ? {} : { tab: t }, { replace: true });

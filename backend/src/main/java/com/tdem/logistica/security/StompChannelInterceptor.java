@@ -26,11 +26,17 @@ public class StompChannelInterceptor implements ChannelInterceptor {
             if ("/topic/ordenes-compra".equals(destination) && !tieneRol(accessor, DECISORES_OC)) {
                 throw new SecurityException("No tienes permiso para suscribirte a " + destination);
             }
+            // DEC-L121: solo los hilos conocidos (el aviso no lleva datos; la lectura se autoriza por REST).
+            if (destination != null && destination.startsWith(HILO_CAMBIOS)
+                    && !com.tdem.logistica.realtime.CambiosEnVivoFilter.HILOS.contains(destination.substring(HILO_CAMBIOS.length()))) {
+                throw new SecurityException("Hilo desconocido: " + destination);
+            }
         }
         return message;
     }
 
-    private static final List<String> APROBADORES = List.of(Roles.APROBADOR, Roles.GERENCIA, Roles.ADMIN);
+    private static final String HILO_CAMBIOS = "/topic/cambios/";
+    private static final List<String> APROBADORES =List.of(Roles.APROBADOR, Roles.GERENCIA, Roles.ADMIN);
     /** Mismo chequeo que OrdenCompraService.esDecisorDeOrden (DEC-L061, DEC-L118). */
     private static final List<String> DECISORES_OC = List.of(Roles.GERENCIA, Roles.LOGISTICA, Roles.PYC, Roles.ADMIN);
 

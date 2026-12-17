@@ -6,6 +6,8 @@ import { invalidar } from "../api/cache";
 import { API_URL } from "../api/http";
 import type { Notificacion } from "../api/notificaciones";
 import type { AprobacionPendiente, Orden, Requerimiento } from "../api/types";
+import { HILOS, marcarViejo, type AvisoCambio } from "./cambios";
+import { PESTANA } from "./pestana";
 import {
   RealtimeContext,
   type AvisoCajaChica,
@@ -37,6 +39,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const busCajaChica = useRef(crearBus<AvisoCajaChica>()).current;
   const busOrden = useRef(crearBus<Orden>()).current;
   const busNotificacion = useRef(crearBus<Notificacion>()).current;
+  const busCambio = useRef(crearBus<AvisoCambio>()).current;
   const clientRef = useRef<Client | null>(null);
 
   useEffect(() => {
@@ -77,6 +80,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             if (aviso.requestId) invalidar(`req:${aviso.requestId}`, `avance:${aviso.requestId}`, `tracking:${aviso.requestId}`);
             busNotificacion.emit(aviso);
           });
+          // DEC-L121: un hilo por modulo; todo cambio de otro usuario se ve al instante.
+          for (const hilo of HILOS) {
+            c.subscribe(`/topic/cambios/${hilo}`, (msg) => {
+              const aviso = JSON.parse(msg.body) as AvisoCambio;
+              if (aviso.pestana === PESTANA) return; // esta pestana ya tiene la respuesta
+              marcarViejo(aviso.hilo);
+              busCambio.emit(aviso);
+            });
+          }
           c.subscribe("/user/queue/caja-chica", (msg) => {
             invalidar("cajachica-lista", "compras-necesidades");
             busCajaChica.emit(JSON.parse(msg.body) as AvisoCajaChica);
@@ -128,8 +140,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       onCajaChica: busCajaChica.subscribe,
       onOrdenDeCompra: busOrden.subscribe,
       onNotificacion: busNotificacion.subscribe,
+      onCambio: busCambio.subscribe,
     }),
-    [busAprobacion, busDecision, busCotizacion, busCajaChica, busOrden, busNotificacion],
+    [busAprobacion, busDecision, busCotizacion, busCajaChica, busOrden, busNotificacion, busCambio],
   );
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;

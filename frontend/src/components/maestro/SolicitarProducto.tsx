@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../../realtime/useEnVivo";
 import { PackagePlus, X } from "lucide-react";
 import { crearSolicitudProducto, listarSolicitudesProducto, obtenerClasificacion } from "../../api/maestro";
 import type { Clasificacion, SolicitudProducto, TipoAtributo } from "../../api/types";
@@ -27,6 +28,10 @@ export default function SolicitarProducto({ onSolicitado }: { onSolicitado?: (s:
   useEffect(() => {
     listarSolicitudesProducto().then((res) => res.ok && res.result && setMias(res.result));
   }, []);
+  // DEC-L121: Logística aprobó o rechazó una solicitud de alta.
+  useEnVivo(["maestro"], () =>
+    listarSolicitudesProducto().then((res) => res.ok && res.result && setMias(res.result)),
+  );
 
   useEffect(() => {
     if (abierto && !clasificacion) {

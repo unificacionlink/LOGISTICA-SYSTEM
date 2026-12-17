@@ -9,6 +9,7 @@ import com.tdem.logistica.common.AppConstants.Roles;
 import com.tdem.logistica.entity.*;
 import com.tdem.logistica.modules.aprobaciones.AmbitoAprobacion;
 import com.tdem.logistica.modules.presupuestos.ControlPresupuestalService;
+import com.tdem.logistica.modules.presupuestos.PresupuestoService;
 import com.tdem.logistica.modules.stock.StockService;
 import com.tdem.logistica.modules.aprobaciones.dto.AprobacionPendienteDto;
 import com.tdem.logistica.modules.requerimientos.dto.*;
@@ -76,6 +77,7 @@ public class RequerimientoService {
     private final AvisosCorreo avisosCorreo;
     private final NumeracionRequerimiento numeracion;
     private final SolicitudesAltaRequerimiento solicitudesAlta;
+    private final PresupuestoService presupuestos;
 
     public RequerimientoService(
             RequerimientoRepository requerimientoRepository,
@@ -96,7 +98,9 @@ public class RequerimientoService {
             StockService stockService,
             AvisosCorreo avisosCorreo,
             NumeracionRequerimiento numeracion,
-            SolicitudesAltaRequerimiento solicitudesAlta) {
+            SolicitudesAltaRequerimiento solicitudesAlta,
+            PresupuestoService presupuestos) {
+        this.presupuestos = presupuestos;
         this.numeracion = numeracion;
         this.solicitudesAlta = solicitudesAlta;
         this.stockService = stockService;
@@ -153,10 +157,15 @@ public class RequerimientoService {
     /**
      * Solo para consultar (detalle, avance, Tracking, PDF): ademas de {@link #exigirAcceso},
      * el SOLICITANTE ve los REQ ya enviados de los CECOs que tiene asignados, para no pedir
-     * dos veces lo mismo (DEC-L116). Nunca usar para autorizar una accion.
+     * dos veces lo mismo (DEC-L116). El borrador generado por un presupuesto lo consulta
+     * quien ve ese presupuesto (DEC-L120). Nunca usar para autorizar una accion.
      */
     public void exigirLectura(Requerimiento r, UsuarioPrincipal principal) {
         if (esCompaneroDeCeco(r, principal)) {
+            return;
+        }
+        if (EstadoRequerimiento.BORRADOR.equals(r.getStatus()) && r.getBudgetId() != null
+                && presupuestos.puedeVerPresupuesto(r.getBudgetId(), principal)) {
             return;
         }
         exigirAcceso(r, principal);

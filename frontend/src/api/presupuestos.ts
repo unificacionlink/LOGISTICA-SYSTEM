@@ -60,7 +60,7 @@ export function descargarPresupuestoExcel(id: string, codigo: string) {
   return http.descargar(`/api/presupuestos/${id}/excel`, `Presupuesto_${codigo}.xlsx`);
 }
 
-export function guardarLineas(id: string, lineas: { productId: string; meses: number[] }[]) {
+export function guardarLineas(id: string, lineas: { productId: string; meses: number[]; stockInicial: number }[]) {
   return http.put<PresupuestoDetalle>(`/api/presupuestos/${id}/lineas`, { lineas });
 }
 

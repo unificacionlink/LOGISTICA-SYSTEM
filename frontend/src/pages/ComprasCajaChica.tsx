@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { useParams } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { obtenerFormularioCajaChica } from "../api/cajachica";
@@ -39,6 +40,7 @@ export default function ComprasCajaChica() {
   }, [id]);
 
   useEffect(cargar, [cargar]);
+  useEnVivo(["caja-chica", "requerimientos", "compras"], cargar);
   useEffect(() => onCajaChica((a) => a.requestId === id && cargar()), [id, onCajaChica, cargar]);
 
   function onGuardada(_c: CompraCajaChica, mensaje: string) {

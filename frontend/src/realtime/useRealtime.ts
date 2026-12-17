@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Notificacion } from "../api/notificaciones";
 import type { AprobacionPendiente, Orden, Requerimiento } from "../api/types";
+import type { AvisoCambio } from "./cambios";
 
 export type Listener<T> = (payload: T) => void;
 
@@ -28,6 +29,8 @@ export interface RealtimeContextValue {
   onOrdenDeCompra: (cb: Listener<Orden>) => () => void;
   /** Aviso nuevo de la campana (DEC-L076); solo al dueño del requerimiento. */
   onNotificacion: (cb: Listener<Notificacion>) => () => void;
+  /** DEC-L121: otro usuario (u otra pestana) cambio algo en un hilo; ver useEnVivo. */
+  onCambio: (cb: Listener<AvisoCambio>) => () => void;
 }
 
 export const RealtimeContext = createContext<RealtimeContextValue | undefined>(undefined);

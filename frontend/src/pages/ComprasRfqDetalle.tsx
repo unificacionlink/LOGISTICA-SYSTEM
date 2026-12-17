@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { Link, useParams } from "react-router-dom";
 import { ChevronDown, FileText, Plus, ScanText, Upload, X } from "lucide-react";
 import {
@@ -98,6 +99,9 @@ export default function ComprasRfqDetalle() {
     ]).finally(() => setCargando(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // DEC-L121: otro usuario cotizó, adjudicó o emitió la OC; lo que se escribe en el formulario se conserva.
+  useEnVivo(["compras"], cargar, { pausar: guardando });
 
   // El proveedor respondio por su enlace: se recarga sin perder la URL recien generada.
   useEffect(

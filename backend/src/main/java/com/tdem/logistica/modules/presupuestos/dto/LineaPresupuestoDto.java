@@ -7,8 +7,10 @@ import java.util.UUID;
 /**
  * Partida: SKU base x 6 meses. {@code precio} = congelado si el presupuesto esta
  * APROBADO, si no el precio de venta vigente (null = sin precio registrado).
+ * {@code stockInicial}: lo que el proyecto ya tiene del SKU, para compararlo con
+ * {@code cantidad} (DEC-L120, informativo).
  */
 public record LineaPresupuestoDto(UUID productId, String sku, String nombre, String familia, String unidad,
                                   List<BigDecimal> meses, BigDecimal cantidad, BigDecimal precio,
-                                  BigDecimal importe, boolean precioCongelado) {
+                                  BigDecimal importe, boolean precioCongelado, BigDecimal stockInicial) {
 }

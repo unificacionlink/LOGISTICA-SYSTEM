@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useEnVivo } from "../realtime/useEnVivo";
 import { useParams } from "react-router-dom";
 import { Paperclip, Truck } from "lucide-react";
 import { adjuntarDocumentoEnvio, anularNota, obtenerNota, registrarEnvio } from "../api/almacen";
@@ -61,6 +62,9 @@ export default function NotaInventarioDetalle() {
     recargar().finally(() => setCargando(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // DEC-L121: picking, envío, recepción en destino o anulación hecha por otro usuario.
+  useEnVivo(["almacen", "requerimientos"], recargar);
 
   async function onRegistrarEnvio(e: React.FormEvent) {
     e.preventDefault();

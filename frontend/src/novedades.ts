@@ -13,6 +13,23 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.96.0",
+    titulo: "Todo se actualiza al instante",
+    cambios: [
+      "Lo que hace otra persona (aprobar, emitir, recibir, despachar, cotizar, habilitar un proveedor…) aparece al momento en tu pantalla, sin recargar.",
+      "Si estás llenando un formulario, lo que escribiste no se pierde: la pantalla se pone al día cuando terminas.",
+    ],
+  },
+  {
+    version: "0.95.0",
+    titulo: "Presupuesto más rápido de llenar y con stock inicial",
+    cambios: [
+      "Al programar un presupuesto, el botón de repetir copia la cantidad del primer mes a los seis meses.",
+      "Cada producto del presupuesto lleva el stock que el proyecto ya tiene y se compara con lo requerido: la columna «Por cubrir» muestra lo que falta.",
+      "Los requerimientos en borrador que genera un presupuesto aprobado ya se pueden abrir desde el presupuesto: los ve quien ve el presupuesto, y el solicitante los edita y los envía.",
+    ],
+  },
+  {
     version: "0.94.0",
     titulo: "Aviso de órdenes por aprobar y tope a la vista en caja chica",
     cambios: [

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.96.0 — 2026-12-17
+
+Tiempo real en todo el proyecto: un hilo WebSocket por módulo (DEC-L121).
+
+- `realtime/CambiosEnVivoFilter`: todo POST/PUT/PATCH/DELETE 2xx bajo `/api` publica `AvisoCambio(hilo, entidad, actor, pestana)` en `/topic/cambios/<hilo>` (`RealtimeNotifier.cambio`); hilos en `HILOS`, `/api/publico` → compras; sin auth, registro ni notificaciones.
+- `StompChannelInterceptor`: solo hilos conocidos en `/topic/cambios/*`.
+- Frontend: `realtime/pestana.ts` (cabecera `X-Pestana` en `http.ts`), `realtime/cambios.ts` (`HILOS`, `marcarViejo`: familias operativas + referencia por módulo, ráfaga de 150 ms), `RealtimeProvider` suscrito a todos los hilos con `onCambio`, hook `useEnVivo(hilos, recargar, { pausar })`.
+- `useEnVivo` en AlmacenDespacho, AlmacenRecepcion, ComprasConsolidado, ComprasOrdenDetalle, ComprasRfqDetalle, NotaInventarioDetalle, ProveedorFicha, ComprasCajaChica, CatalogoProductos, PresupuestoDetalle, PanelKardex, CumplimientoPresupuesto y SolicitarProducto.
+- Tests: `CambiosEnVivoTest` (qué avisa y qué no, hilos permitidos) y `CambiosEnVivoIntegracionTest` (PyC escribe por HTTP y el solicitante lo recibe por WebSocket con su sesión).
+
+## 0.95.0 — 2026-12-17
+
+Presupuesto: repetir cantidad en los 6 meses, stock inicial con comparativa y borradores visibles (DEC-L120).
+
+- V66: `initial_stock` en `presupuesto_linea` y `presupuesto_version_linea` (>= 0, default 0).
+- `LineaRequest.stockInicial` (opcional) y `LineaPresupuestoDto.stockInicial`; `PresupuestoService.guardarLineas/lineas/congelar` lo guardan, leen y congelan.
+- `PresupuestoExcel`: columnas «Stock inicial» y «Por cubrir».
+- `PresupuestoService.puedeVerPresupuesto` y `RequerimientoService.exigirLectura`: el borrador generado por un presupuesto lo lee quien ve el presupuesto.
+- Frontend `PresupuestoDetalle`: «Stock inicial», botón «Repetir en todos los meses», «Requerido» y «Por cubrir».
+- Tests: `PresupuestosTest.aprobarGeneraBorradoresPorMesYExcel` (stock inicial congelado, el solicitante edita y envía su borrador, el aprobador solo lo lee, Excel); `MigracionesFlywayTest` cuenta 66.
+
 ## 0.94.0 — 2026-12-16
 
 Aviso de la OC por aprobar a PyC/Gerencia y tope visible en caja chica (DEC-L119).

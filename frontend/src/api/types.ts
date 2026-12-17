@@ -1700,6 +1700,8 @@ export interface LineaPresupuesto {
   precio: number | null;
   importe: number | null;
   precioCongelado: boolean;
+  /** Lo que el proyecto ya tiene del SKU, para compararlo con lo requerido (DEC-L120). */
+  stockInicial: number;
 }
 
 export interface PresupuestoDetalle {

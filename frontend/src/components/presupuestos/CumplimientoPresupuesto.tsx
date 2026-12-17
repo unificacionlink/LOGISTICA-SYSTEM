@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEnVivo } from "../../realtime/useEnVivo";
 import { descargarCumplimientoExcel, obtenerCumplimiento } from "../../api/presupuestos";
 import type { Cumplimiento, MontosCumplimiento } from "../../api/types";
 import BotonDescarga from "../BotonDescarga";
@@ -35,6 +36,10 @@ export default function CumplimientoPresupuesto({ presupuestoId }: { presupuesto
       else setError(res.message);
     });
   }, [presupuestoId]);
+
+  useEnVivo(["presupuestos", "requerimientos", "almacen"], () =>
+    obtenerCumplimiento(presupuestoId).then((res) => res.ok && setDatos(res.result)),
+  );
 
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!datos) {

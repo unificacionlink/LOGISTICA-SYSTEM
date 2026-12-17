@@ -60,7 +60,7 @@ Scripts Python en `scripts/`: `seed_catalogo_sku.py` (regenera seed de 725 SKU d
 - `security/` — JWT (`JwtService`, `JwtAuthFilter`), `UsuarioPrincipal`, interceptores de handshake/STOMP.
 - `common/` — `ApiResponse<T>` `{ok, result, message, code, error}` (contrato de toda respuesta), `ApiException`, `GlobalExceptionHandler`, `AppConstants` (estados, fieles a los CHECK de la BD), `Auditoria` (acciones criticas a `log_cambios`, RF-064).
 - `entity/` + `repository/` — entidades JPA 1:1 con las tablas (columnas snake_case vía `@Column`), Spring Data JPA.
-- `realtime/RealtimeNotifier` — único punto que publica eventos WebSocket.
+- `realtime/RealtimeNotifier` — único punto que publica eventos WebSocket. **Tiempo real en todo (DEC-L121)**: `CambiosEnVivoFilter` publica cada escritura exitosa en el hilo de su módulo (`/topic/cambios/<hilo>`, sin datos); una ruta nueva queda cubierta sola, un módulo nuevo con escrituras se suma a `CambiosEnVivoFilter.HILOS` y a `frontend/src/realtime/cambios.ts`.
 - `modules/notificaciones/` — avisos. Al solicitante, **solo en la plataforma** (DEC-L076): `AvisosPlataforma` escribe en `notificacion` (campana del menú) en la transacción de la acción y lo envía en vivo tras el commit, nunca a quien actúa; un evento nuevo = un método ahí + su valor en el check de `kind`. Correos a los aprobadores (DEC-L066) y a todo LOGISTICA al emitir y al aprobar un REQ (DEC-L101): `AvisosCorreo` encola en `correo_saliente`, `DespachadorCorreos` envía por Resend con reintentos y `RecordatorioAprobaciones` recuerda a las 8:00. La OC que espera a PyC/Gerencia por su monto la avisa `AvisosOrden` (correo + campana + recordatorio, DEC-L119).
 - `storage/` — `StorageClient`/`S3StorageClient`, `OcrExtractor`.
 - `modules/identidad/` — padrón de personal por empresa (tabla `personal`, separado de las cuentas `usuario`, DEC-L041): sync de solo lectura con RRHH-SYSTEM (`PersonalSyncService`, trae a todos y no crea cuentas), carga Excel de GOYDEL/METRIN (`PersonalManualService`, DEC-L028) y Administración (`/api/admin`, solo ADMIN), donde "Dar acceso" crea la cuenta. El padrón es un CRUD (`PadronPersonalService`, DEC-L064/L065): estados Activo, Inactivo (ADMIN, solo ADMIN reactiva; el sync no lo toca) y Cesado (RR.HH.), con fecha; ADMIN puede eliminar de verdad con motivo, solo sin cuenta y, si viene de RR.HH., cesado. `security/AccesoVigente` da estado, roles y sesión vigentes en cada request (no los del JWT): un usuario, una sesión (DEC-L090, claim `sid`).
@@ -97,7 +97,7 @@ Reglas clave:
 
 ## Migraciones (Flyway, `backend/src/main/resources/db/migration/`)
 
-- Siguiente migración: `V66__descripcion.sql` (existen V1..V65).
+- Siguiente migración: `V67__descripcion.sql` (existen V1..V66).
 - Siempre usar el placeholder `${schema}.` — **nunca `public.`**. `beforeMigrate.sql` aborta si el esquema fuera `public`. Sin RLS.
 - Nada de FKs, vistas ni queries hacia otros esquemas: la integración con RRHH es solo por su API HTTP (DEC-L002/DEC-L016).
 - Hibernate está en `ddl-auto: validate`: toda columna nueva en una entidad requiere su migración.
@@ -108,7 +108,7 @@ Reglas clave:
 - `api/` — un archivo por módulo; `http.ts` es el cliente fetch (siempre `credentials: "include"`, captura errores de red y devuelve `ApiResponse`), `types.ts` con los tipos compartidos, `progreso.ts` alimenta la barra de carga. `cache.ts`: memoria de la pestaña por clave (DEC-L051, DEC-L073), vaciada al entrar/salir. Las lecturas de pantalla usan `useDatos(clave, pedir)` (`api/useDatos.ts`): muestran lo último al instante y siempre vuelven a pedir por detrás; claves `familia:filtros` (`bandeja:...`, `req:<id>`); tras guardar, `mutar` con lo que devolvió el servidor o `luegoInvalidar`/`invalidar("familia")`, nunca vaciar la pantalla. Datos de referencia (catálogo, clasificación, proveedores, monedas) con `enCache`. Nunca cachear datos privados fuera de la pestaña ni cambiar el `no-store` de la API.
 - `auth/AuthContext.tsx` — sesión y `tieneAlgunRol`. `components/ProtectedLayout` llama `GET /api/auth/me` y redirige a `/login`; contiene el sidebar colapsable.
 - `pages/` — una por pantalla; `components/` — badges de estado, buscador de productos, dashboard, tracking, escena animada del login; `components/ui/` — primitivas (Button, Card, Field, Alert, etc.).
-- `realtime/` — cliente STOMP.
+- `realtime/` — cliente STOMP. **Toda pantalla con datos se actualiza sola (DEC-L121)**: lee con `useDatos` (la refresca `cambios.ts`) o, si carga por su cuenta, llama `useEnVivo(hilos, recargar, { pausar })`, pausado mientras se edita un formulario para no pisarlo. Una familia nueva de `useDatos` que cambie con la operación va en `OPERACION` de `cambios.ts`.
 - `components/ui/PanelLateral` (panel derecho con `SeccionPanel`, Escape y fondo) y `components/ui/Pestanas` (pestañas con `?tab=`) son las primitivas para fichas con detalle.
 - `components/tutorial/` — recorrido guiado para usuarios nuevos (DEC-L055): los pasos están en `recorridos.ts` y apuntan a elementos marcados con `data-tutorial="<ancla>"`. Si cambias o quitas un elemento con ancla, revisa su paso; para un paso nuevo, marca el elemento y suma la entrada.
 - Estilos: tokens en `styles/globals.css` (paleta azul corporativa, DEC-L021); fuentes Geist / Newsreader. Respetar `prefers-reduced-motion` (excepto la escena del login).

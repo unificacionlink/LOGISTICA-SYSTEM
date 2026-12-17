@@ -5,6 +5,47 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L121 — Tiempo real en todo el proyecto: un hilo WebSocket por módulo (2026-12-17, v0.96.0).**
+  - Regla del usuario: toda interacción entre usuarios (aprobar, emitir, recibir, despachar, cotizar,
+    habilitar…) se ve **al instante** en la pantalla de los demás, sin recargar.
+  - Servidor: `realtime/CambiosEnVivoFilter` publica, en cada POST/PUT/PATCH/DELETE exitoso (2xx) bajo
+    `/api`, un aviso en el hilo de su módulo `/topic/cambios/<hilo>` (`RealtimeNotifier.cambio`) cuando
+    la respuesta ya salió (transacción confirmada). Hilos: requerimientos, aprobaciones, presupuestos,
+    compras, almacen, stock, maestro, proveedores, caja-chica, admin (`HILOS`); `/api/publico` va al de
+    compras. No publican auth, registro ni notificaciones (no cambian nada de otros). **Una ruta nueva
+    queda cubierta sola**; un módulo nuevo con escrituras se suma a `HILOS` y a `realtime/cambios.ts`.
+  - El aviso **no lleva datos** (`hilo`, `entidad` de la ruta, `actor`, `pestana`): cada cliente vuelve
+    a leer por REST, donde se autoriza como siempre. `StompChannelInterceptor` solo acepta hilos
+    conocidos. La cabecera `X-Pestana` (`realtime/pestana.ts`, enviada por `http.ts`) evita que la
+    pestaña que actuó relea lo que ya tiene en su respuesta.
+  - Cliente: `RealtimeProvider` se suscribe a todos los hilos; `cambios.ts` marca viejo lo operativo
+    (bandeja, tablero, REQ, compras, almacén, stock, caja chica, presupuestos, dashboard…) y los datos de
+    referencia solo del módulo que cambió, juntando la ráfaga en 150 ms: lo que está en pantalla con
+    `useDatos` se relee solo. Las pantallas que cargan por su cuenta usan `useEnVivo(hilos, recargar,
+    { pausar })`; mientras el usuario edita un formulario el cambio espera y se aplica al terminar
+    (despacho, recepción, catálogo, ficha del proveedor), sin pisar lo escrito.
+  - Reemplaza el canal propio del presupuesto de DEC-L120. Los avisos dirigidos que ya existían
+    (aprobación asignada, decisión al solicitante, campana, caja chica, cotización por enlace) siguen:
+    llevan el aviso visible; el hilo garantiza la actualización.
+
+- **DEC-L120 — Presupuesto: repetir cantidad, stock inicial y borradores visibles (2026-12-17, v0.95.0).**
+  - Validación con ATC PIURA (CECO 0311): el usuario casi siempre programa la misma cantidad cada mes.
+    Al editar la programación, cada partida tiene «Repetir en todos los meses»: copia la primera
+    cantidad escrita a los 6 meses (solo en pantalla; se guarda con «Guardar programación»).
+  - Cada partida lleva su **stock inicial** (lo que el proyecto ya tiene del SKU; V66,
+    `presupuesto_linea.initial_stock` y `presupuesto_version_linea.initial_stock`, que lo congela al
+    aprobar). Se compara con lo requerido en el semestre: columna «Por cubrir» = requerido − stock
+    (o «Cubierto»), también en el Excel. Decisión del usuario: **solo comparativa**; no descuenta
+    cantidades, importe, control presupuestal ni los borradores de REQ.
+  - Los REQ en borrador generados por un presupuesto (DEC-L049) los consulta, en solo lectura, quien
+    ve ese presupuesto (aprobador del CECO, PyC, Gerencia de su ámbito): antes el enlace de
+    «Requerimientos generados» respondía «No tienes permiso» porque un borrador solo lo veía su dueño
+    y Logística/Admin. `RequerimientoService.exigirLectura` → `PresupuestoService.puedeVerPresupuesto`;
+    enviar y editar siguen siendo del dueño (el solicitante del presupuesto, a cuyo nombre salen los
+    borradores) y de Logística/Admin.
+  - Al aprobarlo, la pantalla del solicitante seguía en «Emitido» y sin borradores hasta recargar:
+    ningún cambio del presupuesto se publicaba. Lo resuelve DEC-L121 para todo el proyecto.
+
 - **DEC-L119 — Aviso de la OC que espera a PyC o Gerencia y tope a la vista en caja chica (2026-12-16, v0.94.0).**
   - Cuando una OC queda `POR_APROBAR` en el tramo de PyC o de Gerencia (DEC-L118), `AvisosOrden` avisa
     a quienes la deciden por correo (`OC_POR_APROBAR`) y en la campana (`notificacion.kind =

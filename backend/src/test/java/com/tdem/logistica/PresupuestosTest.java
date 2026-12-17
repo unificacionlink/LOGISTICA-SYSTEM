@@ -214,9 +214,16 @@ class PresupuestosTest {
 
 		PeriodoDto periodo = service.crearPeriodo(new CrearPeriodoRequest(ceco, 2040, 2), pyc);
 		UUID id = service.crear(new CrearPresupuestoRequest(periodo.periodId(), null), solicitante).id();
-		service.guardarLineas(id, List.of(linea(simple, 4, 0, 0, 0, 0, 2), linea(tallas, 0, 3, 0, 0, 0, 0)), solicitante);
+		// DEC-L120: el stock inicial del proyecto se guarda por partida y se congela al aprobar.
+		var conStock = new LineaRequest(simple, linea(simple, 4, 0, 0, 0, 0, 2).meses(), BigDecimal.valueOf(5));
+		service.guardarLineas(id, List.of(conStock, linea(tallas, 0, 3, 0, 0, 0, 0)), solicitante);
 		service.emitir(id, solicitante);
 		PresupuestoDetalleDto b = service.decidir(id, "APROBADO", null, aprobador);
+		assertEquals(0, b.lineas().stream().filter(l -> l.productId().equals(simple)).findFirst().orElseThrow()
+				.stockInicial().compareTo(BigDecimal.valueOf(5)));
+		assertEquals(0, jdbc.queryForObject("select initial_stock from presupuesto_version_linea "
+				+ "where budget_version_id = (select current_version_id from presupuesto where budget_id = ?) "
+				+ "and product_id = ?", BigDecimal.class, id, simple).compareTo(BigDecimal.valueOf(5)));
 
 		// Julio, Agosto y Diciembre: los meses con cantidades.
 		assertEquals(List.of(1, 2, 6), b.requerimientos().stream().map(RequerimientoGeneradoDto::mes).toList());
@@ -232,6 +239,25 @@ class PresupuestosTest {
 		assertNotNull(reqJulio.items().getFirst().codigoVariante(), "una sola variante: va con ella");
 		assertNull(requerimientos.obtener(agosto, solicitante).items().getFirst().codigoVariante(),
 				"con tallas/colores se elige al editar");
+		// DEC-L120: quien ve el presupuesto abre sus borradores (solo lectura); fuera de su ambito, no.
+		assertEquals(julio, requerimientos.obtener(julio, aprobador).requerimiento().id());
+		assertEquals(julio, requerimientos.obtener(julio, pyc).requerimiento().id());
+		assertThrows(ApiException.class, () -> requerimientos.enviar(julio, aprobador), "leer no autoriza enviar");
+		jdbc.update("update ceco set approver_user_id = null where ceco_id = ?", ceco);
+		jdbc.update("update presupuesto set approver_user_id = null where budget_id = ?", id);
+		assertThrows(ApiException.class, () -> requerimientos.obtener(julio, aprobador));
+		jdbc.update("update ceco set approver_user_id = ? where ceco_id = ?", aprobador.userId(), ceco);
+		jdbc.update("update presupuesto set approver_user_id = ? where budget_id = ?", aprobador.userId(), id);
+
+		// El solicitante edita su borrador generado (y lo envia abajo); el aprobador solo lo lee.
+		UUID varSimple = jdbc.queryForObject(
+				"select variant_id from producto_variante where product_id = ? and active", UUID.class, simple);
+		var edicion = new com.tdem.logistica.modules.requerimientos.dto.CrearRequerimientoRequest(ceco,
+				"APROVISIONAMIENTO", "CONSUMO", "Editado por el solicitante", null,
+				List.of(new com.tdem.logistica.modules.requerimientos.dto.ItemRequerimientoRequest(
+						varSimple, BigDecimal.valueOf(4), null, null)));
+		assertEquals("BORRADOR", requerimientos.actualizar(julio, edicion, solicitante).status());
+		assertThrows(ApiException.class, () -> requerimientos.actualizar(julio, edicion, aprobador));
 
 		// Sin talla/color no se envia; el de julio si.
 		assertThrows(ApiException.class, () -> requerimientos.enviar(agosto, solicitante));
@@ -256,12 +282,15 @@ class PresupuestosTest {
 			var hoja = wb.getSheet("Presupuesto");
 			var cab = hoja.getRow(9);
 			assertEquals("SKU", cab.getCell(0).getStringCellValue());
-			assertEquals("Julio", cab.getCell(4).getStringCellValue());
-			assertEquals("Diciembre", cab.getCell(9).getStringCellValue());
+			assertEquals("Stock inicial", cab.getCell(4).getStringCellValue());
+			assertEquals("Julio", cab.getCell(5).getStringCellValue());
+			assertEquals("Diciembre", cab.getCell(10).getStringCellValue());
 			var fila = java.util.stream.IntStream.rangeClosed(10, hoja.getLastRowNum()).mapToObj(hoja::getRow)
 					.filter(r -> r.getCell(0) != null && "AC01002".equals(r.getCell(0).getStringCellValue()))
 					.findFirst().orElseThrow();
-			assertEquals(11.0, fila.getCell(10).getNumericCellValue(), "9 + 2");
+			assertEquals(11.0, fila.getCell(11).getNumericCellValue(), "9 + 2");
+			assertEquals(0.0, fila.getCell(4).getNumericCellValue(), "la v2 se guardo sin stock inicial");
+			assertEquals(11.0, fila.getCell(12).getNumericCellValue(), "por cubrir: 11 - 0");
 		}
 	}
 

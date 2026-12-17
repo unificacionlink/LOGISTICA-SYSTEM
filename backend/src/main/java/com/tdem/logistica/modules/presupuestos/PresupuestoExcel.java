@@ -58,11 +58,11 @@ final class PresupuestoExcel {
                 row.createCell(1).setCellValue(meta[i][1]);
             }
 
-            List<String> columnas = new ArrayList<>(List.of("SKU", "Producto", "Familia", "Unidad"));
+            List<String> columnas = new ArrayList<>(List.of("SKU", "Producto", "Familia", "Unidad", "Stock inicial"));
             for (int m = 1; m <= 6; m++) {
                 columnas.add(MesesSemestre.nombre(d.semestre(), m));
             }
-            columnas.addAll(List.of("Total", "Precio de venta", "Importe"));
+            columnas.addAll(List.of("Total", "Por cubrir", "Precio de venta", "Importe"));
             int filaCabecera = meta.length + 1;
             Row cab = hoja.createRow(filaCabecera);
             for (int c = 0; c < columnas.size(); c++) {
@@ -78,10 +78,13 @@ final class PresupuestoExcel {
                 row.createCell(c++).setCellValue(l.nombre());
                 row.createCell(c++).setCellValue(texto(l.familia()));
                 row.createCell(c++).setCellValue(texto(l.unidad()));
+                cantidad(row, c++, l.stockInicial(), entero);
                 for (BigDecimal q : l.meses()) {
                     cantidad(row, c++, q, entero);
                 }
                 cantidad(row, c++, l.cantidad(), entero);
+                // DEC-L120: lo requerido que el stock inicial del proyecto no cubre.
+                cantidad(row, c++, l.cantidad().subtract(l.stockInicial()).max(BigDecimal.ZERO), entero);
                 monto(row, c++, l.precio(), numero);
                 monto(row, c++, l.importe(), numero);
             }
