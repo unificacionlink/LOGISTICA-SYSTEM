@@ -132,10 +132,10 @@ public class PresupuestoController {
     }
 
     @PostMapping("/{id}/modificar")
-    public ApiResponse<PresupuestoDetalleDto> modificar(@PathVariable UUID id,
+    public ApiResponse<PresupuestoDetalleDto> modificar(@PathVariable UUID id, @Valid @RequestBody MotivoRequest request,
                                                         @AuthenticationPrincipal UsuarioPrincipal principal) {
-        return ApiResponse.ok(service.modificar(id, principal),
-                "Presupuesto en modificacion: sigue rigiendo la version aprobada hasta la nueva aprobacion.");
+        return ApiResponse.ok(service.modificar(id, request.motivo(), principal),
+                "Presupuesto observado: vuelve al solicitante; sigue rigiendo la version aprobada hasta la nueva aprobacion.");
     }
 
     @PostMapping("/{id}/anular")

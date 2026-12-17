@@ -29,10 +29,12 @@ import static com.tdem.logistica.common.AppConstants.EstadoPresupuesto.*;
  *       habilita periodos y redacta en cualquiera, sin asignarselos. Decidir
  *       (aprobar) sigue siendo del aprobador y de la Gerencia en su ambito real.</li>
  *   <li>Periodos: los habilita y cierra PYC en su ambito. Cerrado = solo consulta.</li>
- *   <li>Redactan (crear, programar, emitir, modificar): PYC, GERENCIA y el
- *       APROBADOR del CECO en su ambito; el SOLICITANTE solo los suyos.</li>
+ *   <li>Redactan (crear, programar, emitir): PYC, GERENCIA y el APROBADOR del
+ *       CECO en su ambito; el SOLICITANTE solo los suyos. Lo observado (antes o
+ *       despues de aprobarse) lo corrige y reemite solo su solicitante (DEC-L122).</li>
  *   <li>Deciden (aprobar, observar, anular): el aprobador copiado al emitir y la
- *       GERENCIA del CECO, nunca el solicitante del presupuesto.</li>
+ *       GERENCIA del CECO, nunca el solicitante del presupuesto. Un aprobado solo
+ *       se reabre si el decisor lo observa con motivo (DEC-L122).</li>
  *   <li>Aprobar congela una version: cantidades, precio de venta vigente y el
  *       ultimo precio de compra en PEN. Una revision (MODIFICADO) sigue rigiendo
  *       con su ultima version aprobada.</li>
@@ -485,20 +487,29 @@ public class PresupuestoService {
         return obtener(id, principal);
     }
 
-    /** Un presupuesto aprobado pasa a revision; sigue rigiendo su ultima version aprobada. */
+    /**
+     * DEC-L122: el decisor observa un presupuesto aprobado con motivo y lo devuelve
+     * a su solicitante para corregirlo (MODIFICADO). Sigue rigiendo la ultima
+     * version aprobada hasta que se apruebe la nueva. Nadie lo reabre por su cuenta.
+     */
     @Transactional
-    public PresupuestoDetalleDto modificar(UUID id, UsuarioPrincipal principal) {
+    public PresupuestoDetalleDto modificar(UUID id, String motivo, UsuarioPrincipal principal) {
         exigirAcceso(principal);
         Ctx c = ctx(id, principal, true);
         if (!APROBADO.equals(c.estado())) {
-            throw ApiException.badRequest("Solo se modifica un presupuesto aprobado.");
+            throw ApiException.badRequest("Solo se observa para modificar un presupuesto aprobado.");
         }
-        if (!puedeEscribir(c, principal)) {
-            throw ApiException.forbidden("Sin permiso para modificar este presupuesto.");
+        if (!esDecisor(c, principal)) {
+            throw ApiException.forbidden("Solo el aprobador asignado del CECO o Gerencia observan este presupuesto.");
         }
-        jdbc.update("update presupuesto set status = 'MODIFICADO', updated_at = now() where budget_id = ?", id);
+        if (motivo == null || motivo.isBlank()) {
+            throw ApiException.badRequest("Indica el motivo de la observacion.");
+        }
+        jdbc.update("""
+                update presupuesto set status = 'MODIFICADO', decision_reason = ?, updated_at = now()
+                where budget_id = ?""", motivo.trim(), id);
         auditoria.registrar("PRESUPUESTO", id, "MODIFICAR", Map.of("estado", APROBADO),
-                Map.of("estado", MODIFICADO), principal.userId());
+                Map.of("estado", MODIFICADO, "motivo", motivo.trim()), principal.userId());
         return obtener(id, principal);
     }
 
@@ -805,10 +816,10 @@ public class PresupuestoService {
 
     private static PermisosPresupuestoDto permisos(Ctx c, UsuarioPrincipal p, int partidas) {
         boolean escribe = puedeEscribir(c, p);
-        boolean editar = escribe && EDITABLES.contains(c.estado());
+        boolean editar = puedeEditar(c, p);
         boolean decide = esDecisor(c, p);
         return new PermisosPresupuestoDto(editar, editar && partidas > 0, decide && EMITIDO.equals(c.estado()),
-                escribe && APROBADO.equals(c.estado()),
+                decide && APROBADO.equals(c.estado()),
                 (decide && ANULABLES.contains(c.estado())) || (escribe && BORRADOR.equals(c.estado())));
     }
 
@@ -819,9 +830,18 @@ public class PresupuestoService {
         if (!EDITABLES.contains(c.estado())) {
             throw ApiException.badRequest("Solo se edita un presupuesto en borrador, observado o en modificacion.");
         }
-        if (!puedeEscribir(c, p)) {
-            throw ApiException.forbidden("Sin permiso para editar este presupuesto.");
+        if (!puedeEditar(c, p)) {
+            throw ApiException.forbidden(BORRADOR.equals(c.estado()) ? "Sin permiso para editar este presupuesto."
+                    : "Solo el solicitante del presupuesto corrige lo observado.");
         }
+    }
+
+    /** DEC-L122: el borrador lo redactan los redactores; lo observado, solo su solicitante. */
+    private static boolean puedeEditar(Ctx c, UsuarioPrincipal p) {
+        if (!EDITABLES.contains(c.estado()) || !puedeEscribir(c, p)) {
+            return false;
+        }
+        return BORRADOR.equals(c.estado()) || p.userId().equals(c.requesterId());
     }
 
     private static boolean veTodo(UsuarioPrincipal p) {

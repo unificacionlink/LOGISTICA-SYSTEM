@@ -5,6 +5,20 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L122 — Presupuesto aprobado: solo se reabre si el aprobador lo observa (2026-12-17, v0.97.0).**
+  Corrige DEC-L036: el solicitante ya no abre por su cuenta la revisión de un
+  presupuesto aprobado.
+  - «Modificar» (`PresupuestoService.modificar`) es ahora una observación del
+    **decisor** (aprobador copiado o Gerencia del CECO) sobre un APROBADO, con
+    motivo obligatorio (`decision_reason`, auditado como MODIFICAR). Pasa a
+    MODIFICADO y vuelve al solicitante. Nadie más lo reabre (ni PyC ni el
+    solicitante).
+  - Lo observado (OBSERVADO o MODIFICADO) lo corrige y reemite **solo el
+    solicitante del presupuesto** (`puedeEditar`); el BORRADOR lo siguen
+    redactando PyC, Gerencia, el aprobador del CECO y el solicitante.
+  - Sin cambios: mientras tanto rige la última versión aprobada (control
+    presupuestal, cumplimiento y borradores de REQ) hasta que se apruebe la nueva.
+
 - **DEC-L121 — Tiempo real en todo el proyecto: un hilo WebSocket por módulo (2026-12-17, v0.96.0).**
   - Regla del usuario: toda interacción entre usuarios (aprobar, emitir, recibir, despachar, cotizar,
     habilitar…) se ve **al instante** en la pantalla de los demás, sin recargar.

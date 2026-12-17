@@ -153,7 +153,7 @@ class ControlPresupuestalTest {
 		assertThrows(ApiException.class, () -> presupuestos.cumplimientoExcel(id, solicitante));
 
 		// --- En revision sigue rigiendo la version aprobada (no queda "sin presupuesto") ---
-		presupuestos.modificar(id, pyc);
+		presupuestos.modificar(id, "Revisar", aprobador);
 		ApiException enRevision = assertThrows(ApiException.class,
 				() -> enviar(ceco, Map.of("AC01001", 1), null, solicitante));
 		assertTrue(enRevision.getMessage().contains("excede"), enRevision.getMessage());

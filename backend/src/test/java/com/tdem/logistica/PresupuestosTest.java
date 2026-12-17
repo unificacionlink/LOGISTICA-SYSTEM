@@ -113,7 +113,10 @@ class PresupuestosTest {
 		assertEquals("OBSERVADO", b.estado());
 		assertEquals("Falta mano de obra", b.motivoDecision());
 
-		// --- Observado: se corrige y se vuelve a emitir ---
+		// --- Observado: solo su solicitante lo corrige y lo vuelve a emitir (DEC-L122) ---
+		assertFalse(service.obtener(id, pyc).permisos().editar());
+		assertThrows(ApiException.class, () -> service.guardarLineas(id, List.of(linea(ac1, 1, 0, 0, 0, 0, 0)), pyc));
+		assertThrows(ApiException.class, () -> service.emitir(id, aprobador));
 		service.guardarLineas(id, List.of(linea(ac1, 10, 0, 0, 0, 0, 5), linea(ac3, 0, 3, 0, 0, 0, 0)), solicitante);
 		service.emitir(id, solicitante);
 		b = service.decidir(id, "APROBADO", null, aprobador);
@@ -130,10 +133,20 @@ class PresupuestosTest {
 		jdbc.update("update precio_venta_producto set sale_price = 20 where company_id = ? and product_id = ?", tdem, ac1);
 		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, solicitante).total()));
 
-		// --- Revision: sigue rigiendo la version 1 hasta aprobar la 2 ---
-		assertThrows(ApiException.class, () -> service.modificar(id, logistica));
-		b = service.modificar(id, solicitante);
+		// --- Revision (DEC-L122): solo el decisor la abre, observandolo con motivo ---
+		assertFalse(service.obtener(id, solicitante).permisos().modificar());
+		assertTrue(service.obtener(id, aprobador).permisos().modificar());
+		assertThrows(ApiException.class, () -> service.modificar(id, "Ajustar", logistica));
+		assertThrows(ApiException.class, () -> service.modificar(id, "Ajustar", solicitante));
+		assertThrows(ApiException.class, () -> service.modificar(id, "Ajustar", pyc));
+		assertThrows(ApiException.class, () -> service.modificar(id, " ", aprobador));
+		b = service.modificar(id, "Sube la cantidad de julio", aprobador);
 		assertEquals("MODIFICADO", b.estado());
+		assertEquals("Sube la cantidad de julio", b.motivoDecision());
+		assertTrue(service.obtener(id, solicitante).permisos().editar());
+		assertFalse(service.obtener(id, aprobador).permisos().editar());
+		assertFalse(service.obtener(id, pyc).permisos().editar());
+		// Sigue rigiendo la version 1 hasta aprobar la 2.
 		assertEquals(1, b.versionVigente());
 		assertEquals(0, new BigDecimal("420.00").compareTo(b.total()), "precio vigente 20 mientras se edita");
 		service.emitir(id, solicitante);
@@ -264,7 +277,7 @@ class PresupuestosTest {
 		assertEquals("PENDIENTE_APROBACION", requerimientos.enviar(julio, solicitante).status());
 
 		// Re-aprobar: rehace los borradores, no toca el enviado ni duplica.
-		service.modificar(id, solicitante);
+		service.modificar(id, "Ajustar cantidades", gerencia);
 		service.guardarLineas(id, List.of(linea(simple, 9, 0, 0, 0, 0, 2), linea(tallas, 0, 1, 0, 0, 0, 0)), solicitante);
 		service.emitir(id, solicitante);
 		b = service.decidir(id, "APROBADO", null, gerencia);

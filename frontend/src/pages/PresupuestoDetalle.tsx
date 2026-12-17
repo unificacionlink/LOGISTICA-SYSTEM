@@ -50,7 +50,7 @@ const ACCION: Record<string, string> = {
   EMITIR: "Emitido",
   OBSERVAR: "Observado",
   APROBAR: "Aprobado",
-  MODIFICAR: "En modificación",
+  MODIFICAR: "Observado para modificar",
   ANULAR: "Anulado",
 };
 
@@ -304,12 +304,13 @@ export default function PresupuestoDetalle() {
 
   async function modificar() {
     if (!id) return;
-    const ok = await confirmar({
-      titulo: "¿Modificar el presupuesto aprobado?",
-      mensaje: "La versión aprobada sigue rigiendo hasta que se apruebe la nueva.",
-      confirmar: "Modificar",
+    const r = await confirmar({
+      titulo: "¿Observar el presupuesto aprobado?",
+      mensaje: "Vuelve al solicitante para corregirlo. La versión aprobada sigue rigiendo hasta que se apruebe la nueva.",
+      confirmar: "Observar",
+      motivo: "Qué debe corregir",
     });
-    if (ok) await ejecutar(() => modificarPresupuesto(id));
+    if (r) await ejecutar(() => modificarPresupuesto(id, r.motivo));
   }
 
   if (cargando) {
@@ -367,7 +368,8 @@ export default function PresupuestoDetalle() {
             {d.estado === "OBSERVADO" ? "Observado" : "Anulado"}: {d.motivoDecision}
           </Alert>
         )}
-        {d.estado === "MODIFICADO" && d.versionVigente && (
+        {d.estado === "MODIFICADO" && d.motivoDecision && <Alert tone="danger">Observado: {d.motivoDecision}</Alert>}
+        {(d.estado === "MODIFICADO" || d.estado === "OBSERVADO") && d.versionVigente && (
           <Alert tone="info">Rige la versión {d.versionVigente} aprobada hasta que se apruebe la nueva.</Alert>
         )}
       </div>
@@ -405,8 +407,8 @@ export default function PresupuestoDetalle() {
                 </Button>
               </>
             ) : d.permisos.modificar ? (
-              <Button loading={procesando} onClick={modificar}>
-                Modificar
+              <Button variant="ghost" loading={procesando} onClick={modificar}>
+                Observar para modificar
               </Button>
             ) : null}
             {!editando && <MenuAcciones acciones={menu} />}

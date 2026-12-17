@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.97.0",
+    titulo: "Un presupuesto aprobado solo se cambia si el aprobador lo observa",
+    cambios: [
+      "El solicitante ya no puede reabrir por su cuenta un presupuesto aprobado: el aprobador lo observa indicando qué corregir y vuelve al solicitante.",
+      "Solo el solicitante corrige un presupuesto observado y lo vuelve a emitir; mientras tanto sigue valiendo lo que estaba aprobado.",
+    ],
+  },
+  {
     version: "0.96.0",
     titulo: "Todo se actualiza al instante",
     cambios: [

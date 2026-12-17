@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.97.0 — 2026-12-17
+
+Presupuesto aprobado: solo se reabre si el aprobador lo observa (DEC-L122).
+
+- `PresupuestoService.modificar(id, motivo, principal)`: solo el decisor (aprobador copiado o Gerencia del CECO), motivo obligatorio en `decision_reason`; `POST /api/presupuestos/{id}/modificar` recibe `MotivoRequest`.
+- `puedeEditar`: OBSERVADO y MODIFICADO los edita y emite solo el solicitante del presupuesto; `permisos.modificar` = decisor sobre APROBADO.
+- Frontend `PresupuestoDetalle`: el aprobador ve «Observar para modificar» (pide qué corregir); el motivo se muestra en «En modificación».
+- Tests: `PresupuestosTest` (solicitante, PyC y Logística no reabren; sin motivo no; solo el solicitante corrige lo observado) y `ControlPresupuestalTest`.
+
 ## 0.96.0 — 2026-12-17
 
 Tiempo real en todo el proyecto: un hilo WebSocket por módulo (DEC-L121).

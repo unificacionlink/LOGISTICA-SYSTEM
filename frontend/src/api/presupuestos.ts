@@ -72,8 +72,9 @@ export function decidirPresupuesto(id: string, decision: "APROBADO" | "OBSERVADO
   return http.post<PresupuestoDetalle>(`/api/presupuestos/${id}/decidir`, { decision, motivo });
 }
 
-export function modificarPresupuesto(id: string) {
-  return http.post<PresupuestoDetalle>(`/api/presupuestos/${id}/modificar`, {});
+/** DEC-L122: el decisor observa un presupuesto aprobado y lo devuelve al solicitante. */
+export function modificarPresupuesto(id: string, motivo: string) {
+  return http.post<PresupuestoDetalle>(`/api/presupuestos/${id}/modificar`, { motivo });
 }
 
 export function anularPresupuesto(id: string, motivo: string) {
