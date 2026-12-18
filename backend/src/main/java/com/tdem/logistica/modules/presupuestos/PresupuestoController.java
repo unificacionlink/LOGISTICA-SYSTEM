@@ -143,4 +143,11 @@ public class PresupuestoController {
                                                      @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ApiResponse.ok(service.anular(id, request.motivo(), principal), "Presupuesto anulado.");
     }
+
+    /** DEC-L123: vuelve a mandar la version vigente a la hoja de Google de PyC. */
+    @PostMapping("/{id}/hoja-pyc")
+    public ApiResponse<Void> reenviarHojaPyc(@PathVariable UUID id, @AuthenticationPrincipal UsuarioPrincipal principal) {
+        service.reenviarHojaPyc(id, principal);
+        return ApiResponse.ok(null, "Reenvio en cola: la hoja de PyC se actualiza en un minuto.");
+    }
 }

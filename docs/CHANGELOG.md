@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.98.0 — 2026-12-18
+
+Presupuesto aprobado a la hoja de Google de PyC, una pestaña por CECO + periodo (DEC-L123).
+
+- V67: `envio_hoja_pyc` (bandeja de salida: `APROBADO`/`ANULADO`, `PENDIENTE`→`ENVIADO`/`ERROR`; sin hoja configurada espera) y carga inicial de lo ya aprobado.
+- `presupuestos/HojaPyc` (encola y arma los datos desde `presupuesto_version_linea`), `DespachadorHojaPyc` (`@Scheduled`, `app.hoja-pyc.intervalo-ms`), `ClienteHojaPyc` + `AppsScriptHojaPyc` (`HOJA_PYC_URL`, `HOJA_PYC_SECRETO`).
+- `PresupuestoService.decidir` (aprobar) y `anular` encolan; `reenviarHojaPyc` + `POST /api/presupuestos/{id}/hoja-pyc` (PYC/ADMIN).
+- `scripts/apps_script/hoja_pyc_presupuestos.gs`: aplicación web que escribe la pestaña.
+- Frontend `PresupuestoDetalle`: «Reenviar a la hoja de PyC» en el menú ⋯ (PYC/ADMIN, con versión aprobada).
+- Tests: `HojaPycTest` (aprobar encola y manda la pestaña con sus importes, reintento, espera sin configuración, anular, reenvío con permiso); `MigracionesFlywayTest` a 67.
+
 ## 0.97.0 — 2026-12-17
 
 Presupuesto aprobado: solo se reabre si el aprobador lo observa (DEC-L122).

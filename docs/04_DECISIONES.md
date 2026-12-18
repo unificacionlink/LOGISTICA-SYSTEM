@@ -5,6 +5,26 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L123 — Presupuesto aprobado a la hoja de Google de PyC (2026-12-18, v0.98.0).**
+  PyC (Brady) mide los presupuestos en una hoja de Google Sheets propia que su Apps Script conecta
+  con otra. Se pidió que cada presupuesto llegue solo a esa hoja, una pestaña por CECO + periodo.
+  - **Cuándo:** solo al aprobarse (cada versión nueva reescribe su pestaña) y al anularse uno que ya
+    tenía versión (la pestaña queda marcada ANULADO, en rojo, no se borra). Borradores y emitidos no.
+  - **Qué:** la versión congelada, con las columnas del Excel del presupuesto (SKU, producto, familia,
+    unidad, stock inicial, 6 meses, total, por cubrir, precio de venta, importe) y una cabecera.
+    Pestaña `<código CECO> <año>-S<semestre>`.
+  - **Cómo:** el sistema **empuja**; nunca una ruta pública que lea datos internos. `HojaPyc.encolar`
+    escribe en `envio_hoja_pyc` (V67) en la transacción de la decisión y `DespachadorHojaPyc` lo manda
+    después (mismo esquema que `correo_saliente`: `skip locked`, reintentos a 1/5/15/60 min, ERROR al
+    quinto fallo y al registro de errores del ADMIN). Google nunca frena una aprobación.
+  - **Destino:** la aplicación web de Apps Script de esa hoja (`scripts/apps_script/hoja_pyc_presupuestos.gs`,
+    `AppsScriptHojaPyc`, sigue el 302 de Apps Script). La clave compartida va en el cuerpo
+    (`HOJA_PYC_SECRETO` = propiedad `SECRETO` del script). Sin `HOJA_PYC_URL` los envíos esperan en
+    PENDIENTE: al configurarla sale todo, también lo aprobado antes.
+    Sin cuenta de servicio ni credenciales de Google en el sistema.
+  - V67 encola lo que ya estaba aprobado (APROBADO o MODIFICADO con versión). PyC/ADMIN pueden
+    «Reenviar a la hoja de PyC» desde el menú del presupuesto (`POST /api/presupuestos/{id}/hoja-pyc`).
+
 - **DEC-L122 — Presupuesto aprobado: solo se reabre si el aprobador lo observa (2026-12-17, v0.97.0).**
   Corrige DEC-L036: el solicitante ya no abre por su cuenta la revisión de un
   presupuesto aprobado.

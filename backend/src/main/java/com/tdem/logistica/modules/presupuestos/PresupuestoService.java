@@ -78,14 +78,17 @@ public class PresupuestoService {
     private final Auditoria auditoria;
     private final ControlPresupuestalService control;
     private final BorradoresPresupuestoService borradores;
+    private final HojaPyc hojaPyc;
 
     public PresupuestoService(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, Auditoria auditoria,
-                              ControlPresupuestalService control, BorradoresPresupuestoService borradores) {
+                              ControlPresupuestalService control, BorradoresPresupuestoService borradores,
+                              HojaPyc hojaPyc) {
         this.jdbc = jdbc;
         this.named = named;
         this.auditoria = auditoria;
         this.control = control;
         this.borradores = borradores;
+        this.hojaPyc = hojaPyc;
     }
 
     /** Lo necesario para autorizar una accion sobre un presupuesto. */
@@ -285,7 +288,7 @@ public class PresupuestoService {
         List<HistorialPresupuestoDto> historial = jdbc.query("""
                 select lc.accion, u.display_name, lc.created_at, lc.despues ->> 'motivo'
                 from log_cambios lc left join usuario u on u.user_id = lc.usuario_id
-                where lc.entidad = 'PRESUPUESTO' and lc.entidad_id = ? and lc.accion <> 'PROGRAMACION'
+                where lc.entidad = 'PRESUPUESTO' and lc.entidad_id = ? and lc.accion not in ('PROGRAMACION', 'REENVIAR_HOJA_PYC')
                 order by lc.created_at""",
                 (rs, i) -> new HistorialPresupuestoDto(rs.getString(1), rs.getString(2), instante(rs, 3),
                         rs.getString(4)), id);
@@ -543,6 +546,8 @@ public class PresupuestoService {
                     Map.of("estado", APROBADO, "version", v.numero()), principal.userId());
             // DEC-L049: un REQ en borrador por mes programado.
             borradores.generar(id, v.id(), principal.userId());
+            // DEC-L123: la version aprobada va a la hoja de Google de PyC.
+            hojaPyc.encolar(id, v.id(), HojaPyc.APROBADO);
         }
         return obtener(id, principal);
     }
@@ -631,7 +636,23 @@ public class PresupuestoService {
                 where budget_id = ?""", motivo.trim(), id);
         auditoria.registrar("PRESUPUESTO", id, "ANULAR", Map.of("estado", c.estado()),
                 Map.of("estado", ANULADO, "motivo", motivo.trim()), principal.userId());
+        // DEC-L123: si ya estaba en la hoja de PyC, su pestana queda marcada como anulada.
+        hojaPyc.encolar(id, c.currentVersionId(), HojaPyc.ANULADO);
         return obtener(id, principal);
+    }
+
+    /** DEC-L123: vuelve a mandar la version vigente a la hoja de PyC (p. ej. tras arreglar el Apps Script). */
+    @Transactional
+    public void reenviarHojaPyc(UUID id, UsuarioPrincipal principal) {
+        if (!esPyc(principal) && !principal.tieneAlgunRol(Roles.ADMIN)) {
+            throw ApiException.forbidden("Solo PYC o ADMIN reenvian presupuestos a la hoja de PyC.");
+        }
+        Ctx c = ctx(id, principal, false);
+        if (c.currentVersionId() == null) {
+            throw ApiException.badRequest("El presupuesto aun no tiene una version aprobada.");
+        }
+        hojaPyc.encolar(id, c.currentVersionId(), ANULADO.equals(c.estado()) ? HojaPyc.ANULADO : HojaPyc.APROBADO);
+        auditoria.registrar("PRESUPUESTO", id, "REENVIAR_HOJA_PYC", Map.of(), Map.of(), principal.userId());
     }
 
     // ---------------------------------------------------------------- cumplimiento (RES-01/RES-02)

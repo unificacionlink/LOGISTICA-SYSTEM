@@ -72,6 +72,23 @@ marcha blanca. Render cobra por servicio y no se puede compartir el de RRHH
    los que fallan 5 veces aparecen en **Administracion → Registro → Errores**
    como `CorreoNoEnviado`. Sin la key, los correos quedan `OMITIDO`.
 
+## Hoja de Google de PyC (DEC-L123)
+
+Cada presupuesto aprobado se copia a la hoja de PyC, una pestaña por CECO + periodo.
+
+1. Abrir la hoja con una cuenta que la pueda editar → **Extensiones → Apps Script** → pegar
+   `scripts/apps_script/hoja_pyc_presupuestos.gs` completo → Guardar.
+2. **Configuración del proyecto → Propiedades del script → Agregar**: `SECRETO` = una clave larga
+   al azar (la misma va en Render).
+3. **Implementar → Nueva implementación → Aplicación web**: ejecutar como *Yo*, acceso *Cualquier
+   persona* → Implementar y aceptar permisos. Copiar la URL que termina en `/exec`.
+4. En Render: `HOJA_PYC_URL` = esa URL y `HOJA_PYC_SECRETO` = la clave. Al reiniciar, en el primer
+   minuto se mandan los presupuestos ya aprobados y todo lo aprobado mientras tanto.
+5. Si se cambia el script: **Administrar implementaciones → editar → Nueva versión** (la URL no
+   cambia). Envíos en la tabla `envio_hoja_pyc`; los que fallan 5 veces aparecen en
+   **Administración → Registro → Errores** como `HojaPycNoActualizada`, y se reenvían desde el menú
+   del presupuesto. Abrir la URL en el navegador debe responder `{"ok":true,...}`.
+
 ## Alta de usuarios reales (DEC-L024)
 
 1. Configurar `RRHH_API_URL` y `RRHH_SYNC_SERVICE_TOKEN` (ver

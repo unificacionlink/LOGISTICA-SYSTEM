@@ -75,6 +75,13 @@ app:
     from-name: ${CORREO_FROM_NAME:Logística TDEM}
     intervalo-ms: ${CORREO_INTERVALO_MS:30000}
     recordatorio-cron: ${CORREO_RECORDATORIO_CRON:0 0 8 * * MON-SAT}
+  # Presupuesto aprobado a la hoja de Google de PyC (DEC-L123): URL de la
+  # aplicacion web de Apps Script (scripts/apps_script/hoja_pyc_presupuestos.gs)
+  # y la clave que el script guarda en su propiedad SECRETO. Sin ellas, los envios esperan en cola.
+  hoja-pyc:
+    url: ${HOJA_PYC_URL:}
+    secreto: ${HOJA_PYC_SECRETO:}
+    intervalo-ms: ${HOJA_PYC_INTERVALO_MS:60000}
   cookie-secure: ${COOKIE_SECURE:true}
   # Storage compatible con S3 (DEC-L015/DEC-L072). Hoy: Supabase Storage del
   # proyecto LOGISTICA-TDEM (endpoint https://<ref>.storage.supabase.co/storage/v1/s3,

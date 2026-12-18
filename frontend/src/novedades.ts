@@ -13,6 +13,15 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.98.0",
+    titulo: "Los presupuestos aprobados llegan a la hoja de Google de PyC",
+    cambios: [
+      "Al aprobarse un presupuesto, su programación se copia sola a la hoja de Google de PyC, en una pestaña por CECO y semestre.",
+      "Si se aprueba una nueva versión, la pestaña se actualiza; si se anula, queda marcada en rojo.",
+      "PyC puede volver a enviarlo desde el menú del presupuesto.",
+    ],
+  },
+  {
     version: "0.97.0",
     titulo: "Un presupuesto aprobado solo se cambia si el aprobador lo observa",
     cambios: [

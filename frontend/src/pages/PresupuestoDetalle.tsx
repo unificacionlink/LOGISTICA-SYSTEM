@@ -10,7 +10,9 @@ import {
   guardarLineas,
   modificarPresupuesto,
   obtenerPresupuesto,
+  reenviarHojaPyc,
 } from "../api/presupuestos";
+import { useAuth } from "../auth/AuthContext";
 import type { ApiResponse } from "../api/http";
 import type { PresupuestoDetalle as Detalle, ProductoPresupuesto } from "../api/types";
 import { useEnVivo } from "../realtime/useEnVivo";
@@ -168,6 +170,7 @@ export default function PresupuestoDetalle() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const confirmar = useConfirmar();
+  const { tieneAlgunRol } = useAuth();
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -292,6 +295,18 @@ export default function PresupuestoDetalle() {
     if (r) await ejecutar(() => anularPresupuesto(id, r.motivo));
   }
 
+  /** DEC-L123: la versión vigente vuelve a la hoja de Google de PyC. */
+  async function reenviarHoja() {
+    if (!id) return;
+    setProcesando(true);
+    setError(null);
+    setExito(null);
+    const res = await reenviarHojaPyc(id);
+    setProcesando(false);
+    if (res.ok) setExito(res.message);
+    else setError(res.message);
+  }
+
   async function emitir(d: Detalle) {
     if (!id) return;
     const ok = await confirmar({
@@ -337,6 +352,9 @@ export default function PresupuestoDetalle() {
   const meses = mesesDelSemestre(d.semestre);
   const editando = borrador !== null;
   const menu: AccionMenu[] = [];
+  if (d.versionVigente != null && tieneAlgunRol("PYC", "ADMIN")) {
+    menu.push({ label: "Reenviar a la hoja de PyC", disabled: procesando, onClick: reenviarHoja });
+  }
   if (d.permisos.anular) menu.push({ label: "Anular presupuesto", peligro: true, disabled: procesando, onClick: anular });
 
   return (

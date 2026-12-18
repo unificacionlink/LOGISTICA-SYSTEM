@@ -177,6 +177,10 @@ dominio `tdemperu.com` ya verificado; sin ella los correos quedan `OMITIDO`),
 bandeja) y `CORREO_RECORDATORIO_CRON` (default `0 0 8 * * MON-SAT`, hora de Lima).
 Los enlaces de los correos usan `APP_PUBLIC_URL`.
 
+Hoja de Google de PyC (DEC-L123): `HOJA_PYC_URL` (URL `/exec` de la aplicación web de Apps
+Script de la hoja), `HOJA_PYC_SECRETO` (igual a la propiedad `SECRETO` del script) y
+`HOJA_PYC_INTERVALO_MS` (default 60000). Sin URL o clave, los envíos esperan en `PENDIENTE`.
+
 Frontend (`frontend/.env.local`, gitignored): `VITE_API_URL`.
 
 ## Scripts

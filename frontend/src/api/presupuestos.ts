@@ -80,3 +80,8 @@ export function modificarPresupuesto(id: string, motivo: string) {
 export function anularPresupuesto(id: string, motivo: string) {
   return http.post<PresupuestoDetalle>(`/api/presupuestos/${id}/anular`, { motivo });
 }
+
+/** DEC-L123: vuelve a mandar la versión vigente a la hoja de Google de PyC. */
+export function reenviarHojaPyc(id: string) {
+  return http.post<null>(`/api/presupuestos/${id}/hoja-pyc`, {});
+}
