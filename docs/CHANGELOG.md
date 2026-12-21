@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.102.1 — 2026-12-21
+
+- Visor de documentos (DEC-L126): el PDF del panel abre ajustado al ancho (`#view=FitH`); en «página completa» el visor de Edge dejaba la hoja pegada a la izquierda.
+
 ## 0.102.0 — 2026-12-21
 
 Vista previa de un formato antes de guardarlo (DEC-L127).

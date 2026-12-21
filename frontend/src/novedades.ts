@@ -13,6 +13,11 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.102.1",
+    titulo: "Documentos más fáciles de leer",
+    cambios: ["Al ver un PDF, la hoja ocupa todo el ancho del panel en vez de quedar a un costado."],
+  },
+  {
     version: "0.102.0",
     titulo: "Vista previa antes de guardar",
     cambios: [

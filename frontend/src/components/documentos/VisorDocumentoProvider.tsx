@@ -119,7 +119,8 @@ function PanelVisor({ abierto, onCerrar }: { abierto: Abierto; onCerrar: () => v
             <img src={url} alt={documento.nombre} className="max-h-full max-w-full object-contain shadow-superficie" />
           </div>
         ) : (
-          <iframe src={url} title={documento.nombre} className="block h-full w-full border-0" />
+          // Ajustado al ancho: con "página completa" el visor de Edge deja la hoja pegada a la izquierda.
+          <iframe src={`${url}#view=FitH`} title={documento.nombre} className="block h-full w-full border-0" />
         )}
       </div>
     </PanelLateral>
