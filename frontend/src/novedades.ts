@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.99.0",
+    titulo: "Cada producto con su marca, modelo, tipo y si lleva N° de serie",
+    cambios: [
+      "En el catálogo, Logística abre la ficha de cada producto y registra marca, modelo, si es gasto, activo menor o activo, si es crítico y si lleva N° de serie (o numeración de talonario en los formatos).",
+      "Un producto puede quedar activo, inactivo o descontinuado; los que salen del catálogo se ven aparte.",
+      "Además del stock mínimo se puede fijar un máximo; el stock marca lo que lo supera.",
+      "El buscador también encuentra productos por marca, modelo y código anterior.",
+    ],
+  },
+  {
     version: "0.98.0",
     titulo: "Los presupuestos aprobados llegan a la hoja de Google de PyC",
     cambios: [

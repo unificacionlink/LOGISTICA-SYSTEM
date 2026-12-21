@@ -233,9 +233,10 @@ class StockCentralTest {
 		aprobacionService.decidir(aprobacion, new DecidirAprobacionRequest("APROBADO", null, null),
 				new UsuarioPrincipal(usuario("admin@logistica.test"), List.of("ADMIN")));
 
-		// Reservas: 5 + 3 del SKU con 8, 2 del SKU con 2.
-		assertEquals(0, new BigDecimal("5").compareTo(reservado(items.get(0))));
-		assertEquals(0, new BigDecimal("3").compareTo(reservado(items.get(1))));
+		// Reservas: 5 + 3 del SKU con 8 (sin orden definido entre dos lineas del mismo SKU), 2 del SKU con 2.
+		List<BigDecimal> mismoSku = java.util.stream.Stream.of(reservado(items.get(0)), reservado(items.get(1)))
+				.map(BigDecimal::stripTrailingZeros).sorted().toList();
+		assertEquals(List.of(new BigDecimal("3"), new BigDecimal("5")), mismoSku);
 		assertEquals(0, new BigDecimal("2").compareTo(reservado(items.get(2))));
 		assertEquals(0, saldo(conStock, logistica).disponible().signum(), "no se aparta mas de lo que hay");
 		// Necesidades: 2 del segundo item + 2 del SKU con 2 + 4 de cada uno de los otros 7 = 32.

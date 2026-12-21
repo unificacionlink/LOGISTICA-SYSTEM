@@ -49,8 +49,9 @@ public class StockController {
     @PutMapping("/variantes/{variantId}/minimo")
     public ApiResponse<SaldoStockDto> minimo(@PathVariable UUID variantId, @Valid @RequestBody MinimoStockRequest request,
                                              @AuthenticationPrincipal UsuarioPrincipal principal) {
-        SaldoStockDto s = service.fijarMinimo(variantId, request.minimo(), principal);
-        return ApiResponse.ok(s, s.minimo() == null ? "Stock minimo quitado." : "Stock minimo actualizado.");
+        SaldoStockDto s = service.fijarMinMax(variantId, request.minimo(), request.maximo(), principal);
+        return ApiResponse.ok(s, s.minimo() == null && s.maximo() == null
+                ? "Stock minimo y maximo quitados." : "Stock minimo y maximo actualizados.");
     }
 
     // ---------- Inventario por Excel ----------

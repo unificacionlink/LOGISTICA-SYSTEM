@@ -95,7 +95,13 @@ public final class RequerimientoMapper {
                 v.getProducto().getFamilia().getTipo().getProductTypeId(),
                 v.getProducto().getFamilia().getTipo().getName(),
                 imagenUrl,
-                v.getProducto().getAttentionDays());
+                v.getProducto().getAttentionDays(),
+                v.getProducto().getBrand(),
+                v.getProducto().getModel(),
+                v.getProducto().getCostClass(),
+                v.getProducto().isCritical(),
+                v.getProducto().getSerialMode(),
+                v.getLegacyCode());
     }
 
     public static FamiliaDto toDto(FamiliaProducto f) {

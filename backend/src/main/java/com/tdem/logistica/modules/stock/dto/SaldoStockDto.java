@@ -26,5 +26,7 @@ public record SaldoStockDto(
         BigDecimal minimo,
         Instant ultimoMovimiento,
         /* Devuelto desde destino y recibido en cuarentena (ALM-03); no cuenta como disponible. */
-        BigDecimal enCuarentena) {
+        BigDecimal enCuarentena,
+        /* Stock maximo del almacen central; null = sin maximo (DEC-L124). */
+        BigDecimal maximo) {
 }

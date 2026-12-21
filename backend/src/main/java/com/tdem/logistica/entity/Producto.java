@@ -44,4 +44,26 @@ public class Producto {
     /** Plazo de atencion en dias calendario; null = sin configurar (DEC-L035). */
     @Column(name = "attention_days")
     private Integer attentionDays;
+
+    /* Detalle del catalogo (DEC-L124). */
+    @Column(name = "brand")
+    private String brand;
+
+    @Column(name = "model")
+    private String model;
+
+    /** GASTO, ACTIVO_MENOR o ACTIVO. */
+    @Column(name = "cost_class", nullable = false)
+    private String costClass;
+
+    @Column(name = "is_critical", nullable = false)
+    private boolean critical;
+
+    /** ACTIVO, INACTIVO o DESCONTINUADO; {@code active} = ACTIVO. */
+    @Column(name = "catalog_status", nullable = false)
+    private String catalogStatus;
+
+    /** NINGUNA, UNIDAD (un N° por unidad) o RANGO (numeracion del talonario). */
+    @Column(name = "serial_mode", nullable = false)
+    private String serialMode;
 }

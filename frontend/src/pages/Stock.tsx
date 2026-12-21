@@ -187,7 +187,7 @@ export default function Stock() {
                   <th className={`${th} col-sec text-right`}>Reservado</th>
                   <th className={`${th} col-sec text-right`}>Cuarentena</th>
                   <th className={`${th} text-right`}>Disponible</th>
-                  <th className={`${th} col-sec text-right`}>Mínimo</th>
+                  <th className={`${th} col-sec text-right`}>Mín / Máx</th>
                   <th className={`${th} col-sec`} />
                 </tr>
               </thead>
@@ -223,6 +223,8 @@ export default function Stock() {
                     </td>
                     <td className="col-sec px-4 py-2.5 text-right text-slate-500">
                       {s.minimo != null ? fmtCantidad(s.minimo) : "—"}
+                      <span className="text-slate-300"> / </span>
+                      {s.maximo != null ? fmtCantidad(s.maximo) : "—"}
                     </td>
                     <td className="col-sec px-4 py-2.5">
                       <EstadoStock saldo={s} />

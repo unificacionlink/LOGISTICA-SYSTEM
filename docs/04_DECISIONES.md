@@ -5,6 +5,41 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L124 — Catálogo con más detalle por producto e importación de la hoja de Logística (2026-12-21, v0.99.0).**
+  En la reunión del 18/12 Logística pidió más detalle por producto y distinguir los que llevan N° de serie;
+  armó la hoja «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (una fila por proveedor × ítem, con el
+  código del sistema anterior `A0xxx`).
+  - **Campos del producto (V68):** `brand`, `model`, `cost_class` (`GASTO`/`ACTIVO_MENOR`/`ACTIVO`),
+    `is_critical`, `catalog_status` (`ACTIVO`/`INACTIVO`/`DESCONTINUADO`) y `serial_mode`
+    (`NINGUNA`/`UNIDAD`/`RANGO`; `RANGO` = numeración del talonario de la formatería). `active` sigue siendo
+    lo que leen los módulos y se mantiene = `catalog_status = 'ACTIVO'`; las columnas de diseño
+    `is_asset` y `serial_control` se mantienen como espejo (`cost_class <> 'GASTO'`, `serial_mode <> 'NINGUNA'`).
+    `producto_variante.legacy_code` guarda el `A0xxx` (único) y el buscador busca por él, marca y modelo.
+  - **Ficha del producto** (Catálogo › ⋯ › Ficha del producto, LOGISTICA/ADMIN, `FichaProductoService`):
+    edita esos campos; descontinuar exige motivo; cambiar estado, serie, tipo o criticidad queda en
+    `log_cambios` (con el stock físico al momento del cambio). Inactivos y descontinuados se listan aparte.
+  - **Stock máximo:** `stock_minimo.max_qty` (mínimo o máximo, al menos uno; máximo ≥ mínimo). Se fija en el
+    kardex junto al mínimo; sobre el máximo, la fila se marca «Sobre máximo». La carga de inventario por Excel
+    sigue fijando solo el mínimo.
+  - **Fuente:** la hoja se importa **una sola vez** (`scripts/importar_catalogo_detallado.py`, mismo patrón que
+    DEC-L085: no toca la BD, genera `REVISION_CATALOGO.xlsx`, `PROPUESTA_PRODUCTOS_NUEVOS.xlsx` y
+    `actualizar_catalogo.sql` idempotente); desde entonces **el sistema es la fuente** y la hoja queda como
+    histórico. Cruce: código anterior → SKU de la V38.7 → variante; si no, nombre sin talla; si no, mismas
+    palabras contando la marca/modelo de la fila (el catálogo lleva la marca en el nombre) o nombre del sistema
+    recortado tras un número o conector. Lo que no cruza **se crea** (como `MaestroService.crear`, correlativo
+    al correr el SQL): si una descripción viene con logos o modelos distintos son productos distintos y el
+    logo/modelo va en el nombre; las tallas son variantes; solo lo idéntico es repetido. La familia sale del
+    artículo (primera palabra) y de la FAMILIA de la hoja, con unas pocas correcciones a mano; lo parecido a un
+    producto existente queda marcado en la revisión. Respuestas de Logística (21/12): estado **tal cual la
+    hoja**, por talla (variante inactiva si su fila lo está; el producto queda activo si alguna talla lo está);
+    crítico y tipo, que son del producto, por mayoría de sus filas; marca solo si es una sola (si no, la pone
+    cada proveedor o se anota al recibir); mínimo y máximo de la hoja reemplazan al de la carga inicial; la
+    serie es la columna SERIE? de la hoja. Marca o modelo que son empresa, cliente o proyecto no se cargan.
+    Los proveedores de cada ítem (por RUC; uno mal escrito en la hoja se corrige en el script) quedan
+    habilitados para el producto y su «ítem comercializado» se guarda como equivalencia (misma clave que
+    `CotizacionOcrParser.clave`). El SQL se aplica en producción solo tras la revisión de Logística.
+  - La trazabilidad por N° de serie (qué unidad entró, a qué CECO salió) es la siguiente entrega (DEC-L125).
+
 - **DEC-L123 — Presupuesto aprobado a la hoja de Google de PyC (2026-12-18, v0.98.0).**
   PyC (Brady) mide los presupuestos en una hoja de Google Sheets propia que su Apps Script conecta
   con otra. Se pidió que cada presupuesto llegue solo a esa hoja, una pestaña por CECO + periodo.

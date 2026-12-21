@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.99.0 — 2026-12-21
+
+Catálogo con más detalle por producto e importación única de la hoja de Logística (DEC-L124).
+
+- V68: `producto.brand`, `model`, `cost_class`, `is_critical`, `catalog_status`, `serial_mode` (checks; datos previos desde `active`, `is_asset`, `serial_control`); `producto_variante.legacy_code` (único parcial); `stock_minimo.max_qty`, `min_qty` nullable y checks de rango.
+- `maestro/FichaProductoService` + `DetalleProducto`: `GET /api/maestro/productos/{id}`, `PATCH /api/maestro/productos/{id}` (`EditarProductoRequest`: estado reemplaza a `activo`, descontinuar con motivo, auditoría `EDITAR_FICHA`), `GET /api/maestro/productos/inactivos`. `CrearProductoRequest` acepta el detalle.
+- `VarianteCatalogoDto` suma marca, modelo, tipo, crítico, modo de serie y código anterior.
+- Stock: `PUT /api/stock/variantes/{id}/minimo` recibe `{minimo, maximo}` (`StockService.fijarMinMax`); `SaldoStockDto.maximo`.
+- Frontend: `components/maestro/FichaProducto` (panel lateral) y `ListaInactivos`; Catálogo con un solo filtro (críticos, con serie, activos, sin precio, inactivos) y etiquetas Crítico / Con serie / Talonario; buscador por marca, modelo y código anterior; kardex con mínimo y máximo, estado «Sobre máximo».
+- `scripts/importar_catalogo_detallado.py`: cruce de la hoja con el catálogo (código anterior, nombre, mismas palabras con la marca, nombre recortado), alta de los productos y tallas que faltan (logo/modelo distinto = producto distinto), revisión y `actualizar_catalogo.sql` idempotente (productos nuevos, detalle, estado por talla, código anterior, mín/máx, proveedor por producto, equivalencias).
+- Tests: `CatalogoDetalladoTest` (alta con detalle, ficha editable, descontinuar con motivo, mínimo y máximo); `MigracionesFlywayTest` a 68; `StockCentralTest` ya no depende del orden de dos líneas del mismo SKU.
+
 ## 0.98.0 — 2026-12-18
 
 Presupuesto aprobado a la hoja de Google de PyC, una pestaña por CECO + periodo (DEC-L123).

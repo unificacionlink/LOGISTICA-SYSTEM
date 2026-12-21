@@ -43,7 +43,7 @@ public class StockService {
                  where r.status = 'RECIBIDA_OBSERVADA' group by si.variant_id)
             select v.variant_id, p.product_id, p.sku_base, p.name, v.attribute_value, v.internal_variant_code,
                    t.product_type_id, t.name, f.family_id, f.name, u.code,
-                   coalesce(fis.q, 0), coalesce(res.q, 0), sm.min_qty, fis.ult, coalesce(cua.q, 0)
+                   coalesce(fis.q, 0), coalesce(res.q, 0), sm.min_qty, fis.ult, coalesce(cua.q, 0), sm.max_qty
               from producto_variante v
               join producto p on p.product_id = v.product_id
               join familia_producto f on f.family_id = p.family_id
@@ -65,7 +65,7 @@ public class StockService {
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class), rs.getString(8),
                 rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), fisico, reservado,
                 fisico.subtract(reservado), rs.getBigDecimal(14), ult != null ? ult.toInstant() : null,
-                rs.getBigDecimal(16));
+                rs.getBigDecimal(16), rs.getBigDecimal(17));
     };
 
     private final RequerimientoItemRepository requerimientoItemRepository;
@@ -349,29 +349,56 @@ public class StockService {
         return saldo(almacen.getWarehouseId(), variante.getVariantId());
     }
 
-    /** Fija o quita (null) el stock minimo del SKU. */
+    /** Solo el minimo: conserva el maximo que hubiera. */
     @Transactional
     public SaldoStockDto fijarMinimo(UUID variantId, BigDecimal minimo, UsuarioPrincipal principal) {
+        UUID almacen = exigirVarianteDelCentral(variantId, principal);
+        guardarMinimo(almacen, variantId, minimo, principal.userId());
+        return saldo(almacen, variantId);
+    }
+
+    /** Minimo y maximo del SKU en el almacen central (DEC-L124); null quita cada uno. */
+    @Transactional
+    public SaldoStockDto fijarMinMax(UUID variantId, BigDecimal minimo, BigDecimal maximo, UsuarioPrincipal principal) {
+        if (minimo != null && maximo != null && maximo.compareTo(minimo) < 0) {
+            throw ApiException.badRequest("El maximo no puede ser menor que el minimo.");
+        }
+        UUID almacen = exigirVarianteDelCentral(variantId, principal);
+        guardarMinMax(almacen, variantId, minimo, maximo, principal.userId());
+        return saldo(almacen, variantId);
+    }
+
+    private UUID exigirVarianteDelCentral(UUID variantId, UsuarioPrincipal principal) {
         exigirLogisticaOAdmin(principal);
         UUID almacen = almacenCentral.obtener().getWarehouseId();
         if (productoVarianteRepository.findActivasPorId(List.of(variantId)).isEmpty()) {
             throw ApiException.badRequest("El producto seleccionado ya no esta disponible.");
         }
-        guardarMinimo(almacen, variantId, minimo, principal.userId());
-        return saldo(almacen, variantId);
+        return almacen;
     }
 
+    /** Fija el minimo y deja el maximo como estaba (la carga por Excel solo trae minimo). */
     void guardarMinimo(UUID warehouseId, UUID variantId, BigDecimal minimo, UUID userId) {
-        if (minimo == null) {
+        BigDecimal maximo = jdbc.query("select max_qty from stock_minimo where warehouse_id = ? and variant_id = ?",
+                rs -> rs.next() ? rs.getBigDecimal(1) : null, warehouseId, variantId);
+        if (minimo != null && maximo != null && maximo.compareTo(minimo) < 0) {
+            maximo = null;  // un minimo nuevo por encima del maximo lo deja sin efecto
+        }
+        guardarMinMax(warehouseId, variantId, minimo, maximo, userId);
+    }
+
+    private void guardarMinMax(UUID warehouseId, UUID variantId, BigDecimal minimo, BigDecimal maximo, UUID userId) {
+        if (minimo == null && maximo == null) {
             jdbc.update("delete from stock_minimo where warehouse_id = ? and variant_id = ?", warehouseId, variantId);
             return;
         }
         jdbc.update("""
-                insert into stock_minimo (warehouse_id, variant_id, min_qty, updated_by, updated_at)
-                values (?, ?, ?, ?, now())
+                insert into stock_minimo (warehouse_id, variant_id, min_qty, max_qty, updated_by, updated_at)
+                values (?, ?, ?, ?, ?, now())
                 on conflict (warehouse_id, variant_id)
-                do update set min_qty = excluded.min_qty, updated_by = excluded.updated_by, updated_at = now()""",
-                warehouseId, variantId, minimo, userId);
+                do update set min_qty = excluded.min_qty, max_qty = excluded.max_qty,
+                              updated_by = excluded.updated_by, updated_at = now()""",
+                warehouseId, variantId, minimo, maximo, userId);
     }
 
     private BigDecimal saldoDisponible(Almacen almacen, UUID productId, UUID variantId) {

@@ -16,5 +16,12 @@ public record VarianteCatalogoDto(
         String tipoNombre,
         String imagenUrl,
         /** Plazo de atencion del SKU en dias calendario; null = sin configurar (DEC-L035). */
-        Integer plazoAtencionDias) {
+        Integer plazoAtencionDias,
+        /* Detalle del catalogo (DEC-L124). */
+        String marca,
+        String modelo,
+        String tipoCosto,
+        boolean critico,
+        String modoSerie,
+        String codigoAnterior) {
 }

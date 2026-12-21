@@ -157,7 +157,8 @@ export default function BuscadorProductos({
     const coincide = buscador(query);
     return variantes
       .filter((v) => coincideFamilia(filtroFamilia, v.tipoId, v.familiaId))
-      .filter((v) => coincide(v.etiqueta));
+      // DEC-L124: también por marca, modelo y código del sistema anterior.
+      .filter((v) => coincide(`${v.etiqueta} ${v.marca ?? ""} ${v.modelo ?? ""} ${v.codigoAnterior ?? ""}`));
   }, [query, filtroFamilia, variantes]);
   const [limite, setLimite] = useState(POR_PAGINA);
   // Al cambiar la busqueda vuelve a mostrar la primera tanda.

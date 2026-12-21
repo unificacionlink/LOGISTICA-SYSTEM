@@ -113,6 +113,44 @@ export interface VarianteCatalogo {
   imagenUrl: string | null;
   /** Plazo de atención del SKU en días calendario; null = sin configurar (DEC-L035). */
   plazoAtencionDias: number | null;
+  /* Detalle del catálogo (DEC-L124). */
+  marca: string | null;
+  modelo: string | null;
+  tipoCosto: TipoCosto;
+  critico: boolean;
+  modoSerie: ModoSerie;
+  /** Código del sistema anterior (A0xxx). */
+  codigoAnterior: string | null;
+}
+
+export type TipoCosto = "GASTO" | "ACTIVO_MENOR" | "ACTIVO";
+export type ModoSerie = "NINGUNA" | "UNIDAD" | "RANGO";
+export type EstadoCodigo = "ACTIVO" | "INACTIVO" | "DESCONTINUADO";
+
+/** Ficha del producto en el maestro (DEC-L124). */
+export interface FichaProducto {
+  productId: string;
+  skuBase: string;
+  nombre: string;
+  uomId: string;
+  unidad: string;
+  familia: string;
+  marca: string | null;
+  modelo: string | null;
+  tipoCosto: TipoCosto;
+  critico: boolean;
+  estado: EstadoCodigo;
+  modoSerie: ModoSerie;
+  stockFisico: number;
+  variantes: { variantId: string; codigo: string; atributo: string | null; codigoAnterior: string | null }[];
+}
+
+export interface ProductoInactivo {
+  productId: string;
+  skuBase: string;
+  nombre: string;
+  familia: string;
+  estado: EstadoCodigo;
 }
 
 /** Variante con el disponible del almacén central (físico - reservado), pedido aparte y fresco. */
@@ -187,6 +225,8 @@ export interface SaldoStock {
   ultimoMovimiento: string | null;
   /** Devuelto desde destino, recibido en cuarentena (no disponible). */
   enCuarentena: number;
+  /** Stock máximo; null = sin máximo (DEC-L124). */
+  maximo: number | null;
 }
 
 export interface MovimientoKardex {

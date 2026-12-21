@@ -1,6 +1,18 @@
 import { enCache, luegoInvalidar, MINUTO } from "./cache";
 import { http } from "./http";
-import type { Clasificacion, PrecioVenta, PreciosVenta, ProductoCreado, SolicitudProducto, TipoAtributo } from "./types";
+import type {
+  Clasificacion,
+  EstadoCodigo,
+  FichaProducto,
+  ModoSerie,
+  PrecioVenta,
+  PreciosVenta,
+  ProductoCreado,
+  ProductoInactivo,
+  SolicitudProducto,
+  TipoAtributo,
+  TipoCosto,
+} from "./types";
 
 // Maestro de productos y solicitudes de alta (DEC-L025, RF-004).
 
@@ -20,8 +32,30 @@ export function crearProducto(input: CrearProductoInput) {
   return luegoInvalidar(http.post<ProductoCreado>("/api/maestro/productos", input), "catalogo");
 }
 
-export function editarProducto(productId: string, cambios: { nombre?: string; uomId?: string; activo?: boolean }) {
+/** Cambios a un producto: lo que no se envía no cambia; marca o modelo vacíos se borran (DEC-L124). */
+export interface CambiosProducto {
+  nombre?: string;
+  uomId?: string;
+  activo?: boolean;
+  marca?: string;
+  modelo?: string;
+  tipoCosto?: TipoCosto;
+  critico?: boolean;
+  estado?: EstadoCodigo;
+  modoSerie?: ModoSerie;
+  motivo?: string;
+}
+
+export function editarProducto(productId: string, cambios: CambiosProducto) {
   return luegoInvalidar(http.patch<ProductoCreado>(`/api/maestro/productos/${productId}`, cambios), "catalogo");
+}
+
+export function obtenerFichaProducto(productId: string) {
+  return http.get<FichaProducto>(`/api/maestro/productos/${productId}`);
+}
+
+export function listarProductosInactivos() {
+  return http.get<ProductoInactivo[]>("/api/maestro/productos/inactivos");
 }
 
 export function agregarVariante(productId: string, tipo: TipoAtributo, valor: string) {

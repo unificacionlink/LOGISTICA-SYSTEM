@@ -33,4 +33,8 @@ public class ProductoVariante {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    /** Codigo del sistema anterior (A0xxx), para cruzar y buscar (DEC-L124). */
+    @Column(name = "legacy_code")
+    private String legacyCode;
 }

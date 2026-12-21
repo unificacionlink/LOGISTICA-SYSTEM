@@ -15,15 +15,14 @@ import java.util.UUID;
 @RequestMapping("/api/maestro")
 public class MaestroController {
 
-    public record EditarProductoRequest(String nombre, UUID uomId, Boolean activo) {
-    }
-
     private final MaestroService service;
     private final PrecioPlazoService preciosPlazos;
+    private final FichaProductoService fichas;
 
-    public MaestroController(MaestroService service, PrecioPlazoService preciosPlazos) {
+    public MaestroController(MaestroService service, PrecioPlazoService preciosPlazos, FichaProductoService fichas) {
         this.service = service;
         this.preciosPlazos = preciosPlazos;
+        this.fichas = fichas;
     }
 
     // ---------------------------------------------------------------- precios y plazos (DEC-L035)
@@ -60,11 +59,21 @@ public class MaestroController {
         return ApiResponse.ok(p, "Producto creado: " + p.skuBase() + ".");
     }
 
+    /** Productos fuera del catalogo (inactivos o descontinuados), para reactivarlos (DEC-L124). */
+    @GetMapping("/productos/inactivos")
+    public ApiResponse<List<ProductoInactivoDto>> inactivos(@AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(fichas.inactivos(principal));
+    }
+
+    @GetMapping("/productos/{id}")
+    public ApiResponse<FichaProductoDto> ficha(@PathVariable UUID id, @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(fichas.ficha(id, principal));
+    }
+
     @PatchMapping("/productos/{id}")
-    public ApiResponse<ProductoCreadoDto> editarProducto(@PathVariable UUID id, @RequestBody EditarProductoRequest request,
+    public ApiResponse<ProductoCreadoDto> editarProducto(@PathVariable UUID id, @Valid @RequestBody EditarProductoRequest request,
                                                         @AuthenticationPrincipal UsuarioPrincipal principal) {
-        return ApiResponse.ok(service.editarProducto(id, request.nombre(), request.uomId(), request.activo(), principal),
-                "Producto actualizado.");
+        return ApiResponse.ok(fichas.editar(id, request, principal), "Producto actualizado.");
     }
 
     @PostMapping("/productos/{id}/variantes")

@@ -6,8 +6,8 @@ import { guardarProveedoresProducto, listarProveedoresProducto } from "../api/co
 import { listarProveedores } from "../api/proveedores";
 import {
   configurarPlazo,
-  editarProducto,
   listarPrecios,
+  listarProductosInactivos,
   listarSolicitudesProducto,
   obtenerClasificacion,
   registrarPrecio,
@@ -17,9 +17,12 @@ import type {
   Clasificacion,
   EmpresaOpcion,
   Familia,
+  ModoSerie,
   PrecioVenta,
+  ProductoInactivo,
   Proveedor,
   SolicitudProducto,
+  TipoCosto,
   VarianteCatalogo,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -32,6 +35,9 @@ import BandejaSolicitudes, { PENDIENTE } from "../components/maestro/BandejaSoli
 import CargaMasivaFotos from "../components/maestro/CargaMasivaFotos";
 import DialogoProveedores from "../components/maestro/DialogoProveedores";
 import DialogoValor from "../components/maestro/DialogoValor";
+import FichaProducto from "../components/maestro/FichaProducto";
+import { ETIQUETA_TIPO_COSTO } from "../components/maestro/detalle";
+import ListaInactivos from "../components/maestro/ListaInactivos";
 import NuevoProducto from "../components/maestro/NuevoProducto";
 import { Card } from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
@@ -40,7 +46,6 @@ import { coincideFamilia, etiquetaFamilia } from "../components/familia";
 import { inputClass } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
 import { SkeletonTable } from "../components/ui/Skeleton";
-import { useConfirmar } from "../components/ui/Confirmacion";
 import { comprimirImagen } from "../utils/imagenes";
 import { buscador } from "../components/busqueda";
 
@@ -54,7 +59,17 @@ interface ProductoCatalogo {
   tipoNombre: string;
   imagenUrl: string | null;
   plazoAtencionDias: number | null;
+  marca: string | null;
+  modelo: string | null;
+  tipoCosto: TipoCosto;
+  critico: boolean;
+  modoSerie: ModoSerie;
+  /** Códigos del sistema anterior de sus variantes, para buscar. */
+  codigosAnteriores: string;
 }
+
+/** Un solo selector para los filtros del detalle (ley de Hick). */
+type FiltroDetalle = "" | "criticos" | "serie" | "activos" | "sinPrecio" | "inactivos";
 
 const LIMITE_RESULTADOS = 100;
 
@@ -63,7 +78,9 @@ const soles = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN
 function agruparPorProducto(variantes: VarianteCatalogo[]): ProductoCatalogo[] {
   const porProducto = new Map<string, ProductoCatalogo>();
   for (const v of variantes) {
-    if (!porProducto.has(v.productId)) {
+    const previo = porProducto.get(v.productId);
+    if (previo && v.codigoAnterior) previo.codigosAnteriores += ` ${v.codigoAnterior}`;
+    if (!previo) {
       porProducto.set(v.productId, {
         productId: v.productId,
         skuBase: v.skuBase,
@@ -74,6 +91,12 @@ function agruparPorProducto(variantes: VarianteCatalogo[]): ProductoCatalogo[] {
         tipoNombre: v.tipoNombre,
         imagenUrl: v.imagenUrl,
         plazoAtencionDias: v.plazoAtencionDias,
+        marca: v.marca,
+        modelo: v.modelo,
+        tipoCosto: v.tipoCosto,
+        critico: v.critico,
+        modoSerie: v.modoSerie,
+        codigosAnteriores: v.codigoAnterior ?? "",
       });
     }
   }
@@ -81,7 +104,6 @@ function agruparPorProducto(variantes: VarianteCatalogo[]): ProductoCatalogo[] {
 }
 
 export default function CatalogoProductos() {
-  const confirmar = useConfirmar();
   const { tieneAlgunRol } = useAuth();
   const puedeEditarImagenes = tieneAlgunRol("LOGISTICA", "ADMIN");
   // Precio de venta por empresa (DEC-L035): lo registran PYC y Logistica; Gerencia y Admin solo lo ven.
@@ -117,7 +139,9 @@ export default function CatalogoProductos() {
   const [empresas, setEmpresas] = useState<EmpresaOpcion[]>([]);
   const [empresaPrecios, setEmpresaPrecios] = useState("");
   const [precios, setPrecios] = useState<Record<string, PrecioVenta>>({});
-  const [soloSinPrecio, setSoloSinPrecio] = useState(false);
+  const [filtroDetalle, setFiltroDetalle] = useState<FiltroDetalle>("");
+  const [inactivos, setInactivos] = useState<ProductoInactivo[] | null>(null);
+  const [ficha, setFicha] = useState<string | null>(null);
   const [editando, setEditando] = useState<{ tipo: "precio" | "plazo" | "proveedores"; producto: ProductoCatalogo } | null>(null);
 
   function cargarCatalogo() {
@@ -155,22 +179,24 @@ export default function CatalogoProductos() {
     if (puedeEditarImagenes) {
       listarSolicitudesProducto().then((res) => res.ok && res.result && setSolicitudes(res.result));
     }
-  }, { pausar: editando !== null });
+  }, { pausar: editando !== null || ficha !== null });
 
-  async function onInactivar(productId: string, sku: string) {
-    const r = await confirmar({
-      titulo: `¿Inactivar ${sku}?`,
-      mensaje: "Dejará de aparecer al crear requerimientos.",
-      confirmar: "Inactivar",
-      peligro: true,
+  // Productos fuera del catálogo (DEC-L124): se piden solo al elegir el filtro.
+  useEffect(() => {
+    if (filtroDetalle !== "inactivos" || !puedeEditarImagenes) return;
+    listarProductosInactivos().then((res) => {
+      if (res.ok && res.result) setInactivos(res.result);
+      else setError(res.message);
     });
-    if (!r) return;
-    const res = await editarProducto(productId, { activo: false });
-    if (res.ok) {
-      setProductos((prev) => prev.filter((p) => p.productId !== productId));
-      setExito(`${sku} inactivado.`);
-    } else {
-      setErrorSubida(res.message);
+  }, [filtroDetalle, puedeEditarImagenes]);
+
+  function onFichaGuardada(mensaje: string) {
+    setFicha(null);
+    setExito(mensaje);
+    setInactivos(null);
+    cargarCatalogo();
+    if (filtroDetalle === "inactivos") {
+      listarProductosInactivos().then((res) => res.ok && res.result && setInactivos(res.result));
     }
   }
 
@@ -239,9 +265,15 @@ export default function CatalogoProductos() {
     const coincide = buscador(queryDiferido);
     return productos
       .filter((p) => coincideFamilia(filtroFamilia, p.tipoId, p.familiaId))
-      .filter((p) => coincide(`${p.skuBase} ${p.nombre}`))
-      .filter((p) => !soloSinPrecio || !precios[p.productId]);
-  }, [productos, queryDiferido, filtroFamilia, soloSinPrecio, precios]);
+      .filter((p) => coincide(`${p.skuBase} ${p.nombre} ${p.marca ?? ""} ${p.modelo ?? ""} ${p.codigosAnteriores}`))
+      .filter((p) => {
+        if (filtroDetalle === "criticos") return p.critico;
+        if (filtroDetalle === "serie") return p.modoSerie !== "NINGUNA";
+        if (filtroDetalle === "activos") return p.tipoCosto !== "GASTO";
+        if (filtroDetalle === "sinPrecio") return !precios[p.productId];
+        return true;
+      });
+  }, [productos, queryDiferido, filtroFamilia, filtroDetalle, precios]);
 
   const visibles = filtrados.slice(0, LIMITE_RESULTADOS);
 
@@ -365,7 +397,7 @@ export default function CatalogoProductos() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Buscar por SKU o nombre…"
+                  placeholder="Buscar por SKU, nombre, marca o código anterior…"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className={`${inputClass} w-full pl-9`}
@@ -386,22 +418,26 @@ export default function CatalogoProductos() {
                   ))}
                 </select>
               )}
-              {puedeVerPrecios && (
-                <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={soloSinPrecio}
-                    onChange={(e) => setSoloSinPrecio(e.target.checked)}
-                    className="size-4 rounded border-slate-300 accent-brand-700"
-                  />
-                  Sin precio
-                </label>
-              )}
+              <select
+                value={filtroDetalle}
+                onChange={(e) => setFiltroDetalle(e.target.value as FiltroDetalle)}
+                aria-label="Filtrar productos"
+                className={`${inputClass} w-full sm:w-44`}
+              >
+                <option value="">Todos</option>
+                <option value="criticos">Críticos</option>
+                <option value="serie">Con N° de serie</option>
+                <option value="activos">Activos y activos menores</option>
+                {puedeVerPrecios && <option value="sinPrecio">Sin precio</option>}
+                {puedeEditarImagenes && <option value="inactivos">Inactivos y descontinuados</option>}
+              </select>
             </div>
 
             {errorSubida && <p className="px-4 pt-3 text-xs text-rose-600">{errorSubida}</p>}
 
-            {filtrados.length === 0 ? (
+            {filtroDetalle === "inactivos" ? (
+              <ListaInactivos productos={inactivos} query={queryDiferido} onAbrir={setFicha} />
+            ) : filtrados.length === 0 ? (
               <EmptyState icon={Images} title="Sin resultados" />
             ) : (
               <>
@@ -413,10 +449,20 @@ export default function CatalogoProductos() {
                       <li key={p.productId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                         <Miniatura url={p.imagenUrl} titulo={p.nombre} detalle={`${p.skuBase} · ${etiquetaFamilia(p.tipoNombre, p.familiaNombre)}`} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm text-slate-800">{p.nombre}</p>
+                          <p className="truncate text-sm text-slate-800" title={p.nombre}>
+                            {p.nombre}
+                            {(p.marca || p.modelo) && (
+                              <span className="text-slate-400"> · {[p.marca, p.modelo].filter(Boolean).join(" ")}</span>
+                            )}
+                          </p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-mono text-xs text-slate-500">{p.skuBase}</span>
                             <Badge tone="gris">{etiquetaFamilia(p.tipoNombre, p.familiaNombre)}</Badge>
+                            {p.critico && <Badge tone="rojo">Crítico</Badge>}
+                            {p.modoSerie !== "NINGUNA" && (
+                              <Badge tone="azul">{p.modoSerie === "RANGO" ? "Talonario" : "Con serie"}</Badge>
+                            )}
+                            {p.tipoCosto !== "GASTO" && <Badge tone="gris">{ETIQUETA_TIPO_COSTO[p.tipoCosto]}</Badge>}
                             {puedeEditarImagenes && (coberturaPorProducto[p.productId]?.length ?? 0) > 0 && (
                               <span className="flex items-center gap-1 text-xs text-slate-500" title="Proveedores habilitados">
                                 <Truck className="size-3.5" />
@@ -481,7 +527,7 @@ export default function CatalogoProductos() {
                                   : []),
                                 { label: "Proveedores", onClick: () => setEditando({ tipo: "proveedores", producto: p }) },
                                 { label: "Plazo de atención", onClick: () => setEditando({ tipo: "plazo", producto: p }) },
-                                { label: "Inactivar producto", peligro: true, onClick: () => onInactivar(p.productId, p.skuBase) },
+                                { label: "Ficha del producto", onClick: () => setFicha(p.productId) },
                               ]}
                             />
                           )}
@@ -513,6 +559,7 @@ export default function CatalogoProductos() {
           onCerrar={() => setCargaMasiva(false)}
         />
       )}
+      {ficha && <FichaProducto productId={ficha} onGuardado={onFichaGuardada} onCerrar={() => setFicha(null)} />}
       {editando?.tipo === "proveedores" && (
         <DialogoProveedores
           titulo={`Proveedores · ${editando.producto.skuBase}`}

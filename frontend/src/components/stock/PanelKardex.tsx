@@ -40,6 +40,7 @@ export default function PanelKardex({
   const [movimientos, setMovimientos] = useState<MovimientoKardex[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [minimo, setMinimo] = useState(saldo.minimo != null ? String(saldo.minimo) : "");
+  const [maximo, setMaximo] = useState(saldo.maximo != null ? String(saldo.maximo) : "");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -62,22 +63,29 @@ export default function PanelKardex({
   }, [onCerrar]);
 
   const minimoActual = saldo.minimo != null ? String(saldo.minimo) : "";
-  const cambioMinimo = minimo.trim() !== minimoActual;
+  const maximoActual = saldo.maximo != null ? String(saldo.maximo) : "";
+  const cambioMinimo = minimo.trim() !== minimoActual || maximo.trim() !== maximoActual;
 
   async function onGuardarMinimo(e: React.FormEvent) {
     e.preventDefault();
-    const valor = minimo.trim() === "" ? null : Number(minimo);
-    if (valor != null && (Number.isNaN(valor) || valor < 0)) {
+    const valorMin = minimo.trim() === "" ? null : Number(minimo);
+    const valorMax = maximo.trim() === "" ? null : Number(maximo);
+    if ([valorMin, valorMax].some((v) => v != null && (Number.isNaN(v) || v < 0))) {
       setAviso("Ingresa un número mayor o igual a 0.");
+      return;
+    }
+    if (valorMin != null && valorMax != null && valorMax > 0 && valorMax < valorMin) {
+      setAviso("El máximo no puede ser menor que el mínimo.");
       return;
     }
     setGuardando(true);
     setAviso(null);
     try {
-      const res = await fijarMinimoStock(saldo.variantId, valor === 0 ? null : valor);
+      const res = await fijarMinimoStock(saldo.variantId, valorMin === 0 ? null : valorMin, valorMax === 0 ? null : valorMax);
       if (res.ok && res.result) {
         onActualizado(res.result);
         setMinimo(res.result.minimo != null ? String(res.result.minimo) : "");
+        setMaximo(res.result.maximo != null ? String(res.result.maximo) : "");
       } else setAviso(res.message);
     } finally {
       setGuardando(false);
@@ -133,7 +141,17 @@ export default function PanelKardex({
               value={minimo}
               onChange={(v) => setMinimo(v)}
               placeholder="Sin mínimo"
-              className={`${inputClass} w-32`}
+              className={`${inputClass} w-28`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="rotulo">Stock máximo</span>
+            <CampoNumero
+              decimales={0}
+              value={maximo}
+              onChange={(v) => setMaximo(v)}
+              placeholder="Sin máximo"
+              className={`${inputClass} w-28`}
             />
           </label>
           {cambioMinimo && (

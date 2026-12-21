@@ -22,9 +22,9 @@ export function registrarAjusteStock(input: AjusteStockInput) {
   return http.post<SaldoStock>("/api/stock/ajustes", input);
 }
 
-/** null quita el mínimo. */
-export function fijarMinimoStock(variantId: string, minimo: number | null) {
-  return http.put<SaldoStock>(`/api/stock/variantes/${variantId}/minimo`, { minimo });
+/** Mínimo y máximo del SKU (DEC-L124); null quita cada uno. */
+export function fijarMinimoStock(variantId: string, minimo: number | null, maximo: number | null) {
+  return http.put<SaldoStock>(`/api/stock/variantes/${variantId}/minimo`, { minimo, maximo });
 }
 
 // ---------- Inventario por Excel ----------

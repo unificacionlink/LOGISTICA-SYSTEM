@@ -97,7 +97,9 @@ public class MaestroService {
     @Transactional
     public ProductoCreadoDto crearProducto(CrearProductoRequest r, UsuarioPrincipal principal) {
         exigirGestor(principal);
-        return crear(r.familyId(), r.nombre(), r.uomId(), r.variantes(), principal.userId(), null);
+        ProductoCreadoDto creado = crear(r.familyId(), r.nombre(), r.uomId(), r.variantes(), principal.userId(), null);
+        DetalleProducto.alta(jdbc, creado.productId(), r.marca(), r.modelo(), r.tipoCosto(), r.critico(), r.modoSerie());
+        return creado;
     }
 
     /** Agrega una variante (p. ej. una talla nueva) a un producto que ya maneja ese atributo. */
@@ -120,7 +122,7 @@ public class MaestroService {
         return creado(productId);
     }
 
-    /** Edicion basica: nombre, unidad y activo/inactivo (un inactivo sale del buscador de requerimientos). */
+    /** Edicion basica: nombre, unidad y activo/inactivo (el detalle esta en FichaProductoService) (un inactivo sale del buscador de requerimientos). */
     @Transactional
     public ProductoCreadoDto editarProducto(UUID productId, String nombre, UUID uomId, Boolean activo, UsuarioPrincipal principal) {
         exigirGestor(principal);
@@ -135,7 +137,9 @@ public class MaestroService {
             jdbc.update("update producto set base_uom_id = ? where product_id = ?", uomId, productId);
         }
         if (activo != null) {
-            jdbc.update("update producto set active = ? where product_id = ?", activo, productId);
+            // DEC-L124: el estado del codigo manda; active siempre = ACTIVO.
+            jdbc.update("update producto set active = ?, catalog_status = ? where product_id = ?",
+                    activo, activo ? "ACTIVO" : "INACTIVO", productId);
         }
         return creado(productId);
     }

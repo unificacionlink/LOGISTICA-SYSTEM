@@ -52,7 +52,7 @@ npm run lint      # oxlint
 
 Usuarios de prueba (password `Logistica2026!`): `solicitante@`, `logistica@`, `aprobador@`, `gerencia@`, `pyc@`, `admin@` + `logistica.test`.
 
-Scripts Python en `scripts/`: `seed_catalogo_sku.py` (regenera seed de 725 SKU desde el Excel), `cargar_imagenes.py` (carga masiva de fotos a S3) y `carga_inicial_stock.py` (inventario inicial y catálogo desde el reporte del sistema anterior, DEC-L085).
+Scripts Python en `scripts/`: `seed_catalogo_sku.py` (regenera seed de 725 SKU desde el Excel), `cargar_imagenes.py` (carga masiva de fotos a S3), `carga_inicial_stock.py` (inventario inicial y catálogo desde el reporte del sistema anterior, DEC-L085) e `importar_catalogo_detallado.py` (importación única de la hoja de catálogo de Logística: genera revisión, propuesta de productos nuevos y SQL idempotente, DEC-L124).
 
 ## Arquitectura backend (`backend/src/main/java/com/tdem/logistica/`)
 
@@ -82,6 +82,8 @@ Reglas clave:
 - **La OC sale liberada al aprobarse** (DEC-L094): no hay paso de liberación (`liberarAlAprobar`); el pago se registra con enlaces (constancia y factura) y el PDF de la OC no lleva pie de trazabilidad.
 - **Nota de Inventario: picking → envío** (DEC-L093): el envío exige el picking y solo el enlace del ticket (`envio.ticket_url`); el embalaje ya no es un paso. Un consolidado en cotización se puede volver a pedir a otros proveedores (nunca dos veces al mismo).
 - **Nota de Inventario anulable** (DEC-L088): sin envío, LOGISTICA/ADMIN la anula con motivo; vuelve al stock (kardex `DEVOLUCION`) y a la reserva del REQ, y la nota y su salida quedan `ANULADA` en la lista. **Toda consulta nueva que sume lo despachado (`salida_item.qty`) debe excluir `salida.status = 'ANULADA'`.**
+- **Detalle del producto** (DEC-L124): marca, modelo, `cost_class`, `is_critical`, `catalog_status` y `serial_mode` (`NINGUNA`/`UNIDAD`/`RANGO`) se editan en la ficha (`FichaProductoService`, escribe con `DetalleProducto.guardar`). Los módulos siguen leyendo `producto.active`, que debe quedar = `catalog_status = 'ACTIVO'` (y `is_asset`/`serial_control` como espejo): quien cambie el estado escribe ambos (`DetalleProducto.guardar`). `producto_variante.legacy_code` = código del sistema anterior. Stock máximo en `stock_minimo.max_qty` (`StockService.fijarMinMax`). El catálogo es la fuente; la hoja de Logística ya no.
+- Las líneas de un REQ no tienen orden propio (`findByRequerimiento` sin ORDER BY): un test no debe suponer qué línea del mismo SKU reserva primero.
 - **Stock: un solo almacén central, el de TDEM, para las tres empresas** (DEC-L045). Para reservas, recepciones y despachos usar `AlmacenCentral` / `almacenRepository.findCentralDelGrupo()`, nunca el almacén de la empresa del documento. Inventario por Excel en `CargaStockService` (stock contado → ajustes `CARGA_STOCK`).
 - El SOLICITANTE solo pide para sus CECOs asignados (`usuario_ceco`, de cualquier empresa); la empresa del REQ sale del CECO (DEC-L029). LOGISTICA/ADMIN, cualquier CECO activo.
 - **Número del REQ** (DEC-L105): `REQ-0730-TDEM`, correlativo por empresa que continúa el sistema anterior (`empresa.request_number_start`, que Logística fija en el corte desde la pantalla, `CorteNumeracionService`, DEC-L109; después solo sube); se asigna al primer envío (`NumeracionRequerimiento`), el borrador lleva `BOR-TDEM-XXXXXX`. El PDF del REQ es el F-LOG-02 v3 (`PdfRequerimiento`) con valor unitario = precio de venta interno congelado al enviar.
@@ -97,7 +99,7 @@ Reglas clave:
 
 ## Migraciones (Flyway, `backend/src/main/resources/db/migration/`)
 
-- Siguiente migración: `V68__descripcion.sql` (existen V1..V67).
+- Siguiente migración: `V69__descripcion.sql` (existen V1..V68).
 - Siempre usar el placeholder `${schema}.` — **nunca `public.`**. `beforeMigrate.sql` aborta si el esquema fuera `public`. Sin RLS.
 - Nada de FKs, vistas ni queries hacia otros esquemas: la integración con RRHH es solo por su API HTTP (DEC-L002/DEC-L016).
 - Hibernate está en `ddl-auto: validate`: toda columna nueva en una entidad requiere su migración.
