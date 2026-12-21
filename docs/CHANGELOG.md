@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.102.0 — 2026-12-21
+
+Vista previa de un formato antes de guardarlo (DEC-L127).
+
+- `documentos/VistaPrevia` (marca en curso por hilo, marca de agua diagonal), `VistaPreviaService` (corre la operación real en una transacción marcada para revertirse y arma el PDF) y `VistaPreviaController`: `POST /api/almacen/requerimientos/{id}/notas/vista-previa`, `/api/compras/ordenes/directa/vista-previa`, `/api/compras/cotizaciones/{id}/emitir-oc/vista-previa`, `/api/compras/ordenes/{id}/verificacion/vista-previa`, `/api/caja-chica/compras/vista-previa` y `/api/caja-chica/compras/{id}/editar/vista-previa`.
+- `DocumentosService`: sin firmas durante la vista previa. `CompraCajaChicaService.registrarParaVistaPrevia` (sin subir la factura). `CambiosEnVivoFilter` ignora las rutas `/vista-previa`.
+- Frontend: `Documento.cuerpo` (POST con JSON en `http.obtenerArchivo`/`descargar`); `vistaPreviaNota`, `vistaPreviaOrdenDirecta`, `vistaPreviaOrdenDeCotizacion`, `vistaPreviaVerificacion`, `vistaPreviaCajaChica`; botón «Vista previa» en Despacho (NI), Nueva orden directa, Listos para OC (Compras y comparativo, `components/compras/VistaPreviaOc`), verificación F-LOG-08 y Caja chica (registrar y editar).
+- Tests: `VistaPreviaTest` (OC directa y caja chica nueva/editada: PDF con la marca, nada guardado ni subido, mismas validaciones).
+
 ## 0.101.0 — 2026-12-21
 
 Ver los documentos sin descargarlos (DEC-L126).

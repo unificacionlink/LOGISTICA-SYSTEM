@@ -70,18 +70,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<ApiRespo
 
 // Descarga un archivo (Excel/PDF) con la cookie de sesion y lo guarda con el
 // nombre indicado. Si el backend responde un error JSON, se devuelve su mensaje.
-function descargar(path: string, nombreArchivo: string): Promise<ApiResponse<null>> {
+function descargar(path: string, nombreArchivo: string, cuerpo?: unknown): Promise<ApiResponse<null>> {
   return conProgreso("descargando", async () => {
-    const res = await obtenerSinProgreso(path);
+    const res = await obtenerSinProgreso(path, cuerpo);
     if (!res.ok || !res.result) return { ...res, result: null };
     guardarArchivo(res.result, nombreArchivo);
     return { ok: true, result: null, message: "Descarga lista.", code: null, error: null };
   });
 }
 
-/** El archivo como Blob (para verlo sin descargarlo); su `type` viene del Content-Type. */
-function obtenerArchivo(path: string): Promise<ApiResponse<Blob>> {
-  return conProgreso("descargando", () => obtenerSinProgreso(path));
+/**
+ * El archivo como Blob (para verlo sin descargarlo); su `type` viene del Content-Type.
+ * Con `cuerpo` se pide por POST con ese JSON: la vista previa de un formulario (DEC-L127).
+ */
+function obtenerArchivo(path: string, cuerpo?: unknown): Promise<ApiResponse<Blob>> {
+  return conProgreso("descargando", () => obtenerSinProgreso(path, cuerpo));
 }
 
 /** Guarda en el equipo un archivo ya obtenido. */
@@ -94,10 +97,19 @@ export function guardarArchivo(archivo: Blob, nombreArchivo: string) {
   URL.revokeObjectURL(url);
 }
 
-async function obtenerSinProgreso(path: string): Promise<ApiResponse<Blob>> {
+async function obtenerSinProgreso(path: string, cuerpo?: unknown): Promise<ApiResponse<Blob>> {
+  const init: RequestInit =
+    cuerpo === undefined
+      ? { method: "GET", credentials: "include" }
+      : {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", "X-Pestana": PESTANA },
+          body: JSON.stringify(cuerpo),
+        };
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { method: "GET", credentials: "include" });
+    res = await fetch(`${API_URL}${path}`, init);
   } catch {
     return {
       ok: false,

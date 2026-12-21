@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronsUpDown, ClipboardCheck, PenLine } from "lucide-react";
+import { ChevronsUpDown, ClipboardCheck, Eye, PenLine } from "lucide-react";
 import { guardarVerificacionOc, obtenerVerificacionOc } from "../../api/compras";
-import { pdfVerificacion } from "../../api/documentos";
-import type { ItemVerificacion, MarcaVerificacion, PersonaVerificacion, VerificacionOc } from "../../api/types";
+import { pdfVerificacion, vistaPreviaVerificacion } from "../../api/documentos";
+import type { GuardarVerificacionInput, ItemVerificacion, MarcaVerificacion, PersonaVerificacion, VerificacionOc } from "../../api/types";
 import { useDatos } from "../../api/useDatos";
 import BotonVer from "../documentos/BotonVer";
+import { useVerDocumento } from "../documentos/visor";
 import { buscador } from "../busqueda";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -181,6 +182,7 @@ function Formulario({
   const [especialista, setEspecialista] = useState(v.especialista?.id ?? v.especialistaSugeridoId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const verDocumento = useVerDocumento();
   const porId = new Map(v.items.map((i) => [i.orderItemId, i]));
   const elegido = v.candidatos.find((c) => c.id === especialista);
 
@@ -188,18 +190,39 @@ function Formulario({
     setFilas((prev) => prev.map((f) => (f.orderItemId === id ? { ...f, ...cambio } : f)));
   }
 
+  /** Lo que se va a guardar, validado; null (con el error a la vista) si falta algo. */
+  function datos(): GuardarVerificacionInput | null {
+    const falta = !especialista
+      ? "Elige quién da el V°B° del área solicitante o especialista."
+      : !conclusion.trim()
+        ? "Escribe las observaciones o conclusiones de la verificación."
+        : filas.some((f) => !f.especificaciones)
+          ? "Marca si cada producto cumple con las especificaciones."
+          : null;
+    setError(falta);
+    if (falta) return null;
+    return {
+      especialistaUserId: especialista,
+      conclusion: conclusion.trim(),
+      items: filas.map((f) => ({ ...f, observacion: f.observacion.trim() || null })),
+    };
+  }
+
+  /** DEC-L127: el F-LOG-08 que saldría, sin guardarlo. */
+  function vistaPrevia() {
+    const d = datos();
+    if (!d) return;
+    void verDocumento(vistaPreviaVerificacion(v.orderId, v.orderCode, d)).then((res) => {
+      if (!res.ok) setError(res.message);
+    });
+  }
+
   async function guardar() {
-    if (!especialista) return setError("Elige quién da el V°B° del área solicitante o especialista.");
-    if (!conclusion.trim()) return setError("Escribe las observaciones o conclusiones de la verificación.");
-    if (filas.some((f) => !f.especificaciones)) return setError("Marca si cada producto cumple con las especificaciones.");
+    const d = datos();
+    if (!d) return;
     setGuardando(true);
-    setError(null);
     try {
-      const res = await guardarVerificacionOc(v.orderId, {
-        especialistaUserId: especialista,
-        conclusion: conclusion.trim(),
-        items: filas.map((f) => ({ ...f, observacion: f.observacion.trim() || null })),
-      });
+      const res = await guardarVerificacionOc(v.orderId, d);
       if (res.ok && res.result) onGuardado(res.result);
       else setError(res.message);
     } finally {
@@ -280,6 +303,9 @@ function Formulario({
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancelar}>
             Cancelar
+          </Button>
+          <Button variant="secondary" icon={<Eye className="size-4" />} onClick={vistaPrevia}>
+            Vista previa
           </Button>
           <Button loading={guardando} onClick={guardar}>
             Guardar verificación

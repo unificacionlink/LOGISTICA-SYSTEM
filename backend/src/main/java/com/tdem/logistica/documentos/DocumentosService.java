@@ -211,7 +211,9 @@ public class DocumentosService {
                             + " · N° " + rs.getString(4) + (cci != null && !cci.isBlank() ? " · CCI " + cci : "");
                     ("DETRACCION".equals(tipo) ? detraccion : deposito).add(texto);
                 }, orderId);
-        boolean aprobada = d.orden().approvedAt() != null && !"ANULADA".equals(d.orden().status());
+        // DEC-L127: una vista previa nunca lleva firmas.
+        boolean aprobada = d.orden().approvedAt() != null && !"ANULADA".equals(d.orden().status())
+                && !VistaPrevia.enCurso();
         return new DocumentosPdf.ExtrasOrden(nombreCorto(e.getCode()), e.getRuc(), e.getAddress(), e.getPhone(),
                 logo(e), contacto[0], contacto[1], deposito, detraccion,
                 aprobada ? imagenPrivada(e, TipoImagen.FIRMA_GERENCIA) : null,
@@ -293,7 +295,8 @@ public class DocumentosService {
                 "Los precios unitarios incluyen IGV.", List.of(), List.of(),
                 anulada ? "Anulada: " + guion(c.motivoAnulacion()) : c.nota(), null, null, null,
                 new PdfOrdenCompra.CajaChica(comprobante, c.cecoCode() + " " + c.cecoNombre(), c.solicitante(),
-                        quien != null ? quien.getCargo() : null, anulada ? null : firmas.leer(c.solicitanteId()))));
+                        quien != null ? quien.getCargo() : null,
+                        anulada || VistaPrevia.enCurso() ? null : firmas.leer(c.solicitanteId()))));
         return new Pdf("OC_" + c.codigo() + ".pdf", contenido);
     }
 
@@ -343,7 +346,8 @@ public class DocumentosService {
     }
 
     private PdfVerificacionOc.Firma firma(VerificacionOcDto.Persona p) {
-        return p == null ? null : new PdfVerificacionOc.Firma(p.nombre(), p.cargo(), firmas.leer(p.id()));
+        return p == null ? null : new PdfVerificacionOc.Firma(p.nombre(), p.cargo(),
+                VistaPrevia.enCurso() ? null : firmas.leer(p.id()));
     }
 
     private static String cantidad(java.math.BigDecimal n) {
@@ -421,7 +425,7 @@ public class DocumentosService {
             comentarios.add("Anulada: " + guion(n.annulmentReason()));
         }
         // La firma solo en una nota emitida y vigente.
-        boolean firmada = n.issuedAt() != null && !anulada;
+        boolean firmada = n.issuedAt() != null && !anulada && !VistaPrevia.enCurso();
         return new PdfNotaInventario.Datos(nombreCorto(e.getCode()), logo(e), n.inventoryNoteCode(), anulada,
                 tipo, fecha(n.pickingDate()), Etiquetas.legible(n.itemState()).toUpperCase(java.util.Locale.ROOT),
                 n.pickingUserName(), n.solicitante(), n.almacenOrigen(), direccion, n.requestCode(),

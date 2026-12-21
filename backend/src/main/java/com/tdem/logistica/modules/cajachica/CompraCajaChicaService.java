@@ -99,6 +99,23 @@ public class CompraCajaChicaService {
         Validada v = validar(r, principal);
         validarFactura(factura, true);
         UUID documento = guardarFactura(factura, principal);
+        return insertar(r, v, documento, null, principal);
+    }
+
+    /**
+     * Vista previa de la OC de sustento (DEC-L127): la compra sin subir la factura, dentro de
+     * la transaccion que {@code VistaPreviaService} revierte. Fuera de una vista previa, no corre.
+     */
+    @Transactional
+    public CompraCajaChicaDto registrarParaVistaPrevia(RegistrarCompraCajaChicaRequest r, UsuarioPrincipal principal) {
+        if (!com.tdem.logistica.documentos.VistaPrevia.enCurso()) {
+            throw new IllegalStateException("registrarParaVistaPrevia solo corre dentro de una vista previa.");
+        }
+        return insertar(r, validar(r, principal), null, "vista-previa", principal);
+    }
+
+    private CompraCajaChicaDto insertar(RegistrarCompraCajaChicaRequest r, Validada v, UUID documento, String url,
+                                        UsuarioPrincipal principal) {
         UUID id = UUID.randomUUID();
         String codigo = CodigoCompra.generar("CCH", v.empresa());
         String numero = numero(r, v, codigo);
@@ -111,7 +128,7 @@ public class CompraCajaChicaService {
                             :total, :documento, :url, :nota)""",
                     datos(r, v, numero).addValue("id", id).addValue("codigo", codigo).addValue("company", v.companyId())
                             .addValue("yo", principal.userId())
-                            .addValue("documento", documento, Types.OTHER).addValue("url", null, Types.VARCHAR));
+                            .addValue("documento", documento, Types.OTHER).addValue("url", url, Types.VARCHAR));
         } catch (DuplicateKeyException e) {
             throw ApiException.badRequest("Ese comprobante ya está registrado en caja chica.");
         }

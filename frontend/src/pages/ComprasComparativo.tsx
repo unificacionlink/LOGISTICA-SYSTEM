@@ -37,6 +37,7 @@ import { Skeleton, SkeletonTable } from "../components/ui/Skeleton";
 import { comprimirImagen, esImagen } from "../utils/imagenes";
 
 import CampoNumero from "../components/ui/CampoNumero";
+import VistaPreviaOc from "../components/compras/VistaPreviaOc";
 const MAX_COTIZACIONES = 3;
 
 /** Una cotización subida que se está leyendo o espera revisión (aún no guardada). */
@@ -746,6 +747,7 @@ export default function ComprasComparativo() {
                   <span className="text-sm font-medium tabular-nums text-slate-800">
                     {dinero(p.total, p.currencyCode)}
                   </span>
+                  <VistaPreviaOc p={p} onError={setError} />
                   <Button size="sm" loading={procesando === p.quotationId} onClick={() => onEmitir(p)}>
                     Emitir OC
                   </Button>

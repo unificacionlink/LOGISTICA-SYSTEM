@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ExternalLink, FileUp, Plus, ScanText, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, FileUp, Plus, ScanText, Trash2 } from "lucide-react";
 import {
   editarCompraCajaChica,
   leerComprobanteCajaChica,
@@ -11,14 +11,17 @@ import {
   verCompraCajaChica,
   type CompraModuloCajaChica,
   type LecturaComprobante,
+  type RegistrarCompraInput,
   type TipoComprobanteCajaChica,
 } from "../api/cajachica";
+import { vistaPreviaCajaChica } from "../api/documentos";
 import { invalidar } from "../api/cache";
 import { obtenerCatalogoFormulario } from "../api/requerimientos";
 import type { VarianteCatalogo } from "../api/types";
 import { useDatos } from "../api/useDatos";
 import CecoCombobox from "../components/CecoCombobox";
 import { dinero } from "../components/compras/formato";
+import { useVerDocumento } from "../components/documentos/visor";
 import { hoyIso } from "../components/formato";
 import ProductoCombobox from "../components/ProductoCombobox";
 import Alert from "../components/ui/Alert";
@@ -82,6 +85,7 @@ export default function CajaChicaNueva() {
   const navigate = useNavigate();
   // DEC-L115: /caja-chica/:id/editar corrige una compra registrada con el mismo formulario.
   const { id } = useParams();
+  const verDocumento = useVerDocumento();
   const compra = useDatos(id ? `cajachica:compra:${id}` : null, () => verCompraCajaChica(id ?? ""));
   const cargada = useRef(false);
   const catalogo = useDatos("catalogo-formulario", obtenerCatalogoFormulario);
@@ -212,7 +216,8 @@ export default function CajaChicaNueva() {
     }
   }
 
-  function validar(): string | null {
+  /** La factura no hace falta para la vista previa (`conArchivo = false`). */
+  function validar(conArchivo = true): string | null {
     if (!cecoId) return "Elige el centro de costo (CECO).";
     if (!fecha || fecha > hoyIso()) return "La fecha de compra no puede ser futura.";
     if (tipo === "FACTURA" && !/^\d{11}$/.test(ruc)) return "Una factura lleva el RUC del proveedor (11 dígitos).";
@@ -228,7 +233,7 @@ export default function CajaChicaNueva() {
     // DEC-L118: mismos topes que el servidor.
     if (total > TOPE_CAJA_CHICA) return "Una compra de caja chica es de hasta S/ 800.00. Por más, pide un requerimiento a Logística.";
     if (total > TOPE_SIN_COMPROBANTE && tipo !== "FACTURA") return "Una compra de más de S/ 50.00 va con factura.";
-    if (!archivo && !id) return sinComprobante ? "Adjunta una foto de lo comprado o del recibo." : "Adjunta la factura (PDF o foto).";
+    if (conArchivo && !archivo && !id) return sinComprobante ? "Adjunta una foto de lo comprado o del recibo." : "Adjunta la factura (PDF o foto).";
     return null;
   }
 
@@ -241,23 +246,7 @@ export default function CajaChicaNueva() {
     setGuardando(true);
     setError(null);
     try {
-      const datos = {
-        cecoId,
-        fecha,
-        proveedorRuc: ruc || null,
-        proveedorNombre: proveedor.trim(),
-        tipoComprobante: tipo,
-        serie: sinComprobante ? null : serie.trim() || null,
-        numero: sinComprobante ? null : numero.trim(),
-        facturaUrl: null,
-        nota: null,
-        lineas: lineas.map((l) => ({
-          variantId: l.delCatalogo ? (l.variante?.variantId ?? null) : null,
-          descripcion: l.delCatalogo ? null : l.descripcion.trim(),
-          cantidad: Number(l.cantidad),
-          precioUnitario: Number(l.precio),
-        })),
-      };
+      const datos = datosCompra();
       const res = id ? await editarCompraCajaChica(id, datos, archivo) : await registrarCompraCajaChica(datos, archivo);
       if (!res.ok) {
         setError(res.message);
@@ -268,6 +257,36 @@ export default function CajaChicaNueva() {
     } finally {
       setGuardando(false);
     }
+  }
+
+  /** DEC-L127: la OC de sustento que saldría, sin registrar la compra. */
+  function vistaPrevia() {
+    const problema = validar(false);
+    setError(problema);
+    if (problema) return;
+    void verDocumento(vistaPreviaCajaChica(datosCompra(), id)).then((res) => {
+      if (!res.ok) setError(res.message);
+    });
+  }
+
+  function datosCompra(): RegistrarCompraInput {
+    return {
+      cecoId,
+      fecha,
+      proveedorRuc: ruc || null,
+      proveedorNombre: proveedor.trim(),
+      tipoComprobante: tipo,
+      serie: sinComprobante ? null : serie.trim() || null,
+      numero: sinComprobante ? null : numero.trim(),
+      facturaUrl: null,
+      nota: null,
+      lineas: lineas.map((l) => ({
+        variantId: l.delCatalogo ? (l.variante?.variantId ?? null) : null,
+        descripcion: l.delCatalogo ? null : l.descripcion.trim(),
+        cantidad: Number(l.cantidad),
+        precioUnitario: Number(l.precio),
+      })),
+    };
   }
 
   return (
@@ -500,6 +519,9 @@ export default function CajaChicaNueva() {
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="secondary" href="/caja-chica">
             Cancelar
+          </Button>
+          <Button variant="secondary" icon={<Eye className="size-4" />} onClick={vistaPrevia}>
+            Vista previa
           </Button>
           <Button loading={guardando} onClick={guardar}>
             {id ? "Guardar cambios" : "Registrar compra"}

@@ -36,12 +36,12 @@ export function VisorDocumentoProvider({ children }: { children: ReactNode }) {
 
   const ver = useCallback<VerDocumento>(async (documento) => {
     const modo = modoVisor();
-    if (modo === "descarga") return http.descargar(documento.ruta, documento.nombre);
+    if (modo === "descarga") return http.descargar(documento.ruta, documento.nombre, documento.cuerpo);
     if (modo === "pestana") return enPestana(documento);
 
     const mio = ++turno.current;
     setAbierto({ documento, archivo: null, url: null, error: null });
-    const res = await http.obtenerArchivo(documento.ruta);
+    const res = await http.obtenerArchivo(documento.ruta, documento.cuerpo);
     if (mio !== turno.current) return LISTO;
     if (!res.ok || !res.result) {
       // El error se ve dentro del panel; no se repite junto al botón.
@@ -68,9 +68,9 @@ export function VisorDocumentoProvider({ children }: { children: ReactNode }) {
 /** La pestaña se abre en el mismo clic (si no, el navegador la bloquea) y luego recibe el archivo. */
 async function enPestana(documento: Documento): Promise<ApiResponse<null>> {
   const pestana = window.open("", "_blank");
-  if (!pestana) return http.descargar(documento.ruta, documento.nombre);
+  if (!pestana) return http.descargar(documento.ruta, documento.nombre, documento.cuerpo);
   pestana.document.title = documento.nombre;
-  const res = await http.obtenerArchivo(documento.ruta);
+  const res = await http.obtenerArchivo(documento.ruta, documento.cuerpo);
   if (!res.ok || !res.result) {
     pestana.close();
     return { ...res, result: null };

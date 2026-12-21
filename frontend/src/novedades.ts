@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.102.0",
+    titulo: "Vista previa antes de guardar",
+    cambios: [
+      "Antes de emitir una nota de inventario, una orden de compra, la verificación de una orden o una compra de caja chica, «Vista previa» muestra el PDF tal como saldría.",
+      "La vista previa no guarda nada, no lleva firmas y tiene la marca «VISTA PREVIA – SIN VALOR».",
+    ],
+  },
+  {
     version: "0.101.0",
     titulo: "Ver los documentos sin descargarlos",
     cambios: [

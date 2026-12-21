@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, PackagePlus, Plus, Trash2, Wrench } from "lucide-react";
+import { ChevronDown, Eye, PackagePlus, Plus, Trash2, Wrench } from "lucide-react";
 import { invalidar } from "../api/cache";
-import { crearOrdenDirecta, listarMonedas } from "../api/compras";
+import { crearOrdenDirecta, listarMonedas, type OrdenDirectaInput } from "../api/compras";
+import { vistaPreviaOrdenDirecta } from "../api/documentos";
 import { obtenerClasificacion } from "../api/maestro";
 import { listarProveedores } from "../api/proveedores";
 import { obtenerCatalogoFormulario } from "../api/requerimientos";
@@ -10,6 +11,7 @@ import type { ModoIgv, TipoPlazo, VarianteCatalogo } from "../api/types";
 import { useDatos } from "../api/useDatos";
 import ProductoCombobox from "../components/ProductoCombobox";
 import ProveedorCombobox from "../components/compras/ProveedorCombobox";
+import { useVerDocumento } from "../components/documentos/visor";
 import { CONDICIONES, ENTREGAS } from "../components/compras/condiciones";
 import { dinero, QUIEN_APRUEBA } from "../components/compras/formato";
 import CecoCombobox from "../components/CecoCombobox";
@@ -68,6 +70,7 @@ function totales(suma: number, modo: ModoIgv) {
 export default function ComprasOrdenNueva() {
   const navigate = useNavigate();
   const confirmar = useConfirmar();
+  const verDocumento = useVerDocumento();
   // Datos de referencia: comparten la memoria de enCache (misma clave, mismo dato).
   const catalogo = useDatos("catalogo", obtenerCatalogoFormulario, { fresco: 10 * 60_000 });
   const proveedores = useDatos("proveedores", () => listarProveedores(), { fresco: 5 * 60_000 });
@@ -129,6 +132,44 @@ export default function ComprasOrdenNueva() {
     return null;
   }
 
+  function datosOrden(): OrdenDirectaInput {
+    return {
+      supplierId: proveedor!,
+      currencyCode: moneda,
+      paymentCondition: formaPago,
+      deliveryMode: entrega,
+      deliveryPointId: lugar,
+      deliveryDays: Number(dias),
+      deliveryDayType: tipoPlazo,
+      taxMode: modoIgv,
+      additionalSpecs: especificaciones.trim() || null,
+      cecoId: cecoId || null,
+      requestCode: codigoReq.trim() || null,
+      entregaDirecta: directa && !!cecoId,
+      exchangeRate: !enSoles && Number(tipoCambio) > 0 ? Number(tipoCambio) : null,
+      lineas: lineas.map((l) => ({
+        variantId: l.tipo === "CATALOGO" ? l.variante!.variantId : null,
+        descripcion: l.descripcion.trim() || null,
+        cantidad: Number(l.cantidad),
+        precioUnitario: Number(l.precio),
+        uomId: l.tipo === "ESCRITO" ? l.uomId || und : null,
+      })),
+    };
+  }
+
+  /** DEC-L127: el F-LOG-09 que saldría, sin emitirlo. */
+  function vistaPrevia() {
+    const falta = faltante();
+    if (falta) {
+      setError(falta);
+      return;
+    }
+    setError(null);
+    void verDocumento(vistaPreviaOrdenDirecta(datosOrden())).then((res) => {
+      if (!res.ok) setError(res.message);
+    });
+  }
+
   async function emitir() {
     const falta = faltante();
     if (falta) {
@@ -146,28 +187,7 @@ export default function ComprasOrdenNueva() {
     if (!ok) return;
     setGuardando(true);
     try {
-      const res = await crearOrdenDirecta({
-        supplierId: proveedor!,
-        currencyCode: moneda,
-        paymentCondition: formaPago,
-        deliveryMode: entrega,
-        deliveryPointId: lugar,
-        deliveryDays: Number(dias),
-        deliveryDayType: tipoPlazo,
-        taxMode: modoIgv,
-        additionalSpecs: especificaciones.trim() || null,
-        cecoId: cecoId || null,
-        requestCode: codigoReq.trim() || null,
-        entregaDirecta: directa && !!cecoId,
-        exchangeRate: !enSoles && Number(tipoCambio) > 0 ? Number(tipoCambio) : null,
-        lineas: lineas.map((l) => ({
-          variantId: l.tipo === "CATALOGO" ? l.variante!.variantId : null,
-          descripcion: l.descripcion.trim() || null,
-          cantidad: Number(l.cantidad),
-          precioUnitario: Number(l.precio),
-          uomId: l.tipo === "ESCRITO" ? l.uomId || und : null,
-        })),
-      });
+      const res = await crearOrdenDirecta(datosOrden());
       if (res.ok && res.result) {
         invalidar("compras-ordenes");
         navigate(`/compras/ordenes/${res.result.orderId}`, { replace: true });
@@ -188,9 +208,14 @@ export default function ComprasOrdenNueva() {
         backTo="/compras/ordenes"
         backLabel="Órdenes de compra"
         actions={
-          <Button icon={<PackagePlus className="size-4" />} loading={guardando} disabled={cargando} onClick={emitir}>
-            Emitir orden
-          </Button>
+          <>
+            <Button variant="secondary" icon={<Eye className="size-4" />} disabled={cargando} onClick={vistaPrevia}>
+              Vista previa
+            </Button>
+            <Button icon={<PackagePlus className="size-4" />} loading={guardando} disabled={cargando} onClick={emitir}>
+              Emitir orden
+            </Button>
+          </>
         }
       />
 

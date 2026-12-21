@@ -5,6 +5,27 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L127 — Vista previa de un formato antes de guardarlo (2026-12-21, v0.102.0).**
+  Pedido del usuario: ver el PDF que va a salir con lo que hay en el formulario, antes de emitirlo.
+  - Formatos con vista previa: Nota de Inventario (F-LOG-10), OC directa y OC desde una cotización (F-LOG-09),
+    verificación de la OC (F-LOG-08) y OC de sustento de caja chica (nueva y corregida).
+  - **Se corre la operación de verdad y se deshace** (`documentos/VistaPreviaService`): la misma llamada que al
+    guardar, dentro de una transacción que se marca para revertirse antes de empezar; `em.flush()` y el PDF
+    sale del mismo `DocumentosService`. Así la vista previa aplica las mismas validaciones, permisos,
+    precios, IGV y textos, y no hay un segundo armado del PDF que mantener. Nada escapa al rollback: no hay
+    secuencias, los avisos en vivo y la campana salen después del commit, los correos y el repositorio se
+    encolan en la BD, y la factura de caja chica no se sube (`CompraCajaChicaService.registrarParaVistaPrevia`,
+    que solo corre dentro de una vista previa).
+  - El número que se ve no es el definitivo (el de la OC y la caja chica lleva un sufijo al azar; el de la NI
+    puede cambiar si otra se emite antes). Sin firmas (`VistaPrevia.enCurso()` en `DocumentosService`) y con la marca de agua
+    diagonal «VISTA PREVIA – SIN VALOR» en cada hoja (`VistaPrevia.marcar`), para que no circule como válida.
+  - Rutas: la de guardar + `/vista-previa`, por POST con el mismo cuerpo (JSON; caja chica sin la factura)
+    (`VistaPreviaController`). No cambian nada: `CambiosEnVivoFilter` no avisa en vivo y lo auditado
+    (`log_cambios`) se deshace con lo demás; el registro de actividad de ADMIN sí anota la llamada. En el frontend `Documento` suma `cuerpo` y el mismo visor de DEC-L126 la muestra; el botón
+    «Vista previa» (secundario) va junto al de guardar.
+  - Alternativa descartada: armar el PDF desde los datos del formulario sin tocar la BD; obligaba a duplicar la
+    lógica de cada formato (precios, IGV, plazos, numeración, series) y la vista previa podía no coincidir.
+
 - **DEC-L126 — Ver los documentos sin descargarlos (2026-12-21, v0.101.0).**
   Pedido del usuario: la plataforma genera y descarga muchos documentos; se quieren ver antes sin bajarlos.
   - Un solo visor para toda la app (`components/documentos/VisorDocumentoProvider`, montado en `App.tsx`) y

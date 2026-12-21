@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
 import { useEnVivo } from "../realtime/useEnVivo";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { PackageCheck } from "lucide-react";
-import { crearNotaInventario, obtenerDespacho } from "../api/almacen";
+import { Eye, PackageCheck } from "lucide-react";
+import { crearNotaInventario, obtenerDespacho, type CrearNotaInput } from "../api/almacen";
+import { vistaPreviaNota } from "../api/documentos";
+import { useVerDocumento } from "../components/documentos/visor";
 import type { DespachoRequerimiento, EstadoBien, SerieElegida } from "../api/types";
 import SelectorSeries from "../components/almacen/SelectorSeries";
 import { unidadesElegidas } from "../components/almacen/series";
@@ -34,6 +36,7 @@ export default function AlmacenDespacho() {
   const [comentarios, setComentarios] = useState("");
   /** DEC-L125: series elegidas por item del requerimiento. */
   const [elegidas, setElegidas] = useState<Record<string, SerieElegida[]>>({});
+  const verDocumento = useVerDocumento();
 
   useEffect(() => {
     if (!id) return;
@@ -60,9 +63,9 @@ export default function AlmacenDespacho() {
     obtenerDespacho(id).then((res) => res.ok && res.result && setDatos(res.result));
   }, { pausar: guardando });
 
-  async function onEmitir(e: React.FormEvent) {
-    e.preventDefault();
-    if (!id || !datos) return;
+  /** Lo que se va a emitir, validado; null (con el error a la vista) si falta algo. */
+  function armarNota(): CrearNotaInput | null {
+    if (!datos) return null;
     setError(null);
 
     const items: { requestItemId: string; qty: number; series?: SerieElegida[] }[] = [];
@@ -72,18 +75,18 @@ export default function AlmacenDespacho() {
       const qty = Number(valor);
       if (Number.isNaN(qty) || qty < 0) {
         setError(`Cantidad inválida para ${it.codigoVariante ?? it.skuBase}.`);
-        return;
+        return null;
       }
       if (qty > it.qtyPorDespachar) {
         setError(`${it.codigoVariante ?? it.skuBase}: no puedes despachar más de lo reservado (${fmtCantidad(it.qtyPorDespachar)}).`);
-        return;
+        return null;
       }
       if (qty > 0 && llevaSerie(it.modoSerie)) {
         const lista = elegidas[it.requestItemId] ?? [];
         const conSerie = unidadesElegidas(lista, it.seriesDisponibles);
         if (conSerie > qty || qty - conSerie > (it.sinSerie ?? 0)) {
           setError(`${it.codigoVariante ?? it.skuBase}: elige las series que salen.`);
-          return;
+          return null;
         }
         items.push({ requestItemId: it.requestItemId, qty, series: lista });
         continue;
@@ -92,17 +95,32 @@ export default function AlmacenDespacho() {
     }
     if (items.length === 0) {
       setError("Indica al menos una cantidad a despachar.");
-      return;
+      return null;
     }
+    return {
+      items,
+      packageCount: bultos ? Number(bultos) : undefined,
+      itemState: estadoBien,
+      comments: comentarios || undefined,
+    };
+  }
 
+  /** DEC-L127: el F-LOG-10 que saldría, sin emitirlo. */
+  function onVistaPrevia() {
+    const nota = armarNota();
+    if (!id || !datos || !nota) return;
+    void verDocumento(vistaPreviaNota(id, datos.requerimiento.code, nota)).then((res) => {
+      if (!res.ok) setError(res.message);
+    });
+  }
+
+  async function onEmitir(e: React.FormEvent) {
+    e.preventDefault();
+    const nota = armarNota();
+    if (!id || !nota) return;
     setGuardando(true);
     try {
-      const res = await crearNotaInventario(id, {
-        items,
-        packageCount: bultos ? Number(bultos) : undefined,
-        itemState: estadoBien,
-        comments: comentarios || undefined,
-      });
+      const res = await crearNotaInventario(id, nota);
       if (res.ok && res.result) navigate(`/almacen/notas/${res.result.nota.inventoryNoteId}`);
       else setError(res.message);
     } finally {
@@ -241,9 +259,12 @@ export default function AlmacenDespacho() {
                   className={`${inputClass} w-full`}
                 />
               </Field>
-              <div className="sm:col-span-3">
+              <div className="flex flex-wrap gap-2 sm:col-span-3">
                 <Button type="submit" loading={guardando} icon={<PackageCheck className="size-4" />}>
                   {guardando ? "Emitiendo…" : "Emitir Nota de Inventario"}
+                </Button>
+                <Button type="button" variant="secondary" onClick={onVistaPrevia} icon={<Eye className="size-4" />}>
+                  Vista previa
                 </Button>
               </div>
             </CardBody>

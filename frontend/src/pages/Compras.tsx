@@ -14,6 +14,7 @@ import {
   prepararSolicitudes,
 } from "../api/compras";
 import type { Consolidado, Necesidad, PorEmitir, Rfq } from "../api/types";
+import VistaPreviaOc from "../components/compras/VistaPreviaOc";
 import { fmtDia } from "../components/formato";
 import { ConsolidadoEstadoBadge, OrigenesConsolidado } from "../components/compras/etiquetas";
 import { cantidad, dinero, ETIQUETA_SUGERENCIA } from "../components/compras/formato";
@@ -227,7 +228,7 @@ export default function Compras() {
         <TablaSolicitudes rfqs={rfqs} />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <ListosParaOc porEmitir={porEmitir} procesando={procesando} onEmitir={onEmitir} />
+          <ListosParaOc porEmitir={porEmitir} procesando={procesando} onEmitir={onEmitir} onError={setError} />
           <TablaConsolidados
             consolidados={consolidados}
             seleccion={seleccion}
@@ -402,10 +403,12 @@ function ListosParaOc({
   porEmitir,
   procesando,
   onEmitir,
+  onError,
 }: {
   porEmitir: PorEmitir[];
   procesando: string | null;
   onEmitir: (p: PorEmitir) => void;
+  onError: (mensaje: string) => void;
 }) {
   return (
     <Card className="overflow-hidden">
@@ -437,9 +440,12 @@ function ListosParaOc({
                 </td>
                 <td className="px-5 py-2.5 text-right font-medium text-slate-800">{dinero(p.total, p.currencyCode)}</td>
                 <td className="py-2.5 pr-5 text-right">
-                  <Button size="sm" loading={procesando === p.quotationId} onClick={() => onEmitir(p)}>
-                    Emitir OC
-                  </Button>
+                  <div className="flex justify-end gap-1">
+                    <VistaPreviaOc p={p} onError={onError} />
+                    <Button size="sm" loading={procesando === p.quotationId} onClick={() => onEmitir(p)}>
+                      Emitir OC
+                    </Button>
+                  </div>
                 </td>
               </FilaConDetalle>
             ))}

@@ -74,7 +74,8 @@ public class CambiosEnVivoFilter extends OncePerRequestFilter {
 
     /** Hilo de la ruta ({@code /api/<modulo>/...}), o null si no avisa. */
     static String hilo(String ruta) {
-        if (ruta == null || !ruta.startsWith("/api/")) {
+        // DEC-L127: la vista previa se revierte; no cambia nada que avisar.
+        if (ruta == null || !ruta.startsWith("/api/") || ruta.endsWith("/vista-previa")) {
             return null;
         }
         String resto = ruta.substring(5);
