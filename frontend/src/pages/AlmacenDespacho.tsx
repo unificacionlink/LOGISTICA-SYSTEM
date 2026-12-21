@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useEnVivo } from "../realtime/useEnVivo";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PackageCheck } from "lucide-react";
 import { crearNotaInventario, obtenerDespacho } from "../api/almacen";
-import type { DespachoRequerimiento, EstadoBien } from "../api/types";
+import type { DespachoRequerimiento, EstadoBien, SerieElegida } from "../api/types";
+import SelectorSeries from "../components/almacen/SelectorSeries";
+import { unidadesElegidas } from "../components/almacen/series";
+import { llevaSerie } from "../components/almacen/series";
 import { EnvioBadge, NotaBadge } from "../components/AlmacenBadges";
 import { fmtCantidad, fmtFecha } from "../components/formato";
 import EstadoBadge from "../components/EstadoBadge";
@@ -29,6 +32,8 @@ export default function AlmacenDespacho() {
   const [bultos, setBultos] = useState("");
   const [estadoBien, setEstadoBien] = useState<EstadoBien>("NUEVO");
   const [comentarios, setComentarios] = useState("");
+  /** DEC-L125: series elegidas por item del requerimiento. */
+  const [elegidas, setElegidas] = useState<Record<string, SerieElegida[]>>({});
 
   useEffect(() => {
     if (!id) return;
@@ -60,7 +65,7 @@ export default function AlmacenDespacho() {
     if (!id || !datos) return;
     setError(null);
 
-    const items: { requestItemId: string; qty: number }[] = [];
+    const items: { requestItemId: string; qty: number; series?: SerieElegida[] }[] = [];
     for (const it of datos.items) {
       const valor = cantidades[it.requestItemId];
       if (valor === undefined || valor === "") continue;
@@ -72,6 +77,16 @@ export default function AlmacenDespacho() {
       if (qty > it.qtyPorDespachar) {
         setError(`${it.codigoVariante ?? it.skuBase}: no puedes despachar más de lo reservado (${fmtCantidad(it.qtyPorDespachar)}).`);
         return;
+      }
+      if (qty > 0 && llevaSerie(it.modoSerie)) {
+        const lista = elegidas[it.requestItemId] ?? [];
+        const conSerie = unidadesElegidas(lista, it.seriesDisponibles);
+        if (conSerie > qty || qty - conSerie > (it.sinSerie ?? 0)) {
+          setError(`${it.codigoVariante ?? it.skuBase}: elige las series que salen.`);
+          return;
+        }
+        items.push({ requestItemId: it.requestItemId, qty, series: lista });
+        continue;
       }
       if (qty > 0) items.push({ requestItemId: it.requestItemId, qty });
     }
@@ -146,7 +161,8 @@ export default function AlmacenDespacho() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((it) => (
-                  <tr key={it.requestItemId}>
+                  <Fragment key={it.requestItemId}>
+                  <tr>
                     <td className="px-5 py-2.5 font-mono text-xs text-slate-600">{it.codigoVariante ?? it.skuBase}</td>
                     <td className="col-flex px-5 py-2.5 text-slate-700" title={it.nombreProducto}>
                       {it.nombreProducto}
@@ -173,6 +189,21 @@ export default function AlmacenDespacho() {
                       )}
                     </td>
                   </tr>
+                  {llevaSerie(it.modoSerie) && it.qtyPorDespachar > 0 && Number(cantidades[it.requestItemId] || 0) > 0 && (
+                    <tr>
+                      <td colSpan={7} className="bg-slate-50/60 px-5 py-2.5">
+                        <SelectorSeries
+                          modo={it.modoSerie}
+                          qty={Number(cantidades[it.requestItemId] || 0)}
+                          disponibles={it.seriesDisponibles}
+                          sinSerie={it.sinSerie ?? 0}
+                          elegidas={elegidas[it.requestItemId] ?? []}
+                          onChange={(v) => setElegidas({ ...elegidas, [it.requestItemId]: v })}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

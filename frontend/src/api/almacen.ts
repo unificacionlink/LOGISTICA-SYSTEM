@@ -1,5 +1,7 @@
 import { http } from "./http";
 import type {
+  SerieElegida,
+  SerieInput,
   AccionObservado,
   AccionProveedor,
   CargaMasiva,
@@ -45,6 +47,9 @@ export interface RecepcionItemInput {
   conditionStatus: CondicionRecepcion;
   observation?: string;
   incidencia?: IncidenciaInput;
+  /** DEC-L125: series de lo recibido (cantidad = series) y marca anotada al recibir. */
+  series?: SerieInput[];
+  marca?: string;
 }
 
 export interface RegistrarRecepcionInput {
@@ -72,7 +77,7 @@ export function obtenerDespacho(requestId: string) {
 }
 
 export interface CrearNotaInput {
-  items: { requestItemId: string; qty: number }[];
+  items: { requestItemId: string; qty: number; series?: SerieElegida[] }[];
   packageCount?: number;
   itemState?: EstadoBien;
   comments?: string;
@@ -170,6 +175,8 @@ export interface EntregaDirectaInput {
       description: string;
       supplierAction: AccionProveedor | null;
     } | null;
+    series?: SerieInput[];
+    marca?: string;
   }[];
 }
 
@@ -191,7 +198,7 @@ export function recibirEnDestino(shipmentId: string, datos: RecepcionDestinoInpu
 
 export function resolverObservado(
   shipmentId: string,
-  input: { issueItemId: string; qty: number; accion: AccionObservado; evidencia: string },
+  input: { issueItemId: string; qty: number; accion: AccionObservado; evidencia: string; series?: SerieElegida[] },
 ) {
   return http.post<NotaInventarioDetalle>(`/api/almacen/envios/${shipmentId}/resolucion`, input);
 }

@@ -22,10 +22,12 @@ final class AlmacenMapper {
                 i.getUom() != null ? i.getUom().getCode() : null,
                 i.getQtyOrdered(),
                 recibido,
-                i.getQtyOrdered().subtract(recibido).max(BigDecimal.ZERO));
+                i.getQtyOrdered().subtract(recibido).max(BigDecimal.ZERO),
+                i.getProducto() != null ? i.getProducto().getSerialMode() : null);
     }
 
-    static RecepcionDto toDto(Recepcion r, List<RecepcionItem> items, GuiaRemision guia) {
+    static RecepcionDto toDto(Recepcion r, List<RecepcionItem> items, GuiaRemision guia,
+                              java.util.Map<java.util.UUID, List<String>> series) {
         return new RecepcionDto(
                 r.getReceiptId(),
                 r.getReceiptNumber(),
@@ -42,7 +44,9 @@ final class AlmacenMapper {
                                 i.getConditionStatus(),
                                 i.getObservation(),
                                 i.getRequerimientoItem() != null
-                                        ? i.getRequerimientoItem().getRequerimiento().getRequestCode() : null))
+                                        ? i.getRequerimientoItem().getRequerimiento().getRequestCode() : null,
+                                i.getBrand(),
+                                series.getOrDefault(i.getReceiptItemId(), List.of())))
                         .toList(),
                 r.getCecoDestino() != null ? r.getCecoDestino().getCode() + " · " + r.getCecoDestino().getName() : null,
                 r.getConformityUrl() != null ? r.getConformityUrl()
@@ -121,6 +125,10 @@ final class AlmacenMapper {
     }
 
     static NotaItemDto toDto(SalidaItem i) {
+        return toDto(i, List.of());
+    }
+
+    static NotaItemDto toDto(SalidaItem i, List<com.tdem.logistica.modules.series.dto.SerieNotaDto> series) {
         return new NotaItemDto(
                 i.getProducto().getSkuBase(),
                 i.getProducto().getName(),
@@ -133,7 +141,9 @@ final class AlmacenMapper {
                 i.getDestAcceptedQty(),
                 i.getDestObservedQty(),
                 i.getDestReturnedQty(),
-                i.getSaleUnitPrice());
+                i.getSaleUnitPrice(),
+                i.getProducto().getSerialMode(),
+                series);
     }
 
     static String sku(SalidaItem i) {

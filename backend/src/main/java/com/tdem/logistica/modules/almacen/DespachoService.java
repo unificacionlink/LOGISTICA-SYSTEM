@@ -62,8 +62,12 @@ public class DespachoService {
     private final com.tdem.logistica.repository.RecepcionItemRepository recepcionItemRepository;
     private final VentaInterna venta;
     private final com.tdem.logistica.common.Auditoria auditoria;
+    private final com.tdem.logistica.modules.series.SerieService series;
+    private final com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries;
 
-    public DespachoService(VentaInterna venta, com.tdem.logistica.common.Auditoria auditoria,
+    public DespachoService(com.tdem.logistica.modules.series.SerieService series,
+                           com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries,
+                           VentaInterna venta, com.tdem.logistica.common.Auditoria auditoria,
                            RequerimientoRepository requerimientoRepository,
                            RequerimientoItemRepository requerimientoItemRepository,
                            ReservaStockRepository reservaRepository,
@@ -85,6 +89,8 @@ public class DespachoService {
                            com.tdem.logistica.modules.requerimientos.RequerimientoService requerimientoService,
                            AvisosPlataforma avisos,
                            com.tdem.logistica.repository.RecepcionItemRepository recepcionItemRepository) {
+        this.series = series;
+        this.consultaSeries = consultaSeries;
         this.venta = venta;
         this.auditoria = auditoria;
         this.avisos = avisos;
@@ -138,8 +144,24 @@ public class DespachoService {
         porItem(recepcionItemRepository.sumarEntregadoDirectoPorItem(requestId))
                 .forEach((k, v) -> entregado.merge(k, v, BigDecimal::add));
         Map<UUID, BigDecimal> reservado = porItem(reservaRepository.sumarReservadoPorRequerimiento(requestId));
-        List<ItemPorDespacharDto> items = requerimientoItemRepository.findByRequerimiento(requestId).stream()
-                .map(i -> new ItemPorDespacharDto(
+        List<RequerimientoItem> lineas = requerimientoItemRepository.findByRequerimiento(requestId);
+        // DEC-L125: series en el almacen de los productos con serie del REQ (dos consultas).
+        Map<String, com.tdem.logistica.modules.series.ConsultaSeriesService.Disponibles> disponibles =
+                consultaSeries.disponibles(lineas.stream().map(RequerimientoItem::getProducto)
+                        .filter(p -> !com.tdem.logistica.modules.series.SerieService.NINGUNA.equals(p.getSerialMode()))
+                        .map(com.tdem.logistica.entity.Producto::getProductId).toList());
+        List<ItemPorDespacharDto> items = lineas.stream()
+                .map(i -> itemPorDespachar(i, despachado, entregado, reservado, disponibles))
+                .toList();
+        return new DespachoRequerimientoDto(RequerimientoMapper.toDto(r), items, notasDto(notaRepository.findByRequerimiento(requestId)));
+    }
+
+    private static ItemPorDespacharDto itemPorDespachar(RequerimientoItem i, Map<UUID, BigDecimal> despachado,
+            Map<UUID, BigDecimal> entregado, Map<UUID, BigDecimal> reservado,
+            Map<String, com.tdem.logistica.modules.series.ConsultaSeriesService.Disponibles> disponibles) {
+        var d = disponibles.get(com.tdem.logistica.modules.series.ConsultaSeriesService.clave(
+                i.getProducto().getProductId(), i.getVariante() != null ? i.getVariante().getVariantId() : null));
+        return new ItemPorDespacharDto(
                         i.getRequestItemId(),
                         i.getProducto().getSkuBase(),
                         i.getProducto().getName(),
@@ -149,9 +171,10 @@ public class DespachoService {
                         i.getQtyRequested(),
                         despachado.getOrDefault(i.getRequestItemId(), BigDecimal.ZERO),
                         entregado.getOrDefault(i.getRequestItemId(), BigDecimal.ZERO),
-                        reservado.getOrDefault(i.getRequestItemId(), BigDecimal.ZERO)))
-                .toList();
-        return new DespachoRequerimientoDto(RequerimientoMapper.toDto(r), items, notasDto(notaRepository.findByRequerimiento(requestId)));
+                        reservado.getOrDefault(i.getRequestItemId(), BigDecimal.ZERO),
+                        i.getProducto().getSerialMode(),
+                        d != null ? d.sinSerie() : null,
+                        d != null ? d.series() : List.of());
     }
 
     private static Map<UUID, BigDecimal> porItem(List<Object[]> filas) {
@@ -179,8 +202,11 @@ public class DespachoService {
             requerimientoService.exigirAcceso(nota.getRequerimiento(), principal);
         }
         Envio envio = envioRepository.findByNota(noteId).orElse(null);
-        List<NotaItemDto> items = salidaItemRepository.findBySalida(nota.getSalida().getIssueId()).stream()
-                .map(AlmacenMapper::toDto)
+        List<SalidaItem> salidaItems = salidaItemRepository.findBySalida(nota.getSalida().getIssueId());
+        Map<UUID, List<com.tdem.logistica.modules.series.dto.SerieNotaDto>> seriesPorLinea = consultaSeries.deLineas(
+                salidaItems.stream().map(SalidaItem::getIssueItemId).toList());
+        List<NotaItemDto> items = salidaItems.stream()
+                .map(si -> AlmacenMapper.toDto(si, seriesPorLinea.getOrDefault(si.getIssueItemId(), List.of())))
                 .toList();
         List<DocumentoAdjuntoDto> documentos = envio == null ? List.of()
                 : documentoRelacionRepository.findDocumentos("ENVIO", envio.getShipmentId()).stream()
@@ -300,6 +326,13 @@ public class DespachoService {
             BigDecimal precio = precios.get(item.getProducto().getProductId());
             si.setSaleUnitPrice(precio);
             salidaItemRepository.insertar(si);
+            // DEC-L125: las series elegidas salen al CECO; lo demas, del stock sin serie (antes del kardex).
+            series.despachar(new com.tdem.logistica.modules.series.SerieService.Salida(si.getIssueItemId(),
+                    salida.getIssueId(), item.getProducto().getProductId(),
+                    item.getVariante() != null ? item.getVariante().getVariantId() : null,
+                    item.getProducto().getSerialMode(), in.qty(), in.series(), almacen.getWarehouseId(),
+                    r.getCeco().getCecoId(), usuario.getUserId(),
+                    item.getProducto().getSkuBase() + " " + item.getProducto().getName()));
             if (precio != null) {
                 totalVenta = (totalVenta == null ? BigDecimal.ZERO : totalVenta).add(precio.multiply(in.qty()));
             }
@@ -451,6 +484,8 @@ public class DespachoService {
                 restaurarReservas(item.getRequerimientoItem().getRequestItemId(), item.getQty());
             }
         }
+        series.anularSalida(salida.getIssueId(), "Anulación de " + nota.getInventoryNoteCode() + ": " + razon,
+                usuario.getUserId());
         salida.setStatus("ANULADA");
         salidaRepository.save(salida);
         String antes = nota.getStatus();

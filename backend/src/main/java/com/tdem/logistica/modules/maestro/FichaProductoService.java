@@ -106,6 +106,13 @@ public class FichaProductoService {
         if (despues.equals(antes)) {
             return resultado;
         }
+        if (!Objects.equals(antes.get("serial_mode"), despues.get("serial_mode"))
+                && Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from serie where product_id = ?)",
+                Boolean.class, productId))) {
+            // DEC-L125: sus series se registraron con un modo; cambiarlo las dejaria sin sentido.
+            throw ApiException.badRequest("Este producto ya tiene números de serie registrados: no se puede cambiar "
+                    + "cómo lleva la serie.");
+        }
         DetalleProducto.guardar(jdbc, productId, despues);
         if (cambioSensible(antes, despues)) {
             Map<String, Object> registro = new LinkedHashMap<>(despues);

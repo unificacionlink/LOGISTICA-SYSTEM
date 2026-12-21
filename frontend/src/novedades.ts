@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.100.0",
+    titulo: "Seguimiento por N° de serie",
+    cambios: [
+      "Al recibir un producto que lleva serie se anota el número de cada unidad (o el rango del talonario en los formatos) y, si se quiere, su marca.",
+      "En la Nota de Inventario se elige qué series salen; un talonario se puede partir y despachar solo una parte. Las series salen en el PDF.",
+      "En Stock › Números de serie se busca cualquier serie y se ve de qué orden de compra entró, a qué CECO se entregó y su historial.",
+      "Lo que ya estaba en el almacén antes de este cambio sigue saliendo sin serie.",
+    ],
+  },
+  {
     version: "0.99.0",
     titulo: "Cada producto con su marca, modelo, tipo y si lleva N° de serie",
     cambios: [

@@ -48,8 +48,12 @@ public class RecepcionService {
     private final UsuarioRepository usuarioRepository;
     private final NecesidadCompraRepository necesidadRepository;
     private final OrigenCompras origen;
+    private final com.tdem.logistica.modules.series.SerieService series;
+    private final com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries;
 
-    public RecepcionService(OrdenAbastecimientoRepository ordenRepository,
+    public RecepcionService(com.tdem.logistica.modules.series.SerieService series,
+                            com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries,
+                            OrdenAbastecimientoRepository ordenRepository,
                             OrdenItemRepository ordenItemRepository,
                             RecepcionRepository recepcionRepository,
                             RecepcionItemRepository recepcionItemRepository,
@@ -73,6 +77,8 @@ public class RecepcionService {
         this.usuarioRepository = usuarioRepository;
         this.necesidadRepository = necesidadRepository;
         this.origen = origen;
+        this.series = series;
+        this.consultaSeries = consultaSeries;
     }
 
     static void exigirLogisticaOAdmin(UsuarioPrincipal principal) {
@@ -110,15 +116,18 @@ public class RecepcionService {
                 .map(i -> AlmacenMapper.toItemPorRecibir(i, recibido.getOrDefault(i.getOrderItemId(), BigDecimal.ZERO)))
                 .toList();
 
-        Map<UUID, List<RecepcionItem>> itemsPorRecepcion = recepcionItemRepository.findByOrden(orderId).stream()
+        List<RecepcionItem> recibidos = recepcionItemRepository.findByOrden(orderId);
+        Map<UUID, List<RecepcionItem>> itemsPorRecepcion = recibidos.stream()
                 .collect(Collectors.groupingBy(i -> i.getRecepcion().getReceiptId()));
+        Map<UUID, List<String>> seriesPorItem = consultaSeries.deRecepciones(
+                recibidos.stream().map(RecepcionItem::getReceiptItemId).toList());
         Map<UUID, GuiaRemision> guiaPorRecepcion = guiaRepository.findByOrden(orderId).stream()
                 .filter(g -> g.getRecepcion() != null)
                 .collect(Collectors.toMap(g -> g.getRecepcion().getReceiptId(), Function.identity(), (a, b) -> a));
         List<RecepcionDto> recepciones = recepcionRepository.findByOrden(orderId).stream()
                 .map(r -> AlmacenMapper.toDto(r,
                         itemsPorRecepcion.getOrDefault(r.getReceiptId(), List.of()),
-                        guiaPorRecepcion.get(r.getReceiptId())))
+                        guiaPorRecepcion.get(r.getReceiptId()), seriesPorItem))
                 .toList();
 
         List<IncidenciaDto> incidencias = incidenciaRepository.findByOrden(orderId).stream()
@@ -218,9 +227,19 @@ public class RecepcionService {
                 ri.setQtyReceived(in.qtyReceived());
                 ri.setConditionStatus(in.conditionStatus() != null ? in.conditionStatus() : "CONFORME");
                 ri.setObservation(blankToNull(in.observation()));
+                ri.setBrand(blankToNull(in.marca()));
                 recepcionItemRepository.insertar(ri);
                 observada |= "OBSERVADO".equals(ri.getConditionStatus());
                 ingresarAStock(ri, oi, almacen, usuario, recepcion);
+                // DEC-L125: un producto con serie entra con sus series (cantidad = series).
+                series.registrarEntrada(new com.tdem.logistica.modules.series.SerieService.Entrada(
+                        oi.getProducto().getProductId(),
+                        oi.getVariante() != null ? oi.getVariante().getVariantId() : null,
+                        oi.getProducto().getSerialMode(), in.qtyReceived(), in.series(), ri.getReceiptItemId(),
+                        in.marca(), null, recepcion.getReceiptId(), usuario.getUserId(), oi.getDescription()));
+            } else if (in.series() != null && in.series().stream().anyMatch(s -> s != null && s.numero() != null
+                    && !s.numero().isBlank())) {
+                throw ApiException.badRequest("Registraste series de \"" + oi.getDescription() + "\" sin cantidad recibida.");
             }
             if (in.incidencia() != null) {
                 crearIncidencia(in.incidencia(), recepcion, oi, ri, usuario);

@@ -83,6 +83,7 @@ Reglas clave:
 - **Nota de Inventario: picking → envío** (DEC-L093): el envío exige el picking y solo el enlace del ticket (`envio.ticket_url`); el embalaje ya no es un paso. Un consolidado en cotización se puede volver a pedir a otros proveedores (nunca dos veces al mismo).
 - **Nota de Inventario anulable** (DEC-L088): sin envío, LOGISTICA/ADMIN la anula con motivo; vuelve al stock (kardex `DEVOLUCION`) y a la reserva del REQ, y la nota y su salida quedan `ANULADA` en la lista. **Toda consulta nueva que sume lo despachado (`salida_item.qty`) debe excluir `salida.status = 'ANULADA'`.**
 - **Detalle del producto** (DEC-L124): marca, modelo, `cost_class`, `is_critical`, `catalog_status` y `serial_mode` (`NINGUNA`/`UNIDAD`/`RANGO`) se editan en la ficha (`FichaProductoService`, escribe con `DetalleProducto.guardar`). Los módulos siguen leyendo `producto.active`, que debe quedar = `catalog_status = 'ACTIVO'` (y `is_asset`/`serial_control` como espejo): quien cambie el estado escribe ambos (`DetalleProducto.guardar`). `producto_variante.legacy_code` = código del sistema anterior. Stock máximo en `stock_minimo.max_qty` (`StockService.fijarMinMax`). El catálogo es la fuente; la hoja de Logística ya no.
+- **N° de serie** (`modules/series/`, DEC-L125): un producto con `serial_mode` ≠ `NINGUNA` entra con una serie por unidad (o el rango del–al del talonario en `RANGO`, cantidad = folios) y al salir se eligen series; lo previo sin serie = físico − series `EN_ALMACEN`. **Toda entrada o salida nueva de stock de un producto con serie pasa por `SerieService`** (entrada, despacho, anulación, devolución, baja) y no se puede bajar el físico por debajo de lo que tiene serie. Un rango se parte en filas hijas (`parent_serial_id` + `DIVISION`).
 - Las líneas de un REQ no tienen orden propio (`findByRequerimiento` sin ORDER BY): un test no debe suponer qué línea del mismo SKU reserva primero.
 - **Stock: un solo almacén central, el de TDEM, para las tres empresas** (DEC-L045). Para reservas, recepciones y despachos usar `AlmacenCentral` / `almacenRepository.findCentralDelGrupo()`, nunca el almacén de la empresa del documento. Inventario por Excel en `CargaStockService` (stock contado → ajustes `CARGA_STOCK`).
 - El SOLICITANTE solo pide para sus CECOs asignados (`usuario_ceco`, de cualquier empresa); la empresa del REQ sale del CECO (DEC-L029). LOGISTICA/ADMIN, cualquier CECO activo.
@@ -99,11 +100,11 @@ Reglas clave:
 
 ## Migraciones (Flyway, `backend/src/main/resources/db/migration/`)
 
-- Siguiente migración: `V69__descripcion.sql` (existen V1..V68).
+- Siguiente migración: `V70__descripcion.sql` (existen V1..V69).
 - Siempre usar el placeholder `${schema}.` — **nunca `public.`**. `beforeMigrate.sql` aborta si el esquema fuera `public`. Sin RLS.
 - Nada de FKs, vistas ni queries hacia otros esquemas: la integración con RRHH es solo por su API HTTP (DEC-L002/DEC-L016).
 - Hibernate está en `ddl-auto: validate`: toda columna nueva en una entidad requiere su migración.
-- `MigracionesFlywayTest` y `LogisticaApplicationTests` corren contra `BdRrhhSimulada` (Postgres embebido que imita la BD de RRHH); `AlmacenFlujoTest`, `ConsolidacionComprasTest` y `ComparativoCotizacionesTest` cubren el flujo end-to-end; `MigracionLote16Test` prueba V20 sobre datos previos; `StockCentralTest` cubre el almacén único, la carga de inventario, mínimos y kardex; `ProveedoresTest` el ciclo del proveedor, evaluaciones, vigencias, documentos privados e historial comercial.
+- `MigracionesFlywayTest` y `LogisticaApplicationTests` corren contra `BdRrhhSimulada` (Postgres embebido que imita la BD de RRHH); `AlmacenFlujoTest`, `ConsolidacionComprasTest` y `ComparativoCotizacionesTest` cubren el flujo end-to-end; `MigracionLote16Test` prueba V20 sobre datos previos; `StockCentralTest` cubre el almacén único, la carga de inventario, mínimos y kardex; `ProveedoresTest` el ciclo del proveedor, evaluaciones, vigencias, documentos privados e historial comercial; `SeriesTest` la trazabilidad por N° de serie.
 
 ## Frontend (`frontend/src/`)
 

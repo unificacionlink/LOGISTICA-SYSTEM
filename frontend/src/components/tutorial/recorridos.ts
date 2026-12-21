@@ -148,6 +148,12 @@ export const RECORRIDOS: Recorrido[] = [
         titulo: "Despachar",
         texto: "Despacha lo reservado con su nota de inventario: confirma el picking y registra el envío con el enlace de su ticket. En destino se confirma lo recibido por producto; lo observado se subsana o se devuelve.",
       },
+      {
+        ruta: "/stock/series",
+        ancla: "series-buscar",
+        titulo: "Números de serie",
+        texto: "Los productos con serie entran con su número (o el rango del talonario) y al despachar se elige cuál sale. Aquí buscas una serie y ves de qué OC entró y a qué CECO se entregó.",
+      },
       AYUDA,
     ],
   },

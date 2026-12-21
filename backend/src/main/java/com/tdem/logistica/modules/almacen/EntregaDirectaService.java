@@ -60,8 +60,12 @@ public class EntregaDirectaService {
     private final VentaInterna venta;
     private final MovimientoInventarioRepository movimientoRepository;
     private final com.tdem.logistica.modules.stock.AlmacenCentral almacenCentral;
+    private final com.tdem.logistica.modules.series.SerieService series;
+    private final com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries;
 
-    public EntregaDirectaService(VentaInterna venta, OrdenAbastecimientoRepository ordenRepository, OrdenItemRepository ordenItemRepository,
+    public EntregaDirectaService(com.tdem.logistica.modules.series.SerieService series,
+                                 com.tdem.logistica.modules.series.ConsultaSeriesService consultaSeries,
+                                 VentaInterna venta, OrdenAbastecimientoRepository ordenRepository, OrdenItemRepository ordenItemRepository,
                                  RecepcionRepository recepcionRepository, RecepcionItemRepository recepcionItemRepository,
                                  GuiaRemisionRepository guiaRepository, IncidenciaRecepcionRepository incidenciaRepository,
                                  RequerimientoRepository requerimientoRepository, UsuarioRepository usuarioRepository,
@@ -71,6 +75,8 @@ public class EntregaDirectaService {
                                  ArchivosAlmacen archivos, Auditoria auditoria, AvisosPlataforma avisos,
                                  RealtimeNotifier realtimeNotifier, MovimientoInventarioRepository movimientoRepository,
                                  com.tdem.logistica.modules.stock.AlmacenCentral almacenCentral) {
+        this.series = series;
+        this.consultaSeries = consultaSeries;
         this.venta = venta;
         this.movimientoRepository = movimientoRepository;
         this.almacenCentral = almacenCentral;
@@ -198,9 +204,17 @@ public class EntregaDirectaService {
                 if (d.item().getProducto() != null) {
                     ri.setSaleUnitPrice(precios.get(d.item().getProducto().getProductId()));
                 }
+                ri.setBrand(limpio(l.marca()));
                 recepcionItemRepository.insertar(ri);
                 if (d.item().getProducto() != null) {
                     kardexDePaso(orden, d.item(), l.qty(), central, usuario, recepcion);
+                    // DEC-L125: las series llegan directo al CECO y quedan entregadas ahi.
+                    series.registrarEntrada(new com.tdem.logistica.modules.series.SerieService.Entrada(
+                            d.item().getProducto().getProductId(),
+                            d.item().getVariante() != null ? d.item().getVariante().getVariantId() : null,
+                            d.item().getProducto().getSerialMode(), l.qty(), l.series(), ri.getReceiptItemId(),
+                            l.marca(), ceco.getCecoId(), recepcion.getReceiptId(), usuario.getUserId(),
+                            d.item().getDescription()));
                 }
                 if (d.requerimientoItem() != null) {
                     requerimientos.add(d.requerimientoItem().getRequerimiento().getRequestId());
@@ -258,7 +272,8 @@ public class EntregaDirectaService {
     // ------------------------------------------------------------------ armado
 
     private record Linea(DestinosEntrega.Destino destino, BigDecimal qty,
-                         com.tdem.logistica.modules.almacen.dto.IncidenciaInput incidencia) {
+                         com.tdem.logistica.modules.almacen.dto.IncidenciaInput incidencia,
+                         List<com.tdem.logistica.modules.series.dto.SerieInput> series, String marca) {
     }
 
     private record GuiaValida(com.tdem.logistica.modules.almacen.dto.GuiaInput input) {
@@ -295,7 +310,7 @@ public class EntregaDirectaService {
                 recepcionService.validarIncidencia(in.incidencia(), d.item());
             }
             algo |= in.qty().signum() > 0 || in.incidencia() != null;
-            out.add(new Linea(d, in.qty(), in.incidencia()));
+            out.add(new Linea(d, in.qty(), in.incidencia(), in.series(), in.marca()));
         }
         if (!algo) {
             throw ApiException.badRequest("Indica al menos una cantidad recibida o una incidencia.");
@@ -344,7 +359,8 @@ public class EntregaDirectaService {
                     oi.getDescription(),
                     oi.getUom() != null ? oi.getUom().getCode() : null,
                     d.asignado(), rec, d.asignado().subtract(rec).max(BigDecimal.ZERO),
-                    puedeRegistrar(r, principal)));
+                    puedeRegistrar(r, principal),
+                    oi.getProducto() != null ? oi.getProducto().getSerialMode() : null));
             cecos.putIfAbsent(d.ceco().getCecoId(), d.ceco());
         }
         List<EntregaDirectaDto.Destino> grupos = porCeco.entrySet().stream()
@@ -355,8 +371,11 @@ public class EntregaDirectaService {
                 })
                 .toList();
 
-        Map<UUID, List<RecepcionItem>> itemsPorRecepcion = recepcionItemRepository.findByOrden(orderId).stream()
+        List<RecepcionItem> recibidos = recepcionItemRepository.findByOrden(orderId);
+        Map<UUID, List<RecepcionItem>> itemsPorRecepcion = recibidos.stream()
                 .collect(Collectors.groupingBy(i -> i.getRecepcion().getReceiptId()));
+        Map<UUID, List<String>> seriesPorItem = consultaSeries.deRecepciones(
+                recibidos.stream().map(RecepcionItem::getReceiptItemId).toList());
         Map<UUID, GuiaRemision> guias = guiaRepository.findByOrden(orderId).stream()
                 .filter(g -> g.getRecepcion() != null)
                 .collect(Collectors.toMap(g -> g.getRecepcion().getReceiptId(), Function.identity(), (a, b) -> a));
@@ -369,7 +388,7 @@ public class EntregaDirectaService {
         Set<UUID> visibles = todas.stream().map(Recepcion::getReceiptId).collect(Collectors.toSet());
         List<RecepcionDto> recepciones = todas.stream()
                 .map(r -> AlmacenMapper.toDto(r, itemsPorRecepcion.getOrDefault(r.getReceiptId(), List.of()),
-                        guias.get(r.getReceiptId())))
+                        guias.get(r.getReceiptId()), seriesPorItem))
                 .toList();
         List<IncidenciaDto> incidencias = incidenciaRepository.findByOrden(orderId).stream()
                 .filter(i -> requestId == null || visibles.contains(i.getRecepcion().getReceiptId()))

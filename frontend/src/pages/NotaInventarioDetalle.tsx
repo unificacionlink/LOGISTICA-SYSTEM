@@ -233,6 +233,14 @@ export default function NotaInventarioDetalle() {
                   <td className="col-flex px-5 py-2.5 text-slate-700" title={it.nombreProducto}>
                     {it.nombreProducto}
                     {it.atributo ? <span className="text-slate-400"> · {it.atributo}</span> : null}
+                    {it.series.length > 0 && (
+                      <span
+                        className="block truncate font-mono text-xs text-slate-500"
+                        title={it.series.map((s) => s.numero).join(", ")}
+                      >
+                        {it.series.map((s) => s.numero).join(", ")}
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-2.5 text-slate-600">{fmtCantidad(it.qty)}</td>
                   {conRecepcion && (

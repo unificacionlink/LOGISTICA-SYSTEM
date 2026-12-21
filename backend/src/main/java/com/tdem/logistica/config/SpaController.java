@@ -34,6 +34,7 @@ public class SpaController {
             "/stock",
             "/stock/ajustes",
             "/stock/carga",
+            "/stock/series",
             "/catalogo",
             "/proveedores",
             "/proveedores/nuevo",

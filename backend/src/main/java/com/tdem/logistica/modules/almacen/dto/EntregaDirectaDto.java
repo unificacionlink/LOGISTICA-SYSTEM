@@ -41,6 +41,8 @@ public record EntregaDirectaDto(
             BigDecimal asignado,
             BigDecimal recibido,
             BigDecimal pendiente,
-            boolean puedeRegistrar) {
+            boolean puedeRegistrar,
+            /* DEC-L125: NINGUNA, UNIDAD o RANGO (null en servicios). */
+            String modoSerie) {
     }
 }

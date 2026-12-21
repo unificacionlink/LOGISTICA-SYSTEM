@@ -52,6 +52,7 @@ const c = {
   stock: conRecarga(() => import("./pages/Stock")),
   stockAjustes: conRecarga(() => import("./pages/StockAjustes")),
   stockCarga: conRecarga(() => import("./pages/StockCarga")),
+  stockSeries: conRecarga(() => import("./pages/StockSeries")),
   catalogo: conRecarga(() => import("./pages/CatalogoProductos")),
   proveedores: conRecarga(() => import("./pages/Proveedores")),
   proveedorForm: conRecarga(() => import("./pages/ProveedorForm")),
@@ -85,6 +86,7 @@ export const CajaChicaNueva = lazy(c.cajaChicaNueva);
 export const Stock = lazy(c.stock);
 export const StockAjustes = lazy(c.stockAjustes);
 export const StockCarga = lazy(c.stockCarga);
+export const StockSeries = lazy(c.stockSeries);
 export const CatalogoProductos = lazy(c.catalogo);
 export const Proveedores = lazy(c.proveedores);
 export const ProveedorForm = lazy(c.proveedorForm);
@@ -144,6 +146,7 @@ const DETALLES: [RegExp, Carga][] = [
   [/^\/almacen\/requerimientos\/[^/]+\/despacho$/, c.almacenDespacho],
   [/^\/almacen\/notas\/[^/]+$/, c.notaInventario],
   [/^\/stock\/ajustes$/, c.stockAjustes],
+  [/^\/stock\/series$/, c.stockSeries],
 ];
 
 const precargadas = new Set<Carga>();

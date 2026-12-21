@@ -11,6 +11,8 @@ import Button from "../ui/Button";
 import CampoNumero from "../ui/CampoNumero";
 import { Card, CardBody } from "../ui/Card";
 import Field, { inputClass } from "../ui/Field";
+import CampoSeries from "./CampoSeries";
+import { llevaSerie, seriesDeTexto, unidadesDeSeries } from "./series";
 
 const ENLACE = /^https?:\/\/\S+$/i;
 
@@ -21,6 +23,9 @@ interface FilaForm {
   qtyAfectada: string;
   descripcion: string;
   accion: AccionProveedor | "";
+  /** DEC-L125: series escritas y marca anotada al recibir. */
+  series: string;
+  marca: string;
 }
 
 function clave(l: LineaEntrega) {
@@ -28,7 +33,7 @@ function clave(l: LineaEntrega) {
 }
 
 function filaInicial(l: LineaEntrega): FilaForm {
-  return { qty: String(l.pendiente), conProblema: false, tipo: "FALTANTE", qtyAfectada: "", descripcion: "", accion: "REPONER" };
+  return { qty: String(l.pendiente), conProblema: false, tipo: "FALTANTE", qtyAfectada: "", descripcion: "", accion: "REPONER", series: "", marca: "" };
 }
 
 /**
@@ -88,7 +93,14 @@ export function FormEntregaDirecta({
         return;
       }
       if (qty === 0 && !f.conProblema) continue;
+      const series = llevaSerie(l.modoSerie) && qty > 0 ? seriesDeTexto(l.modoSerie, f.series) : undefined;
+      if (series && llevaSerie(l.modoSerie) && unidadesDeSeries(l.modoSerie, series) !== qty) {
+        setError(`"${l.descripcion}" lleva número de serie: registra ${fmtCantidad(qty)}.`);
+        return;
+      }
       lineas.push({
+        series,
+        marca: series && f.marca.trim() ? f.marca.trim() : undefined,
         orderItemId: l.orderItemId,
         needId: l.needId,
         requestItemId: l.requestItemId,
@@ -213,6 +225,18 @@ export function FormEntregaDirecta({
                     {f.conProblema ? "Quitar problema" : "Reportar problema"}
                   </button>
                 </div>
+                {llevaSerie(l.modoSerie) && Number(f.qty || 0) > 0 && (
+                  <div className="mt-3">
+                    <CampoSeries
+                      modo={l.modoSerie}
+                      cantidad={Number(f.qty || 0)}
+                      texto={f.series}
+                      marca={f.marca}
+                      onTexto={(v) => cambiar(l, { series: v })}
+                      onMarca={(v) => cambiar(l, { marca: v })}
+                    />
+                  </div>
+                )}
                 {f.conProblema && (
                   <div className="mt-3 grid gap-3 sm:grid-cols-4">
                     <Field label="Problema">
@@ -383,6 +407,12 @@ function HistorialEntrega({ entrega }: { entrega: EntregaDirecta }) {
               <li key={`${i.orderItemId}-${k}`}>
                 {fmtCantidad(i.qtyReceived)} × {i.description}
                 {i.requestCode ? ` · ${i.requestCode}` : ""}
+                {i.marca ? ` · ${i.marca}` : ""}
+                {i.series.length > 0 && (
+                  <span className="block truncate font-mono text-slate-500" title={i.series.join(", ")}>
+                    {i.series.join(", ")}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

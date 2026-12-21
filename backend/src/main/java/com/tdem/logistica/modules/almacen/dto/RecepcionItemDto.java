@@ -10,5 +10,8 @@ public record RecepcionItemDto(
         String conditionStatus,
         String observation,
         /** Entrega directa: requerimiento al que se entrego. */
-        String requestCode) {
+        String requestCode,
+        /* DEC-L125: marca anotada al recibir y series registradas (los rangos, juntos). */
+        String marca,
+        java.util.List<String> series) {
 }

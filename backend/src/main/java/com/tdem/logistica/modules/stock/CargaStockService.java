@@ -304,6 +304,10 @@ public class CargaStockService {
             error = "Stock contado: " + contado.error();
         } else if (minimo.error() != null) {
             error = "Stock minimo: " + minimo.error();
+        } else if (!contado.vacio() && s.conSerie() != null && contado.valor().compareTo(s.conSerie()) < 0) {
+            // DEC-L125: las unidades con serie se retiran dando de baja su serie.
+            error = "Hay " + s.conSerie().stripTrailingZeros().toPlainString() + " unidad(es) con serie en el almacen: "
+                    + "lo contado no puede ser menor. Da de baja las series que faltan desde Stock > Series.";
         }
         if (error != null) {
             a.detalle.add(new CargaStockDto.Fila(numero, codigo, producto, s != null ? s.fisico() : null,

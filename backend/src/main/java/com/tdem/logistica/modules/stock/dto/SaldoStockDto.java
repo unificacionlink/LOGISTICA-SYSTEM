@@ -28,5 +28,8 @@ public record SaldoStockDto(
         /* Devuelto desde destino y recibido en cuarentena (ALM-03); no cuenta como disponible. */
         BigDecimal enCuarentena,
         /* Stock maximo del almacen central; null = sin maximo (DEC-L124). */
-        BigDecimal maximo) {
+        BigDecimal maximo,
+        /* DEC-L125: NINGUNA, UNIDAD o RANGO, y cuantas unidades del fisico llevan serie. */
+        String modoSerie,
+        BigDecimal conSerie) {
 }

@@ -40,10 +40,15 @@ public class StockService {
                 -- Devuelto desde destino y recibido en cuarentena (ALM-03): no es disponible.
                 select si.variant_id, sum(r.qty) q
                   from resolucion_destino r join salida_item si on si.issue_item_id = r.issue_item_id
-                 where r.status = 'RECIBIDA_OBSERVADA' group by si.variant_id)
+                 where r.status = 'RECIBIDA_OBSERVADA' group by si.variant_id),
+            ser as (
+                -- DEC-L125: unidades con serie en el almacen (un rango cuenta sus folios).
+                select s.variant_id, sum(case when s.range_start is null then 1 else s.range_end - s.range_start + 1 end) q
+                  from serie s where s.status = 'EN_ALMACEN' group by s.variant_id)
             select v.variant_id, p.product_id, p.sku_base, p.name, v.attribute_value, v.internal_variant_code,
                    t.product_type_id, t.name, f.family_id, f.name, u.code,
-                   coalesce(fis.q, 0), coalesce(res.q, 0), sm.min_qty, fis.ult, coalesce(cua.q, 0), sm.max_qty
+                   coalesce(fis.q, 0), coalesce(res.q, 0), sm.min_qty, fis.ult, coalesce(cua.q, 0), sm.max_qty,
+                   p.serial_mode, coalesce(ser.q, 0)
               from producto_variante v
               join producto p on p.product_id = v.product_id
               join familia_producto f on f.family_id = p.family_id
@@ -52,6 +57,7 @@ public class StockService {
               left join fis on fis.variant_id = v.variant_id
               left join res on res.variant_id = v.variant_id
               left join cua on cua.variant_id = v.variant_id
+              left join ser on ser.variant_id = v.variant_id
               left join stock_minimo sm on sm.warehouse_id = ? and sm.variant_id = v.variant_id
              where ((v.active and p.active) or coalesce(fis.q, 0) <> 0 or coalesce(res.q, 0) <> 0
                     or coalesce(cua.q, 0) <> 0)
@@ -65,7 +71,7 @@ public class StockService {
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class), rs.getString(8),
                 rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), fisico, reservado,
                 fisico.subtract(reservado), rs.getBigDecimal(14), ult != null ? ult.toInstant() : null,
-                rs.getBigDecimal(16), rs.getBigDecimal(17));
+                rs.getBigDecimal(16), rs.getBigDecimal(17), rs.getString(18), rs.getBigDecimal(19));
     };
 
     private final RequerimientoItemRepository requerimientoItemRepository;
@@ -331,6 +337,10 @@ public class StockService {
         if (fisico.add(request.qty()).signum() < 0) {
             throw ApiException.badRequest("La salida supera el stock fisico (" + fisico.stripTrailingZeros().toPlainString() + ").");
         }
+        if (request.qty().signum() < 0) {
+            // DEC-L125: un ajuste no retira unidades con serie; se dan de baja desde su serie.
+            seriesEnAlmacen(almacen.getWarehouseId(), variante, fisico.add(request.qty()));
+        }
 
         MovimientoInventario mov = new MovimientoInventario();
         UUID movId = UUID.randomUUID();
@@ -347,6 +357,16 @@ public class StockService {
         mov.setCreatedBy(usuario);
         movimientoInventarioRepository.saveAndFlush(mov);
         return saldo(almacen.getWarehouseId(), variante.getVariantId());
+    }
+
+    private void seriesEnAlmacen(UUID warehouseId, ProductoVariante variante, BigDecimal nuevoFisico) {
+        Long conSerie = jdbc.queryForObject("""
+                select coalesce(sum(case when range_start is null then 1 else range_end - range_start + 1 end), 0)
+                from serie where status = 'EN_ALMACEN' and variant_id = ?""", Long.class, variante.getVariantId());
+        if (conSerie != null && conSerie > 0 && nuevoFisico.compareTo(BigDecimal.valueOf(conSerie)) < 0) {
+            throw ApiException.badRequest("Hay " + conSerie + " unidad(es) con serie en el almacen: para retirarlas, "
+                    + "da de baja su serie desde Stock > Series.");
+        }
     }
 
     /** Solo el minimo: conserva el maximo que hubiera. */

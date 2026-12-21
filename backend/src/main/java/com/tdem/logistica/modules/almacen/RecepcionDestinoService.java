@@ -65,8 +65,10 @@ public class RecepcionDestinoService {
     private final Auditoria auditoria;
     private final RealtimeNotifier realtimeNotifier;
     private final AvisosPlataforma avisos;
+    private final com.tdem.logistica.modules.series.SerieService series;
 
-    public RecepcionDestinoService(EnvioRepository envioRepository, SalidaItemRepository salidaItemRepository,
+    public RecepcionDestinoService(com.tdem.logistica.modules.series.SerieService series,
+                                   EnvioRepository envioRepository, SalidaItemRepository salidaItemRepository,
                                    SalidaRepository salidaRepository, NotaInventarioRepository notaRepository,
                                    RequerimientoRepository requerimientoRepository,
                                    RecepcionDestinoRepository recepcionRepository,
@@ -78,6 +80,7 @@ public class RecepcionDestinoService {
                                    DespachoService despachoService, Auditoria auditoria,
                                    RealtimeNotifier realtimeNotifier,
                                    AvisosPlataforma avisos) {
+        this.series = series;
         this.avisos = avisos;
         this.envioRepository = envioRepository;
         this.salidaItemRepository = salidaItemRepository;
@@ -260,6 +263,13 @@ public class RecepcionDestinoService {
         res.setStatus("DEVOLVER".equals(accion) ? "EN_TRANSITO" : "RESUELTA");
         res.setCreatedBy(usuario(principal));
         resolucionRepository.insertar(res);
+        if ("DEVOLVER".equals(accion)) {
+            // DEC-L125: las series que vuelven quedan en cuarentena.
+            series.devolver(si.getIssueItemId(), si.getProducto().getProductId(),
+                    si.getVariante() != null ? si.getVariante().getVariantId() : null,
+                    si.getProducto().getSerialMode(), si.getQty(), request.qty(), request.series(),
+                    res.getResolutionId(), principal.userId(), si.getProducto().getName());
+        }
 
         String antes = envio.getStatus();
         actualizarEstado(envio, nota, items.values(), true);

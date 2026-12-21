@@ -227,6 +227,71 @@ export interface SaldoStock {
   enCuarentena: number;
   /** Stock máximo; null = sin máximo (DEC-L124). */
   maximo: number | null;
+  /** DEC-L125: cómo lleva la serie y cuántas unidades del físico la llevan. */
+  modoSerie: ModoSerie;
+  conSerie: number;
+}
+
+export type EstadoSerie = "EN_ALMACEN" | "ENTREGADA" | "EN_CUARENTENA" | "BAJA";
+
+/** Serie que entra: por unidad solo el número; en rango, del folio `numero` al `hasta`. */
+export interface SerieInput {
+  numero: string;
+  hasta: string | null;
+}
+
+/** Serie elegida para salir; en un rango, el tramo desde–hasta (null = todo). */
+export interface SerieElegida {
+  serialId: string;
+  desde: string | null;
+  hasta: string | null;
+}
+
+export interface SerieDisponible {
+  serialId: string;
+  numero: string;
+  desde: string | null;
+  hasta: string | null;
+  cantidad: number;
+  marca: string | null;
+}
+
+export interface SerieNota {
+  serialId: string;
+  numero: string;
+  estado: EstadoSerie;
+  cantidad: number;
+}
+
+export interface Serie {
+  serialId: string;
+  numero: string;
+  estado: EstadoSerie;
+  cantidad: number;
+  sku: string;
+  producto: string;
+  atributo: string | null;
+  cecoCode: string | null;
+  cecoNombre: string | null;
+  marca: string | null;
+  ordenCode: string | null;
+  proveedor: string | null;
+  ingreso: string;
+}
+
+export interface MovimientoSerie {
+  fecha: string;
+  tipo: "ENTRADA" | "ENTREGA_DIRECTA" | "SALIDA" | "ANULACION" | "DEVOLUCION" | "BAJA" | "DIVISION";
+  documento: string | null;
+  requerimiento: string | null;
+  cecoCode: string | null;
+  usuario: string;
+  notas: string | null;
+}
+
+export interface SerieDetalle {
+  serie: Serie;
+  movimientos: MovimientoSerie[];
 }
 
 export interface MovimientoKardex {
@@ -984,6 +1049,7 @@ export interface ItemPorRecibir {
   qtyOrdered: number;
   qtyReceived: number;
   qtyPending: number;
+  modoSerie: ModoSerie | null;
 }
 
 export interface RecepcionItemRegistrado {
@@ -994,6 +1060,9 @@ export interface RecepcionItemRegistrado {
   observation: string | null;
   /** Entrega directa: requerimiento al que se entrego. */
   requestCode: string | null;
+  /** DEC-L125: marca anotada al recibir y series registradas. */
+  marca: string | null;
+  series: string[];
 }
 
 export interface Recepcion {
@@ -1046,6 +1115,7 @@ export interface LineaEntrega {
   recibido: number;
   pendiente: number;
   puedeRegistrar: boolean;
+  modoSerie: ModoSerie | null;
 }
 
 export interface Incidencia {
@@ -1081,6 +1151,10 @@ export interface ItemPorDespachar {
   qtyDespachado: number;
   qtyEntregado: number;
   qtyPorDespachar: number;
+  /** DEC-L125: series en el almacén y unidades sin serie (stock anterior). */
+  modoSerie: ModoSerie;
+  sinSerie: number | null;
+  seriesDisponibles: SerieDisponible[];
 }
 
 export interface Envio {
@@ -1153,6 +1227,9 @@ export interface NotaItem {
   destDevuelto: number;
   /** DEC-L086: precio de venta de TDEM a la empresa del destino (null si no es venta o no hay precio). */
   saleUnitPrice: number | null;
+  /** DEC-L125: series que salieron en la línea. */
+  modoSerie: ModoSerie;
+  series: SerieNota[];
 }
 
 export interface DocumentoAdjunto {

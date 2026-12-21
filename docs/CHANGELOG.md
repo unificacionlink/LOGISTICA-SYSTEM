@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.100.0 — 2026-12-21
+
+Trazabilidad por N° de serie (DEC-L125).
+
+- V69: `recepcion_item.brand`; tablas `serie` (una fila por unidad o tramo de talonario, estados, linaje `parent_serial_id`, único por producto y número salvo `BAJA`), `serie_movimiento` (historial) y `salida_item_serie`.
+- `modules/series/`: `SerieService` (entrada, despacho, anulación, devolución, baja; parte rangos), `ConsultaSeriesService` (búsqueda, detalle con linaje, disponibles por variante, series por línea de NI y por recepción), `SerieController` (`GET /api/series`, `GET /api/series/{id}`, `POST /api/series/{id}/baja`), `NumeroSerie`.
+- Recepción (`RecepcionItemInput.series`, `marca`), entrega directa (`Linea.series`, `marca`), Nota de Inventario (`DespachoItemInput.series` con tramo del–al), anulación de la NI y devolución desde destino (`ResolverObservadoRequest.series`) pasan por `SerieService`. Los DTO de lectura suman `modoSerie`, `sinSerie`, `seriesDisponibles`, `series` y `marca`.
+- Stock: `SaldoStockDto.modoSerie`, `conSerie`; ajustes y carga de inventario no bajan el físico por debajo de lo que tiene serie; carga masiva rechaza productos con serie; la ficha no cambia el modo de serie si ya hay series.
+- PDF F-LOG-10: columna «N° de serie» con las series de cada línea.
+- Tiempo real: hilo `series`.
+- Frontend: `CampoSeries` (recepción y entrega directa, con contador y marca), `SelectorSeries` (NI y devolución, con buscador y tramo del–al), series en el detalle de la NI, pantalla `/stock/series` (búsqueda por estado, historial y baja) y «con serie / sin serie» en el kardex.
+- Tests: `SeriesTest` (por unidad, rango de formatería partido al despachar, devolución a cuarentena, entrega directa); `MigracionesFlywayTest` a 69.
+
 ## 0.99.0 — 2026-12-21
 
 Catálogo con más detalle por producto e importación única de la hoja de Logística (DEC-L124).

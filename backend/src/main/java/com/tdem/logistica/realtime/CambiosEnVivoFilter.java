@@ -32,7 +32,7 @@ public class CambiosEnVivoFilter extends OncePerRequestFilter {
 
     /** Hilos (uno por modulo de la API). Lo que no esta aqui no cambia nada de otros usuarios. */
     public static final Set<String> HILOS = Set.of("requerimientos", "aprobaciones", "presupuestos", "compras",
-            "almacen", "stock", "maestro", "proveedores", "caja-chica", "admin");
+            "almacen", "stock", "series", "maestro", "proveedores", "caja-chica", "admin");
 
     /** Modulos de la ruta que publican en el hilo de otro (el proveedor cotiza por su enlace). */
     private static final Map<String, String> ALIAS = Map.of("publico", "compras");

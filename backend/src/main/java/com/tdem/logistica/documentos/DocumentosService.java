@@ -402,7 +402,7 @@ public class DocumentosService {
             String codigo = i.codigoVariante() != null && !i.codigoVariante().isBlank() ? i.codigoVariante() : i.skuBase();
             String descripcion = i.atributo() != null && !i.atributo().isBlank()
                     ? i.nombreProducto() + " (" + i.atributo() + ")" : i.nombreProducto();
-            lineas.add(new PdfNotaInventario.Linea(codigo, descripcion, "", unidades.get(i.issueItemId()),
+            lineas.add(new PdfNotaInventario.Linea(codigo, descripcion, seriesNota(i.series()), unidades.get(i.issueItemId()),
                     cantidad(i.qty()), monto(unitario), monto(subtotal)));
         }
         java.math.BigDecimal total = venta ? n.totalSaleValue() : n.totalValueSnapshot();
@@ -438,5 +438,16 @@ public class DocumentosService {
                 .orElse("usuario");
         return "Generado el " + DocumentosPdf.fechaHora(Instant.now()) + " por " + nombre
                 + " · ERP Logístico Corporativo";
+    }
+
+    /** DEC-L125: las series de la linea en la columna "N° de serie" (tope para que la fila quepa en la hoja). */
+    static String seriesNota(List<com.tdem.logistica.modules.series.dto.SerieNotaDto> series) {
+        if (series == null || series.isEmpty()) {
+            return "";
+        }
+        int tope = 40;
+        String lista = series.stream().limit(tope).map(com.tdem.logistica.modules.series.dto.SerieNotaDto::numero)
+                .collect(java.util.stream.Collectors.joining(", "));
+        return series.size() > tope ? lista + " y " + (series.size() - tope) + " más" : lista;
     }
 }

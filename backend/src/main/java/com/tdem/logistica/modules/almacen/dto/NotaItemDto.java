@@ -16,5 +16,8 @@ public record NotaItemDto(
         BigDecimal destObservado,
         BigDecimal destDevuelto,
         /* DEC-L086: precio de venta de TDEM a la empresa del destino (null si no es venta o no hay precio). */
-        BigDecimal saleUnitPrice) {
+        BigDecimal saleUnitPrice,
+        /* DEC-L125: modo de serie del producto y las series que salieron en la linea. */
+        String modoSerie,
+        java.util.List<com.tdem.logistica.modules.series.dto.SerieNotaDto> series) {
 }

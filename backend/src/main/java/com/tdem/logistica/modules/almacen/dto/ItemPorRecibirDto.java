@@ -13,5 +13,7 @@ public record ItemPorRecibirDto(
         String unidadMedida,
         BigDecimal qtyOrdered,
         BigDecimal qtyReceived,
-        BigDecimal qtyPending) {
+        BigDecimal qtyPending,
+        /* DEC-L125: NINGUNA, UNIDAD o RANGO. */
+        String modoSerie) {
 }

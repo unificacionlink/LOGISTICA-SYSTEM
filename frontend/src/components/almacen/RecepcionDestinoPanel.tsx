@@ -1,7 +1,17 @@
 import { useId, useRef, useState } from "react";
 import { CheckCircle2, ClipboardCheck } from "lucide-react";
 import { recibirEnDestino, resolverObservado } from "../../api/almacen";
-import type { AccionObservado, NotaInventarioDetalle, NotaItem, ResultadoRecepcion } from "../../api/types";
+import SelectorSeries from "./SelectorSeries";
+import { unidadesElegidas } from "./series";
+import { llevaSerie } from "./series";
+import type {
+  AccionObservado,
+  NotaInventarioDetalle,
+  NotaItem,
+  ResultadoRecepcion,
+  SerieDisponible,
+  SerieElegida,
+} from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
@@ -333,13 +343,30 @@ function FilaObservada({
   const [evidencia, setEvidencia] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  /** DEC-L125: al devolver, qué series vuelven (de las que salieron en la línea). */
+  const [elegidas, setElegidas] = useState<SerieElegida[]>([]);
   const base = useId();
+  const entregadas: SerieDisponible[] = item.series
+    .filter((s) => s.estado === "ENTREGADA")
+    .map((s) => {
+      const [desde, hasta] = s.numero.split("-");
+      const rango = item.modoSerie === "RANGO" && hasta !== undefined;
+      return { serialId: s.serialId, numero: s.numero, desde: rango ? desde : null, hasta: rango ? hasta : null,
+        cantidad: s.cantidad, marca: null };
+    });
+  const sinSerieLinea = Math.max(0, item.qty - item.series.reduce((t, s) => t + s.cantidad, 0));
+  const conSeries = accion === "DEVOLVER" && llevaSerie(item.modoSerie) && entregadas.length > 0;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(qty);
     if (!qty || n <= 0 || n > item.destObservado || !ENLACE.test(evidencia.trim())) {
       setError("Resolución, cantidad o evidencia no válida.");
+      return;
+    }
+    const conSerie = conSeries ? unidadesElegidas(elegidas, entregadas) : 0;
+    if (conSeries && (conSerie > n || n - conSerie > sinSerieLinea)) {
+      setError("Indica qué números de serie se devuelven.");
       return;
     }
     setError(null);
@@ -350,6 +377,7 @@ function FilaObservada({
         qty: n,
         accion,
         evidencia: evidencia.trim(),
+        series: conSeries ? elegidas : undefined,
       });
       if (res.ok && res.result) {
         setAbierto(false);
@@ -431,6 +459,19 @@ function FilaObservada({
           <Button type="button" size="sm" variant="secondary" onClick={() => setAbierto(false)}>
             Cancelar
           </Button>
+          {conSeries && llevaSerie(item.modoSerie) && Number(qty || 0) > 0 && (
+            <div className="w-full">
+              <SelectorSeries
+                modo={item.modoSerie}
+                qty={Number(qty || 0)}
+                disponibles={entregadas}
+                sinSerie={sinSerieLinea}
+                elegidas={elegidas}
+                onChange={setElegidas}
+                titulo="Series que vuelven"
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" className="w-full text-sm text-rose-700">
               {error}

@@ -192,7 +192,7 @@ public class CargaMasivaService {
                 .collect(Collectors.groupingBy(f -> f.item().getOrden().getOrderId(), LinkedHashMap::new, Collectors.toList()));
         for (List<FilaValida> filas : porOrden.values()) {
             List<RecepcionItemInput> items = filas.stream()
-                    .map(f -> new RecepcionItemInput(f.item().getOrderItemId(), f.cantidad(), f.estado(), f.observacion(), null))
+                    .map(f -> new RecepcionItemInput(f.item().getOrderItemId(), f.cantidad(), f.estado(), f.observacion(), null, null, null))
                     .toList();
             GuiaInput guia = filas.stream().map(FilaValida::guia).filter(Objects::nonNull).findFirst().orElse(null);
             recepcionService.registrarRecepcion(filas.get(0).item().getOrden().getOrderId(),
@@ -318,6 +318,10 @@ public class CargaMasivaService {
             error = "La cantidad debe ser un numero entero.";
         } else if (cantidad.compareTo(pendiente) > 0) {
             error = "Supera lo pendiente (" + plano(pendiente) + ").";
+        } else if (cantidad.signum() > 0 && oi.getProducto() != null
+                && !"NINGUNA".equals(oi.getProducto().getSerialMode())) {
+            // DEC-L125: las series se anotan una por una en la pantalla de recepcion.
+            error = "Lleva numero de serie: registralo desde la pantalla de recepcion.";
         } else if (!RecepcionService.CONDICIONES.contains(estado)) {
             error = "Estado producto invalido (CONFORME u OBSERVADO).";
         } else if (hayGuia && (serie.isEmpty() || numeroGuia.isEmpty() || fechaGuia == null)) {

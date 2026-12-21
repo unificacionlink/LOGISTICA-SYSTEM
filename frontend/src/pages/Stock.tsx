@@ -109,7 +109,12 @@ export default function Stock() {
             <Button href="/stock/carga" icon={<FileSpreadsheet className="size-4" />}>
               Inventario por Excel
             </Button>
-            <MenuAcciones acciones={[{ label: "Ajuste manual", onClick: () => navigate("/stock/ajustes") }]} />
+            <MenuAcciones
+              acciones={[
+                { label: "Números de serie", onClick: () => navigate("/stock/series") },
+                { label: "Ajuste manual", onClick: () => navigate("/stock/ajustes") },
+              ]}
+            />
           </>
         }
       />

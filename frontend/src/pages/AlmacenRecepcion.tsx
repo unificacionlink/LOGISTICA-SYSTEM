@@ -31,6 +31,8 @@ import { Skeleton } from "../components/ui/Skeleton";
 
 import CampoNumero from "../components/ui/CampoNumero";
 import { FormEntregaDirecta } from "../components/almacen/EntregaDirecta";
+import CampoSeries from "../components/almacen/CampoSeries";
+import { llevaSerie, seriesDeTexto, unidadesDeSeries } from "../components/almacen/series";
 interface FilaForm {
   qty: string;
   // Condicion, observacion e incidencia solo se muestran si hay un problema (ley de Hick).
@@ -42,6 +44,9 @@ interface FilaForm {
   qtyAfectada: string;
   descripcion: string;
   accion: AccionProveedor | "";
+  /** DEC-L125: series escritas y marca anotada al recibir. */
+  series: string;
+  marca: string;
 }
 
 const ESTADOS_RECIBIBLES = ["EMITIDA", "EN_ATENCION", "RECEPCION_PARCIAL"];
@@ -58,6 +63,8 @@ function filaInicial(pendiente: number): FilaForm {
     qtyAfectada: "",
     descripcion: "",
     accion: "",
+    series: "",
+    marca: "",
   };
 }
 
@@ -143,7 +150,14 @@ export default function AlmacenRecepcion() {
         return;
       }
       if (qty === 0 && !f.conIncidencia) continue;
+      const series = llevaSerie(it.modoSerie) && qty > 0 ? seriesDeTexto(it.modoSerie, f.series) : undefined;
+      if (series && llevaSerie(it.modoSerie) && unidadesDeSeries(it.modoSerie, series) !== qty) {
+        setError(`"${it.description}" lleva número de serie: registra ${fmtCantidad(qty)}.`);
+        return;
+      }
       items.push({
+        series,
+        marca: series && f.marca.trim() ? f.marca.trim() : undefined,
         orderItemId: it.orderItemId,
         qtyReceived: qty,
         conditionStatus: f.condicion,
@@ -283,7 +297,7 @@ export default function AlmacenRecepcion() {
                       {f.conProblema ? (
                         <button
                           type="button"
-                          onClick={() => actualizarFila(it.orderItemId, { ...filaInicial(0), qty: f.qty })}
+                          onClick={() => actualizarFila(it.orderItemId, { ...filaInicial(0), qty: f.qty, series: f.series, marca: f.marca })}
                           className="pb-2 text-xs font-medium text-slate-500 hover:text-slate-800"
                         >
                           Quitar problema
@@ -298,6 +312,19 @@ export default function AlmacenRecepcion() {
                           Reportar problema
                         </button>
                       )}
+                    </div>
+                  )}
+
+                  {recibible && f && llevaSerie(it.modoSerie) && Number(f.qty || 0) > 0 && (
+                    <div className="mt-3">
+                      <CampoSeries
+                        modo={it.modoSerie}
+                        cantidad={Number(f.qty || 0)}
+                        texto={f.series}
+                        marca={f.marca}
+                        onTexto={(v) => actualizarFila(it.orderItemId, { series: v })}
+                        onMarca={(v) => actualizarFila(it.orderItemId, { marca: v })}
+                      />
                     </div>
                   )}
 
@@ -510,6 +537,12 @@ export default function AlmacenRecepcion() {
                         {i.requestCode ? ` · ${i.requestCode}` : ""}
                         {i.conditionStatus === "OBSERVADO" ? " (observado)" : ""}
                         {i.observation ? ` — ${i.observation}` : ""}
+                        {i.marca ? ` · ${i.marca}` : ""}
+                        {i.series.length > 0 && (
+                          <span className="block truncate font-mono text-slate-500" title={i.series.join(", ")}>
+                            {i.series.join(", ")}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

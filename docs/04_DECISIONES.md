@@ -5,6 +5,38 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L125 — Trazabilidad por N° de serie (2026-12-21, v0.100.0).**
+  Segunda parte del pedido de Logística del 18/12: los productos con `serial_mode` distinto de `NINGUNA`
+  (la columna SERIE? de su hoja) se siguen unidad por unidad. Respuestas de Logística del 21/12: la serie la
+  anota quien recibe (venga o no en la guía o factura), rige desde ahora (el stock previo no se inventaría) y
+  la formatería se compra por millar con su numeración del–al.
+  - **Modelo (V69):** `serie` = una fila por unidad física; en `RANGO` la fila es un tramo del talonario
+    (`serial_number`–`serial_to`, folios en `range_start`/`range_end`) y su cantidad es la de folios (los
+    formatos están en UND: 0001–1000 = 1000). Estados `EN_ALMACEN`, `ENTREGADA` (con `current_ceco_id`),
+    `EN_CUARENTENA`, `BAJA`. Número único por producto (salvo dados de baja); rangos sin solapes.
+    `serie_movimiento` es el historial (`ENTRADA`, `ENTREGA_DIRECTA`, `SALIDA`, `ANULACION`, `DEVOLUCION`,
+    `BAJA`, `DIVISION`) y `salida_item_serie` liga cada línea de la Nota de Inventario con sus series.
+    `recepcion_item.brand`: la marca se anota al recibir (un producto con varias marcas queda sin marca en el
+    catálogo).
+  - **Regla:** toda unidad de un producto con serie que entra desde ahora entra con su serie (cantidad =
+    series), y al salir se eligen series mientras haya en almacén. Lo que había antes (físico − series
+    `EN_ALMACEN`) sale sin serie: una línea de la NI valida cantidad − elegidas ≤ ese saldo.
+  - **Un rango se parte** al despachar, devolver o dar de baja un tramo: el tramo tomado conserva la fila y su
+    historial; lo que queda son filas nuevas con `parent_serial_id` y un movimiento `DIVISION`. El historial
+    se lee por el linaje (los movimientos del padre hasta que nació el hijo) y la recepción muestra el rango
+    tal como entró (los tramos contiguos se juntan).
+  - **Dónde pasa:** todo en `modules/series/SerieService` — recepción en almacén (`EN_ALMACEN`), entrega
+    directa (va directo a `ENTREGADA` en el CECO), Nota de Inventario (`ENTREGADA` con el CECO del REQ),
+    anular la NI (vuelve a `EN_ALMACEN`), devolver desde destino (`EN_CUARENTENA`; la cuarentena no está en el
+    kardex) y baja (desde Stock › Números de serie, LOGISTICA/ADMIN, con motivo y auditoría; si estaba en el
+    almacén deja un `AJUSTE` negativo en el kardex).
+  - **Candados:** el ajuste manual y el inventario por Excel no pueden dejar el físico por debajo de las
+    unidades con serie en el almacén (se retiran con su baja); la carga masiva de recepciones rechaza los
+    productos con serie; la ficha no deja cambiar el modo de serie de un producto que ya tiene series.
+  - **Consulta** `GET /api/series?q=&estado=` y `GET /api/series/{id}` (LOGISTICA, ADMIN, GERENCIA, PYC):
+    busca por número, folio dentro de un rango, SKU, producto, CECO u OC; el detalle trae OC/proveedor de
+    origen, NI, REQ y CECO de cada movimiento. El PDF F-LOG-10 llena la columna «N° de serie».
+
 - **DEC-L124 — Catálogo con más detalle por producto e importación de la hoja de Logística (2026-12-21, v0.99.0).**
   En la reunión del 18/12 Logística pidió más detalle por producto y distinguir los que llevan N° de serie;
   armó la hoja «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (una fila por proveedor × ítem, con el

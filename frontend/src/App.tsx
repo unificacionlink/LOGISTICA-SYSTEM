@@ -19,6 +19,7 @@ import {
   Stock,
   StockAjustes,
   StockCarga,
+  StockSeries,
   CatalogoProductos,
   Proveedores,
   ProveedorForm,
@@ -82,6 +83,7 @@ export default function App() {
               <Route path="/stock" element={<Stock />} />
               <Route path="/stock/ajustes" element={<StockAjustes />} />
               <Route path="/stock/carga" element={<StockCarga />} />
+              <Route path="/stock/series" element={<StockSeries />} />
               <Route path="/catalogo" element={<CatalogoProductos />} />
               <Route path="/proveedores" element={<Proveedores />} />
               <Route path="/proveedores/nuevo" element={<ProveedorForm />} />

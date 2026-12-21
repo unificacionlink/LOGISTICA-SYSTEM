@@ -49,4 +49,8 @@ public class RecepcionItem {
     /** DEC-L086: entrega directa a un CECO de GOYDEL o METRIN, precio de venta de TDEM a esa empresa. */
     @Column(name = "sale_unit_price")
     private BigDecimal saleUnitPrice;
+
+    /** DEC-L125: marca anotada al recibir (un producto con varias marcas queda sin marca en el catalogo). */
+    @Column(name = "brand")
+    private String brand;
 }

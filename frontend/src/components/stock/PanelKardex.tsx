@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useEnVivo } from "../../realtime/useEnVivo";
 import { createPortal } from "react-dom";
-import { ArrowDownLeft, ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Hash, SlidersHorizontal, X } from "lucide-react";
 import { fijarMinimoStock, obtenerKardex } from "../../api/stock";
 import type { MovimientoKardex, SaldoStock } from "../../api/types";
 import { fmtCantidad } from "../formato";
@@ -132,6 +132,19 @@ export default function PanelKardex({
             </div>
           ))}
         </div>
+
+        {saldo.modoSerie !== "NINGUNA" && (
+          <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-2.5 text-sm text-slate-600">
+            <Hash className="size-4 text-slate-400" />
+            <span>
+              {fmtCantidad(saldo.conSerie)} con serie
+              {saldo.fisico > saldo.conSerie && <> · {fmtCantidad(saldo.fisico - saldo.conSerie)} sin serie</>}
+            </span>
+            <Button href={`/stock/series?q=${encodeURIComponent(saldo.codigoVariante)}`} size="sm" variant="ghost" className="ml-auto">
+              Ver series
+            </Button>
+          </div>
+        )}
 
         <form onSubmit={onGuardarMinimo} className="flex flex-wrap items-end gap-2 border-b border-slate-200 px-5 py-3">
           <label className="flex flex-col gap-1">
