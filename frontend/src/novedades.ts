@@ -13,6 +13,15 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.101.0",
+    titulo: "Ver los documentos sin descargarlos",
+    cambios: [
+      "Los PDF (requerimiento, orden de compra, RFQ, nota de inventario, verificación, tracking y caja chica) se abren con «Ver PDF» dentro de la plataforma; si lo necesitas, lo descargas desde ahí.",
+      "En Documentos y en los documentos de cada proveedor, «Ver archivo» muestra el PDF o la imagen.",
+      "En el celular el documento se abre en una pestaña nueva.",
+    ],
+  },
+  {
     version: "0.100.0",
     titulo: "Seguimiento por N° de serie",
     cambios: [

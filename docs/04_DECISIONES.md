@@ -5,6 +5,24 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L126 — Ver los documentos sin descargarlos (2026-12-21, v0.101.0).**
+  Pedido del usuario: la plataforma genera y descarga muchos documentos; se quieren ver antes sin bajarlos.
+  - Un solo visor para toda la app (`components/documentos/VisorDocumentoProvider`, montado en `App.tsx`) y
+    `useVerDocumento()` / `BotonVer`. Los PDFs se describen como `Documento { ruta, nombre }`
+    (`api/documentos.ts`: `pdfRequerimiento`, `pdfOrden`, `pdfNota`, `pdfRfq`, `pdfTracking`,
+    `pdfVerificacion*`, `pdfOrdenCajaChica`, `archivoDocumentoProveedor`); el visor pide el archivo a la misma
+    ruta con la sesión (`http.obtenerArchivo`), así que **los permisos son los mismos que la descarga** y el
+    backend no cambia (sin rutas nuevas).
+  - Dónde se ve (`modoVisor`): en computadora, panel lateral ancho con el visor de PDF del navegador (zoom,
+    buscar, imprimir) o la imagen; en celular o tableta con visor (Safari), en una pestaña nueva abierta en el
+    mismo clic; si el navegador no sabe mostrar PDFs (`navigator.pdfViewerEnabled === false`, Chrome de
+    Android) se descarga, porque la pestaña quedaría en blanco y lo bajaría igual. Lo que no es PDF ni imagen
+    se descarga.
+  - Una acción por documento («Ver PDF», «Ver archivo»); descargar queda dentro del visor. `BotonDescarga`
+    sigue solo para Excel, ZIP y plantillas.
+  - Pendiente (segunda etapa): vista previa de un formato antes de guardarlo (NI, OC directa), que pide una
+    ruta por formato que arme el PDF con los datos sin guardar.
+
 - **DEC-L125 — Trazabilidad por N° de serie (2026-12-21, v0.100.0).**
   Segunda parte del pedido de Logística del 18/12: los productos con `serial_mode` distinto de `NINGUNA`
   (la columna SERIE? de su hoja) se siguen unidad por unidad. Respuestas de Logística del 21/12: la serie la

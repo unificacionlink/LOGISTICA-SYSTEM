@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Check, Copy, Link2 } from "lucide-react";
 import { anularEnlaceRfq, generarEnlaceRfq } from "../../api/compras";
-import { descargarPdfRfq } from "../../api/documentos";
+import { pdfRfq } from "../../api/documentos";
 import type { EnlaceCotizacion } from "../../api/types";
-import BotonDescarga from "../BotonDescarga";
+import BotonVer from "../documentos/BotonVer";
 import Button from "../ui/Button";
 import { Card, CardBody } from "../ui/Card";
 import { inputClass } from "../ui/Field";
@@ -131,9 +131,9 @@ export default function EnlaceProveedor({
               >
                 {copiado ? "Copiado" : "Copiar"}
               </Button>
-              <BotonDescarga
-                etiqueta="PDF con enlace"
-                descargar={() => descargarPdfRfq(rfqId, rfqCode, enlace.token!)}
+              <BotonVer
+                etiqueta="Ver PDF con enlace"
+                documento={pdfRfq(rfqId, rfqCode, enlace.token!)}
               />
             </div>
           </div>

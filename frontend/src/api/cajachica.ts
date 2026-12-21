@@ -237,10 +237,6 @@ export function consolidadoCajaChica(f: FiltrosConsolidadoCajaChica) {
 }
 
 /** DEC-L108: la OC de la compra (formato F-LOG-09) para sustentar la rendición. */
-export function descargarOrdenCajaChica(id: string, codigo: string) {
-  return http.descargar(`/api/caja-chica/compras/${id}/pdf`, `OC_${codigo}.pdf`);
-}
-
 export function descargarConsolidadoCajaChica(f: FiltrosConsolidadoCajaChica) {
   return http.descargar(`/api/caja-chica/consolidado/excel?${consultaConsolidado(f)}`, `CAJA_CHICA_${f.desde}_${f.hasta}.xlsx`);
 }

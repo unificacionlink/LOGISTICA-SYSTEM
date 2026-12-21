@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useDatos } from "../../api/useDatos";
-import { Download, FileText, Upload } from "lucide-react";
+import { Eye, FileText, Upload } from "lucide-react";
 import {
   anularDocumentoProveedor,
-  descargarDocumentoProveedor,
   listarDocumentosProveedor,
   subirDocumentoProveedor,
 } from "../../api/proveedores";
+import { archivoDocumentoProveedor } from "../../api/documentos";
 import type { DocumentosProveedor } from "../../api/types";
+import { useVerDocumento } from "../documentos/visor";
 import { fmtDia, fmtFecha } from "../formato";
 import Alert from "../ui/Alert";
 import Badge from "../ui/Badge";
@@ -118,6 +119,7 @@ function PanelSubir({
  */
 export default function PestanaDocumentos({ supplierId, onCambio }: { supplierId: string; onCambio: () => void }) {
   const confirmar = useConfirmar();
+  const verDocumento = useVerDocumento();
   // Memoria de la pestana (DEC-L073): volver a la pestana no la vacia.
   const docsDatos = useDatos(`proveedor-documentos:${supplierId}`, () => listarDocumentosProveedor(supplierId));
   const datos = docsDatos.datos;
@@ -145,8 +147,8 @@ export default function PestanaDocumentos({ supplierId, onCambio }: { supplierId
     } else setError(res.message);
   }
 
-  async function descargar(id: string, nombre: string) {
-    const res = await descargarDocumentoProveedor(id, nombre);
+  async function ver(id: string, nombre: string) {
+    const res = await verDocumento(archivoDocumentoProveedor(id, nombre));
     if (!res.ok) setError(res.message);
   }
 
@@ -228,11 +230,10 @@ export default function PestanaDocumentos({ supplierId, onCambio }: { supplierId
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label="Descargar"
-                  icon={<Download className="size-4" />}
-                  onClick={() => descargar(d.supplierDocumentId, d.fileName)}
+                  icon={<Eye className="size-4" />}
+                  onClick={() => ver(d.supplierDocumentId, d.fileName)}
                 >
-                  Descargar
+                  Ver
                 </Button>
                 {d.status === "ACTIVO" && (
                   <Button size="sm" variant="ghost" onClick={() => anular(d.supplierDocumentId, d.fileName)}>

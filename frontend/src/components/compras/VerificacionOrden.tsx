@@ -2,10 +2,10 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronsUpDown, ClipboardCheck, PenLine } from "lucide-react";
 import { guardarVerificacionOc, obtenerVerificacionOc } from "../../api/compras";
-import { descargarPdfVerificacion } from "../../api/documentos";
+import { pdfVerificacion } from "../../api/documentos";
 import type { ItemVerificacion, MarcaVerificacion, PersonaVerificacion, VerificacionOc } from "../../api/types";
 import { useDatos } from "../../api/useDatos";
-import BotonDescarga from "../BotonDescarga";
+import BotonVer from "../documentos/BotonVer";
 import { buscador } from "../busqueda";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -58,7 +58,7 @@ export default function VerificacionOrden({ orderId, version }: { orderId: strin
         <ClipboardCheck className="size-4.5 text-slate-500" />
         <h2 className="flex-1 font-semibold text-slate-900">Verificación (F-LOG-08)</h2>
         {v?.registrada && !editando && (
-          <BotonDescarga descargar={() => descargarPdfVerificacion(orderId, v.orderCode)} />
+          <BotonVer documento={pdfVerificacion(orderId, v.orderCode)} />
         )}
         {v?.puedeEditar && !editando && (
           <Button size="sm" variant={v.registrada ? "secondary" : "primary"} icon={<PenLine className="size-4" />} onClick={() => setEditando(true)}>

@@ -12,11 +12,11 @@ import { Card, CardBody } from "../components/ui/Card";
 import Field, { inputClass } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
-import BotonDescarga from "../components/BotonDescarga";
+import BotonVer from "../components/documentos/BotonVer";
 import PreparacionNota from "../components/almacen/PreparacionNota";
 import RecepcionDestinoPanel from "../components/almacen/RecepcionDestinoPanel";
 import VerificacionesNota from "../components/almacen/VerificacionesNota";
-import { descargarPdfNota } from "../api/documentos";
+import { pdfNota } from "../api/documentos";
 import { nombreEmpresa } from "../components/empresas";
 import { useAuth } from "../auth/AuthContext";
 import MenuAcciones from "../components/ui/MenuAcciones";
@@ -154,7 +154,7 @@ export default function NotaInventarioDetalle() {
         backLabel="Almacén"
         actions={
           <>
-            <BotonDescarga descargar={() => descargarPdfNota(nota.inventoryNoteId, nota.inventoryNoteCode)} />
+            <BotonVer documento={pdfNota(nota.inventoryNoteId, nota.inventoryNoteCode)} />
             <VerificacionesNota noteId={nota.inventoryNoteId} />
             <NotaBadge estado={nota.status} />
             {esGestor && nota.status === "EMITIDA" && !e && (

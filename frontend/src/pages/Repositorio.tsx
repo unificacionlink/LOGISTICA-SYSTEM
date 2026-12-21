@@ -1,8 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, ExternalLink, FolderArchive, Search } from "lucide-react";
+import { ExternalLink, Eye, FolderArchive, Search } from "lucide-react";
 import {
-  descargarDelRepositorio,
   descargarZipRepositorio,
   listarRepositorio,
   type DocumentoRepositorio,
@@ -10,6 +9,7 @@ import {
 } from "../api/repositorio";
 import { useDatos } from "../api/useDatos";
 import BotonDescarga from "../components/BotonDescarga";
+import { useVerDocumento } from "../components/documentos/visor";
 import { EMPRESAS, nombreEmpresa } from "../components/empresas";
 import { fmtDia } from "../components/formato";
 import Alert from "../components/ui/Alert";
@@ -146,12 +146,13 @@ export default function Repositorio() {
 
 function Fila({ d }: { d: DocumentoRepositorio }) {
   const [error, setError] = useState<string | null>(null);
+  const verDocumento = useVerDocumento();
 
-  async function bajar() {
+  async function ver() {
     if (!d.descarga) return;
     setError(null);
     // Los documentos de proveedor pueden ser imagen: su nombre no se fuerza a .pdf.
-    const res = await descargarDelRepositorio(d.descarga, d.tipo === "DOC_PROVEEDOR" ? d.codigo : `${d.codigo}.pdf`);
+    const res = await verDocumento({ ruta: d.descarga, nombre: d.tipo === "DOC_PROVEEDOR" ? d.codigo : `${d.codigo}.pdf` });
     if (!res.ok) setError(res.message);
   }
 
@@ -172,9 +173,9 @@ function Fila({ d }: { d: DocumentoRepositorio }) {
       <td className="px-5 py-2.5 text-right text-sm">
         <span className="inline-flex gap-3">
           {d.descarga && (
-            <button type="button" onClick={() => void bajar()} className="inline-flex items-center gap-1 font-medium text-brand-600 hover:text-brand-700">
-              <Download className="size-3.5" />
-              Descargar
+            <button type="button" onClick={() => void ver()} className="inline-flex items-center gap-1 font-medium text-brand-600 hover:text-brand-700">
+              <Eye className="size-3.5" />
+              Ver archivo
             </button>
           )}
           {d.url && (

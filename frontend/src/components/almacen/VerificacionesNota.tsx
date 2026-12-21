@@ -1,7 +1,7 @@
 import { verificacionesDeNota } from "../../api/almacen";
-import { descargarPdfVerificacionDeNota } from "../../api/documentos";
+import { pdfVerificacionDeNota } from "../../api/documentos";
 import { useDatos } from "../../api/useDatos";
-import BotonDescarga from "../BotonDescarga";
+import BotonVer from "../documentos/BotonVer";
 
 /**
  * F-LOG-08 de las OC que compraron lo que despacha esta nota (DEC-L102): se
@@ -12,10 +12,10 @@ export default function VerificacionesNota({ noteId }: { noteId: string }) {
   return (
     <>
       {(lista.datos ?? []).map((v) => (
-        <BotonDescarga
+        <BotonVer
           key={v.orderId}
           etiqueta={`F-LOG-08 ${v.orderCode}`}
-          descargar={() => descargarPdfVerificacionDeNota(noteId, v.orderId, v.orderCode)}
+          documento={pdfVerificacionDeNota(noteId, v.orderId, v.orderCode)}
         />
       ))}
     </>

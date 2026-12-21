@@ -9,8 +9,8 @@ import Alert from "../components/ui/Alert";
 import { Card, CardBody } from "../components/ui/Card";
 import PageHeader from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
-import BotonDescarga from "../components/BotonDescarga";
-import { descargarPdfOrden } from "../api/documentos";
+import BotonVer from "../components/documentos/BotonVer";
+import { pdfOrden } from "../api/documentos";
 import { useConfirmar } from "../components/ui/Confirmacion";
 import MenuAcciones from "../components/ui/MenuAcciones";
 import CicloOrden from "../components/compras/CicloOrden";
@@ -105,7 +105,7 @@ export default function ComprasOrdenDetalle() {
         backLabel="Órdenes de compra"
         actions={
           <>
-            <BotonDescarga descargar={() => descargarPdfOrden(orden.orderId, orden.orderCode)} />
+            <BotonVer documento={pdfOrden(orden.orderId, orden.orderCode)} />
             <OrdenEstadoBadge estado={orden.status} />
             {puedeAnular && (
               <MenuAcciones acciones={[{ label: anulando ? "Anulando…" : "Anular orden", onClick: onAnular, peligro: true, disabled: anulando }]} />

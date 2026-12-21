@@ -11,8 +11,8 @@ import Badge from "./ui/Badge";
 import Button from "./ui/Button";
 import { Card, CardBody, CardHeader } from "./ui/Card";
 import { Skeleton } from "./ui/Skeleton";
-import BotonDescarga from "./BotonDescarga";
-import { descargarPdfTracking } from "../api/documentos";
+import BotonVer from "./documentos/BotonVer";
+import { pdfTracking } from "../api/documentos";
 
 function fmtMonto(n: number | null, moneda?: string | null): string {
   if (n === null || n === undefined) return "—";
@@ -75,7 +75,7 @@ export default function TrackingRequerimiento({ requestId, esGestor }: { request
         </div>
         {tracking && (
           <div className="flex items-center gap-2">
-            <BotonDescarga descargar={() => descargarPdfTracking(requestId, tracking.requerimiento.code)} />
+            <BotonVer documento={pdfTracking(requestId, tracking.requerimiento.code)} />
             {tracking.entregas.length > 0 && (
               <Button size="sm" variant="secondary" loading={descargando} onClick={onExcel}>
                 <Download className="size-4" />

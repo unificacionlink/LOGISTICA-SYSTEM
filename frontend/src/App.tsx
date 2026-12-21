@@ -5,6 +5,7 @@ import { RealtimeProvider } from "./realtime/RealtimeProvider";
 import CapaCarga from "./components/CapaCarga";
 import CargaPagina from "./components/CargaPagina";
 import { ConfirmacionProvider } from "./components/ui/ConfirmacionProvider";
+import { VisorDocumentoProvider } from "./components/documentos/VisorDocumentoProvider";
 import ProtectedLayout from "./components/ProtectedLayout";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
@@ -49,6 +50,7 @@ export default function App() {
     <AuthProvider>
       <RealtimeProvider>
         <ConfirmacionProvider>
+        <VisorDocumentoProvider>
           <CapaCarga />
           <Routes>
             <Route path="/" element={<Navigate to="/inicio" replace />} />
@@ -107,6 +109,7 @@ export default function App() {
               <Route path="/cambiar-password" element={<CambiarPassword />} />
             </Route>
           </Routes>
+        </VisorDocumentoProvider>
         </ConfirmacionProvider>
       </RealtimeProvider>
     </AuthProvider>

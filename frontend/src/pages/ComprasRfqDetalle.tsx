@@ -24,9 +24,9 @@ import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import Field, { inputClass } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
-import BotonDescarga from "../components/BotonDescarga";
+import BotonVer from "../components/documentos/BotonVer";
 import MenuAcciones from "../components/ui/MenuAcciones";
-import { descargarPdfRfq } from "../api/documentos";
+import { pdfRfq } from "../api/documentos";
 import { useConfirmar } from "../components/ui/Confirmacion";
 
 import CampoNumero from "../components/ui/CampoNumero";
@@ -299,7 +299,7 @@ export default function ComprasRfqDetalle() {
         actions={
           <>
             <RfqEstadoBadge estado={rfq.status} />
-            <BotonDescarga descargar={() => descargarPdfRfq(rfq.rfqId, rfq.rfqCode)} />
+            <BotonVer documento={pdfRfq(rfq.rfqId, rfq.rfqCode)} />
             {!rfqCerrada && (
               <MenuAcciones
                 acciones={[

@@ -52,10 +52,6 @@ export function listarRepositorio(f: FiltrosRepositorio) {
 }
 
 /** Un archivo que entrega el backend (PDF archivado o documento privado de proveedor). */
-export function descargarDelRepositorio(ruta: string, nombre: string) {
-  return http.descargar(ruta, nombre);
-}
-
 /** Los PDF archivados del filtro en un ZIP con carpetas tipo/empresa/mes. */
 export function descargarZipRepositorio(f: FiltrosRepositorio) {
   const nombre = `REPOSITORIO_${f.periodo || "todo"}_${f.empresa || "todas"}_${f.tipo || "todos"}.zip`;

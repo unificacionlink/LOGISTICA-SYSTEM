@@ -24,8 +24,8 @@ import MenuAcciones from "../components/ui/MenuAcciones";
 import PageHeader from "../components/ui/PageHeader";
 import { useConfirmar } from "../components/ui/Confirmacion";
 import { Skeleton } from "../components/ui/Skeleton";
-import BotonDescarga from "../components/BotonDescarga";
-import { descargarPdfRequerimiento } from "../api/documentos";
+import BotonVer from "../components/documentos/BotonVer";
+import { pdfRequerimiento } from "../api/documentos";
 import { soles, textoDesviacion } from "../components/presupuestos/formato";
 import { prioridad } from "../components/requerimientos/prioridades";
 
@@ -276,7 +276,7 @@ export default function RequerimientoDetalle() {
         backLabel="Requerimientos"
         actions={
           <>
-            <BotonDescarga descargar={() => descargarPdfRequerimiento(requerimiento.id, requerimiento.code)} />
+            <BotonVer documento={pdfRequerimiento(requerimiento.id, requerimiento.code)} />
             <EstadoBadge estado={requerimiento.status} />
             {puedeDevolver && (
               <MenuAcciones acciones={[{ label: "Devolver para corregir", onClick: () => void onDevolver() }]} />

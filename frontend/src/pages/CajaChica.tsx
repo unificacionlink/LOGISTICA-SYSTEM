@@ -5,7 +5,6 @@ import {
   anularCompraCajaChica,
   consolidadoCajaChica,
   descargarConsolidadoCajaChica,
-  descargarOrdenCajaChica,
   misComprasCajaChica,
   TIPOS_COMPROBANTE,
   type CompraModuloCajaChica,
@@ -13,7 +12,9 @@ import {
 } from "../api/cajachica";
 import { useDatos } from "../api/useDatos";
 import { useAuth } from "../auth/AuthContext";
+import { pdfOrdenCajaChica } from "../api/documentos";
 import BotonDescarga from "../components/BotonDescarga";
+import BotonVer from "../components/documentos/BotonVer";
 import { dinero } from "../components/compras/formato";
 import { EMPRESAS, etiquetaCeco } from "../components/empresas";
 import { fmtCantidad, fmtDia } from "../components/formato";
@@ -191,7 +192,7 @@ function TablaCompras({
                       Factura <ExternalLink className="size-3.5" />
                     </a>
                   )}
-                  <BotonDescarga etiqueta="OC" descargar={() => descargarOrdenCajaChica(c.id, c.codigo)} />
+                  <BotonVer etiqueta="Ver OC" documento={pdfOrdenCajaChica(c.id, c.codigo)} />
                   {/* DEC-L115: se corrige mientras no esté anulada. */}
                   {onAnular && !anulada && (
                     <MenuAcciones

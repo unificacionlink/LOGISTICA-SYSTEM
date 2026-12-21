@@ -186,10 +186,6 @@ export function subirDocumentoProveedor(
   return http.postForm<DocumentosProveedor>(`/api/proveedores/${id}/documentos`, form);
 }
 
-export function descargarDocumentoProveedor(supplierDocumentId: string, nombre: string) {
-  return http.descargar(`/api/proveedores/documentos/${supplierDocumentId}/archivo`, nombre);
-}
-
 export function anularDocumentoProveedor(supplierDocumentId: string, motivo: string) {
   return http.post<DocumentosProveedor>(`/api/proveedores/documentos/${supplierDocumentId}/anular`, { motivo });
 }

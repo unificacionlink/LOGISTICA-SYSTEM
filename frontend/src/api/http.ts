@@ -71,10 +71,30 @@ async function request<T>(path: string, options?: RequestInit): Promise<ApiRespo
 // Descarga un archivo (Excel/PDF) con la cookie de sesion y lo guarda con el
 // nombre indicado. Si el backend responde un error JSON, se devuelve su mensaje.
 function descargar(path: string, nombreArchivo: string): Promise<ApiResponse<null>> {
-  return conProgreso("descargando", () => descargarSinProgreso(path, nombreArchivo));
+  return conProgreso("descargando", async () => {
+    const res = await obtenerSinProgreso(path);
+    if (!res.ok || !res.result) return { ...res, result: null };
+    guardarArchivo(res.result, nombreArchivo);
+    return { ok: true, result: null, message: "Descarga lista.", code: null, error: null };
+  });
 }
 
-async function descargarSinProgreso(path: string, nombreArchivo: string): Promise<ApiResponse<null>> {
+/** El archivo como Blob (para verlo sin descargarlo); su `type` viene del Content-Type. */
+function obtenerArchivo(path: string): Promise<ApiResponse<Blob>> {
+  return conProgreso("descargando", () => obtenerSinProgreso(path));
+}
+
+/** Guarda en el equipo un archivo ya obtenido. */
+export function guardarArchivo(archivo: Blob, nombreArchivo: string) {
+  const url = URL.createObjectURL(archivo);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombreArchivo;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function obtenerSinProgreso(path: string): Promise<ApiResponse<Blob>> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { method: "GET", credentials: "include" });
@@ -89,15 +109,9 @@ async function descargarSinProgreso(path: string, nombreArchivo: string): Promis
   }
   if (!res.ok || (res.headers.get("Content-Type") ?? "").includes("application/json")) {
     const error = await parsearRespuesta<null>(res);
-    return { ...error, ok: false };
+    return { ...error, ok: false, result: null };
   }
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombreArchivo;
-  a.click();
-  URL.revokeObjectURL(url);
-  return { ok: true, result: null, message: "Descarga lista.", code: null, error: null };
+  return { ok: true, result: await res.blob(), message: "Archivo listo.", code: null, error: null };
 }
 
 export const http = {
@@ -118,4 +132,5 @@ export const http = {
       fetchSinProgreso<T>(`${API_URL}${path}`, { method: "POST", credentials: "include", headers: { "X-Pestana": PESTANA }, body: form }),
     ),
   descargar,
+  obtenerArchivo,
 };

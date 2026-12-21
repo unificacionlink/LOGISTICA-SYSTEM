@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.101.0 — 2026-12-21
+
+Ver los documentos sin descargarlos (DEC-L126).
+
+- `api/http.ts`: `obtenerArchivo` (el archivo como Blob con su Content-Type) y `guardarArchivo`; `descargar` los usa.
+- `api/documentos.ts`: los PDFs pasan a ser descriptores `Documento { ruta, nombre }` (`pdfRequerimiento`, `pdfTracking`, `pdfRfq`, `pdfOrden`, `pdfNota`, `pdfVerificacion`, `pdfVerificacionDeNota`, `pdfOrdenCajaChica`, `archivoDocumentoProveedor`); salen `descargarPdf*`, `descargarOrdenCajaChica`, `descargarDocumentoProveedor` y `descargarDelRepositorio`.
+- `components/documentos/`: `visor.ts` (`useVerDocumento`, `modoVisor`, `sePuedeVer`), `VisorDocumentoProvider` (panel lateral con iframe o imagen, esqueleto de hoja, Descargar en el pie; pestaña nueva en celular; descarga si el navegador no muestra PDFs) y `BotonVer`.
+- «Ver PDF» en requerimiento, tracking, RFQ (y PDF con enlace), OC, F-LOG-08 de la OC y de la NI, Nota de Inventario y OC de caja chica; «Ver archivo» en Documentos (repositorio) y «Ver» en los documentos del proveedor.
+- Backend sin cambios.
+
 ## 0.100.0 — 2026-12-21
 
 Trazabilidad por N° de serie (DEC-L125).
