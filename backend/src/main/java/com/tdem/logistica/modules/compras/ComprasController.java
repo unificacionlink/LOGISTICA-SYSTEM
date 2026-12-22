@@ -171,11 +171,20 @@ public class ComprasController {
         return ApiResponse.ok(abastecimiento.candidatos(request.consolidationIds(), principal));
     }
 
+    /** DEC-L129: stock y reposicion sugerida de los consolidados elegidos. */
+    @PostMapping("/consolidados/reposicion")
+    public ApiResponse<List<ReposicionDto>> reposicion(
+            @Valid @RequestBody CandidatosRfqRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(abastecimiento.reposicion(request.consolidationIds(), principal));
+    }
+
     @PostMapping("/consolidados/solicitudes")
     public ApiResponse<List<RfqDto>> prepararSolicitudes(
             @Valid @RequestBody PrepararSolicitudesRequest request,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
-        List<RfqDto> rfqs = abastecimiento.prepararSolicitudes(request.consolidationIds(), request.supplierIds(), principal);
+        List<RfqDto> rfqs = abastecimiento.prepararSolicitudes(request.consolidationIds(), request.supplierIds(),
+                request.reposicion(), principal);
         return ApiResponse.ok(rfqs, rfqs.size() == 1 ? "1 solicitud de cotizacion preparada."
                 : rfqs.size() + " solicitudes de cotizacion preparadas.");
     }

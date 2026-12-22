@@ -234,6 +234,61 @@ class ConsolidacionComprasTest {
 		assertEquals("ABIERTA", n.get("consolidado"));
 	}
 
+	/** DEC-L129: el sistema sugiere reponer el stock y Logistica decide cuanto sumar a la cotizacion. */
+	@Test
+	void reposicionSugeridaSeSumaALaCotizacionYElSobranteQuedaLibre() {
+		UsuarioPrincipal logistica = logistica();
+		UUID prov = proveedor("20100000019");
+		abastecimiento.reemplazarCobertura(producto("AC01006"), List.of(prov), logistica);
+		stock("AC01006-00", 1);
+		jdbc.update("""
+				insert into stock_minimo (warehouse_id, variant_id, min_qty, max_qty, updated_by)
+				select a.warehouse_id, v.variant_id, 5, 10, ?
+				from almacen a join empresa e on e.company_id = a.company_id and e.code = 'TDEMSRL'
+				cross join producto_variante v where a.code = 'CENTRAL' and v.internal_variant_code = 'AC01006-00'""",
+				usuario("logistica@logistica.test"));
+		Req req = requerimiento("ADM", "APROVISIONAMIENTO", null, Map.of("AC01006-00", 3));
+		aprobar(req);
+		ConsolidadoDto c = consolidado("AC01006-00");
+		assertEquals(0, c.totalQty().compareTo(new BigDecimal("2")), "1 salio del stock, faltan 2");
+
+		ReposicionDto sug = abastecimiento.reposicion(List.of(c.consolidationId()), logistica).get(0);
+		assertEquals(0, sug.disponible().signum(), "la unidad en stock quedo reservada para el REQ");
+		assertEquals(0, sug.sugerida().compareTo(new BigDecimal("10")), "volver al maximo");
+		assertEquals(0, sug.reposicion().signum(), "abierto: aun no se decide");
+
+		assertThrows(ApiException.class, () -> abastecimiento.prepararSolicitudes(List.of(c.consolidationId()), null,
+				Map.of(c.consolidationId(), new BigDecimal("1.5")), logistica));
+		assertThrows(ApiException.class, () -> abastecimiento.prepararSolicitudes(List.of(c.consolidationId()), null,
+				Map.of(c.consolidationId(), new BigDecimal("-1")), logistica));
+
+		// Logistica decide reponer 6 (no las 10 sugeridas): se cotizan 2 + 6.
+		RfqDto rfq = abastecimiento.prepararSolicitudes(List.of(c.consolidationId()), null,
+				Map.of(c.consolidationId(), new BigDecimal("6")), logistica).get(0);
+		assertEquals(0, compras.obtenerRfq(rfq.rfqId(), logistica).items().get(0).qty().compareTo(new BigDecimal("8")));
+		ReposicionDto enCotizacion = abastecimiento.reposicion(List.of(c.consolidationId()), logistica).get(0);
+		assertEquals(0, enCotizacion.reposicion().compareTo(new BigDecimal("6")));
+		assertEquals(0, enCotizacion.enCamino().compareTo(new BigDecimal("6")), "lo pedido para stock ya cuenta");
+		assertEquals(0, enCotizacion.sugerida().compareTo(new BigDecimal("4")));
+
+		abastecimiento.confirmarEnvio(rfq.rfqId(), "CORREO", logistica);
+		CotizacionDto cot = cotizar(rfq.rfqId(), Map.of("AC01006", "3"));
+		abastecimiento.adjudicar(c.consolidationId(), linea(cot, "AC01006"), logistica);
+		OrdenDto oc = abastecimiento.emitirOrden(cot.quotationId(), logistica);
+		aprobarYLiberar(oc.orderId());
+		UUID lineaOc = jdbc.queryForObject("select order_item_id from orden_item where order_id = ?", UUID.class, oc.orderId());
+		assertEquals(0, abastecimiento.reposicion(List.of(c.consolidationId()), logistica).get(0).enCamino()
+				.compareTo(new BigDecimal("6")), "con OC emitida, la parte de stock sigue en camino");
+
+		recibir(oc.orderId(), lineaOc, "8");
+		assertEquals(0, reservadoPorRecepcion(req.items.get("AC01006-00")).compareTo(new BigDecimal("2")),
+				"el REQ toma solo lo suyo");
+		ReposicionDto recibido = abastecimiento.reposicion(List.of(c.consolidationId()), logistica).get(0);
+		assertEquals(0, recibido.disponible().compareTo(new BigDecimal("6")), "las 6 de reposicion quedan libres");
+		assertEquals(0, recibido.enCamino().signum());
+		assertEquals(0, recibido.sugerida().compareTo(new BigDecimal("4")));
+	}
+
 	@Test
 	void anularElConsolidadoDevuelveLosFaltantesARuta() {
 		UsuarioPrincipal logistica = logistica();

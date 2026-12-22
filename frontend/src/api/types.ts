@@ -808,7 +808,10 @@ export interface Consolidado {
   nombreProducto: string;
   atributo: string | null;
   unidadMedida: string;
+  /** Lo que piden los requerimientos. */
   totalQty: number;
+  /** DEC-L129: unidades para reponer stock que se suman a la cotización. */
+  reposicion: number;
   status: EstadoConsolidado;
   origenes: OrigenConsolidado[];
   /** Proveedores habilitados del producto. */
@@ -818,6 +821,19 @@ export interface Consolidado {
   cantidadCotizada: number | null;
   adjudicado: Adjudicacion | null;
   createdAt: string;
+}
+
+/** DEC-L129: stock del producto de un consolidado y la reposición sugerida. */
+export interface ReposicionConsolidado {
+  consolidationId: string;
+  requerimientos: number;
+  disponible: number;
+  minimo: number | null;
+  maximo: number | null;
+  enCamino: number;
+  sugerida: number;
+  /** Ya fijada (0 mientras el consolidado sigue abierto). */
+  reposicion: number;
 }
 
 export interface Oferta {

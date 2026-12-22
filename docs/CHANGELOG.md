@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.104.0 — 2026-12-22
+
+Reposición de stock al pedir cotización: el sistema sugiere y Logística decide (DEC-L129).
+
+- V71: `consolidacion.restock_qty` (unidades para stock, aparte de `total_qty`).
+- `compras/ReposicionStock`: disponible, mínimo, máximo y en camino del almacén central por consolidado en una consulta, y la reposición sugerida; `POST /api/compras/consolidados/reposicion`.
+- `AbastecimientoService.prepararSolicitudes` recibe `reposicion` por consolidado (solo los ABIERTA, entero ≥ 0, auditado); la línea de la RFQ pide `Consolidacion.cantidadACotizar()` (requerimientos + reposición); `ComparativoService` (filas, OCR y RFQ creada desde el comparativo) usa la misma cantidad. `ConsolidadoDto.reposicion`.
+- Frontend: panel «Pedir cotización» con la sección «Cantidades» (reposición pre-llenada con la sugerencia, editable); la tabla de consolidados muestra «A comprar» con la parte de stock; la ficha del consolidado y el detalle usan la cantidad a cotizar.
+- Tests: `ConsolidacionComprasTest.reposicionSugeridaSeSumaALaCotizacionYElSobranteQuedaLibre` (sugerencia al máximo, validación, en camino con RFQ y con OC, el REQ toma solo lo suyo y el resto queda libre); `MigracionesFlywayTest` a 71.
+
 ## 0.103.0 — 2026-12-21
 
 Margen de TDEM por producto y precio de venta oculto en Presupuestos (DEC-L128).

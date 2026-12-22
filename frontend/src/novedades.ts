@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.104.0",
+    titulo: "Reponer stock al comprar",
+    cambios: [
+      "Al pedir cotización, cada producto muestra cuánto piden los requerimientos y cuánto conviene sumar para volver el almacén a su stock máximo (o al mínimo).",
+      "La cantidad sugerida viene llenada y Logística la puede cambiar o dejar en cero antes de pedir.",
+      "Al recibir la compra, cada requerimiento toma lo suyo y lo demás queda libre en el almacén.",
+      "En Consolidados, «A comprar» indica cuánto de la compra es para el stock.",
+    ],
+  },
+  {
     version: "0.103.0",
     titulo: "Margen de ganancia de TDEM",
     cambios: [

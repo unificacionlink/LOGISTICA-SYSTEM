@@ -143,7 +143,7 @@ public class ComparativoService {
                 c.getVariante() != null ? c.getVariante().getInternalVariantCode() : c.getProducto().getSkuBase(),
                 c.getProducto().getName(),
                 c.getVariante() != null ? c.getVariante().getAttributeValue() : null,
-                c.getUom().getCode(), c.getTotalQty(),
+                c.getUom().getCode(), c.cantidadACotizar(),
                 c.getAdjudicado() != null ? c.getAdjudicado().getQuotationItemId() : null,
                 c.getAdjudicado() != null ? c.getAdjudicado().getCotizacion().getProveedor().getLegalName() : null))
                 .toList();
@@ -203,7 +203,7 @@ public class ComparativoService {
                     .toList();
             buscados.put(c.getConsolidationId(), new CotizacionOcrParser.ItemBuscado(
                     c.getVariante() != null ? c.getVariante().getInternalVariantCode() : c.getProducto().getSkuBase(),
-                    nombre, c.getTotalQty(), suyas));
+                    nombre, c.cantidadACotizar(), suyas));
         }
         OcrCotizacionDto ocr = CotizacionOcrParser.parsearItems(texto, buscados);
 
@@ -294,7 +294,7 @@ public class ComparativoService {
                 li.setProducto(c.getProducto());
                 li.setVariante(c.getVariante());
                 li.setUom(c.getUom());
-                li.setQty(c.getTotalQty());
+                li.setQty(c.cantidadACotizar());
                 li.setTechnicalSpecification(especificaciones.get(c.getConsolidationId()));
                 rfqItemRepository.insertar(li);
                 lineaPorConsolidado.put(c.getConsolidationId(), li);
@@ -318,7 +318,7 @@ public class ComparativoService {
 
         List<CotizacionItemInput> items = req.items().stream().map(p -> new CotizacionItemInput(
                 lineaPorConsolidado.get(p.consolidationId()).getRfqItemId(),
-                p.qty() != null ? p.qty() : porId.get(p.consolidationId()).getTotalQty(),
+                p.qty() != null ? p.qty() : porId.get(p.consolidationId()).cantidadACotizar(),
                 p.unitCost(), blanco(p.offeredBrand()), blanco(p.offeredModel()))).toList();
         CotizacionDto cotizacion = compras.registrarCotizacion(rfq.getRfqId(), new RegistrarCotizacionRequest(
                 blanco(req.supplierQuoteNumber()), req.issueDate(), req.expirationDate(), req.currencyCode(),

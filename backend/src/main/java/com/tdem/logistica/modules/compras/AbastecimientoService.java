@@ -73,6 +73,7 @@ public class AbastecimientoService {
     private final OrdenCompraService ordenCompra;
     private final com.tdem.logistica.modules.stock.AlmacenCentral almacenCentral;
     private final PuntosEntregaService puntos;
+    private final ReposicionStock reposicionStock;
 
     public AbastecimientoService(com.tdem.logistica.modules.stock.AlmacenCentral almacenCentral,
                                  PuntosEntregaService puntos,
@@ -86,7 +87,9 @@ public class AbastecimientoService {
                                  OrdenAbastecimientoRepository ordenRepository, OrdenItemRepository ordenItemRepository,
                                  ProveedorRepository proveedorRepository, ProductoRepository productoRepository,
                                  UsuarioRepository usuarioRepository, CajaChicaService cajaChicaService, StockService stockService,
-                                 OrigenCompras origen, Auditoria auditoria, OrdenCompraService ordenCompra) {
+                                 OrigenCompras origen, Auditoria auditoria, OrdenCompraService ordenCompra,
+                                 ReposicionStock reposicionStock) {
+        this.reposicionStock = reposicionStock;
         this.ordenCompra = ordenCompra;
         this.almacenCentral = almacenCentral;
         this.puntos = puntos;
@@ -606,10 +609,31 @@ public class AbastecimientoService {
         return out;
     }
 
-    /** @param supplierIds a quienes pedirla (DEC-L082); null = a todos los habilitados de cada producto. */
+    /**
+     * DEC-L129: stock del producto de cada consolidado y la reposicion que sugiere
+     * el sistema, para que Logistica decida cuanto sumar al pedir cotizacion.
+     */
+    public List<ReposicionDto> reposicion(List<UUID> consolidationIds, UsuarioPrincipal principal) {
+        exigirLogistica(principal);
+        List<Consolidacion> cs = consolidacionRepository.findDetalleByIds(new LinkedHashSet<>(consolidationIds));
+        Map<UUID, ReposicionDto> calculo = reposicionStock.calcular(cs);
+        return cs.stream().map(c -> calculo.get(c.getConsolidationId())).toList();
+    }
+
     @Transactional
     public List<RfqDto> prepararSolicitudes(List<UUID> consolidationIds, Collection<UUID> supplierIds,
                                             UsuarioPrincipal principal) {
+        return prepararSolicitudes(consolidationIds, supplierIds, null, principal);
+    }
+
+    /**
+     * @param supplierIds a quienes pedirla (DEC-L082); null = a todos los habilitados de cada producto.
+     * @param reposicion  unidades para reponer stock por consolidado (DEC-L129); solo se fija en los
+     *                    que siguen ABIERTA, los ya cotizados conservan la suya.
+     */
+    @Transactional
+    public List<RfqDto> prepararSolicitudes(List<UUID> consolidationIds, Collection<UUID> supplierIds,
+                                            Map<UUID, BigDecimal> reposicion, UsuarioPrincipal principal) {
         exigirLogistica(principal);
         Usuario usuario = usuarioRepository.findById(principal.userId())
                 .orElseThrow(() -> ApiException.unauthorized("Sesion invalida."));
@@ -657,6 +681,13 @@ public class AbastecimientoService {
                     + ". Asignalo en el Catalogo de productos.");
         }
         Map<UUID, String> especificaciones = especificaciones(cs.stream().map(Consolidacion::getConsolidationId).toList());
+        // DEC-L129: la reposicion se decide una vez, al salir de ABIERTA (todas validadas antes de escribir).
+        for (Consolidacion c : cs) {
+            if (Consolidacion.ABIERTA.equals(c.getStatus())) {
+                c.setRestockQty(ReposicionStock.validar(reposicion != null ? reposicion.get(c.getConsolidationId()) : null,
+                        c.getProducto().getSkuBase()));
+            }
+        }
 
         Map<String, Rfq> rfqs = new LinkedHashMap<>();
         for (Consolidacion c : cs) {
@@ -674,7 +705,7 @@ public class AbastecimientoService {
                 li.setProducto(c.getProducto());
                 li.setVariante(c.getVariante());
                 li.setUom(c.getUom());
-                li.setQty(c.getTotalQty());
+                li.setQty(c.cantidadACotizar());
                 li.setTechnicalSpecification(especificaciones.get(c.getConsolidationId()));
                 rfqItemRepository.insertar(li);
             }
@@ -682,7 +713,7 @@ public class AbastecimientoService {
             c.setStatus(Consolidacion.EN_COTIZACION);
             auditoria.registrar("CONSOLIDACION", c.getConsolidationId(), "PREPARAR_RFQ",
                     Map.of("estado", estadoAntes), Map.of("estado", Consolidacion.EN_COTIZACION,
-                            "total", c.getTotalQty()), principal.userId());
+                            "total", c.getTotalQty(), "reposicion", c.getRestockQty()), principal.userId());
         }
         List<Rfq> tocadas = List.copyOf(rfqs.values());
         Map<UUID, List<OrigenCompras.ReqRef>> refs = origenDespuesDeGuardar(tocadas);

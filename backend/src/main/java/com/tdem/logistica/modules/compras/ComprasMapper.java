@@ -230,6 +230,7 @@ public final class ComprasMapper {
                 c.getVariante() != null ? c.getVariante().getAttributeValue() : null,
                 c.getUom().getCode(),
                 c.getTotalQty(),
+                c.getRestockQty(),
                 c.getStatus(),
                 origenes,
                 proveedores,

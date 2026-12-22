@@ -16,6 +16,8 @@ public record ConsolidadoDto(
         String atributo,
         String unidadMedida,
         BigDecimal totalQty,
+        /** DEC-L129: unidades para reponer stock que se suman a la cotizacion. */
+        BigDecimal reposicion,
         String status,
         List<OrigenDto> origenes,
         List<String> proveedores,

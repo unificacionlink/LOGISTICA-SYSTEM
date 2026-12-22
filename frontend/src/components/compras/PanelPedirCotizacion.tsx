@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, Send } from "lucide-react";
-import { candidatosRfq } from "../../api/compras";
-import type { CandidatoRfq, Consolidado } from "../../api/types";
+import { candidatosRfq, reposicionConsolidados } from "../../api/compras";
+import type { CandidatoRfq, Consolidado, ReposicionConsolidado } from "../../api/types";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
+import CampoNumero from "../ui/CampoNumero";
 import { inputClass } from "../ui/Field";
 import PanelLateral, { SeccionPanel } from "../ui/PanelLateral";
 import { Skeleton } from "../ui/Skeleton";
+import { cantidad } from "./formato";
 
 const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -14,6 +16,8 @@ const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLower
  * Pedir cotizacion eligiendo a quien (DEC-L082): lista los proveedores
  * habilitados de los consolidados elegidos, primero los que cubren mas.
  * No se puede confirmar hasta que cada producto tenga al menos un proveedor.
+ * DEC-L129: en los consolidados abiertos el sistema sugiere cuanto sumar para
+ * reponer el stock y Logistica lo ajusta antes de pedir.
  */
 export default function PanelPedirCotizacion({
   consolidados,
@@ -22,14 +26,17 @@ export default function PanelPedirCotizacion({
 }: {
   consolidados: Consolidado[];
   onCerrar: () => void;
-  onConfirmar: (supplierIds: string[]) => Promise<boolean>;
+  onConfirmar: (supplierIds: string[], reposicion: Record<string, number>) => Promise<boolean>;
 }) {
   const [candidatos, setCandidatos] = useState<CandidatoRfq[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elegidos, setElegidos] = useState<Set<string>>(new Set());
   const [busqueda, setBusqueda] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [stock, setStock] = useState<Record<string, ReposicionConsolidado> | null>(null);
+  const [reponer, setReponer] = useState<Record<string, string>>({});
   const ids = useMemo(() => consolidados.map((c) => c.consolidationId), [consolidados]);
+  const abiertos = useMemo(() => consolidados.filter((c) => c.status === "ABIERTA"), [consolidados]);
 
   useEffect(() => {
     let vigente = true;
@@ -37,6 +44,21 @@ export default function PanelPedirCotizacion({
       if (!vigente) return;
       if (res.ok && res.result) setCandidatos(res.result);
       else setError(res.message);
+    });
+    void reposicionConsolidados(ids).then((res) => {
+      if (!vigente) return;
+      if (!res.ok || !res.result) {
+        setError(res.message);
+        return;
+      }
+      const porId: Record<string, ReposicionConsolidado> = {};
+      const sugerido: Record<string, string> = {};
+      for (const r of res.result) {
+        porId[r.consolidationId] = r;
+        sugerido[r.consolidationId] = r.sugerida > 0 ? String(r.sugerida) : "";
+      }
+      setStock(porId);
+      setReponer(sugerido);
     });
     return () => {
       vigente = false;
@@ -69,7 +91,12 @@ export default function PanelPedirCotizacion({
   async function confirmar() {
     setEnviando(true);
     try {
-      await onConfirmar(Array.from(elegidos));
+      const reposicion: Record<string, number> = {};
+      for (const c of abiertos) {
+        const n = Number(reponer[c.consolidationId] || 0);
+        if (n > 0) reposicion[c.consolidationId] = n;
+      }
+      await onConfirmar(Array.from(elegidos), reposicion);
     } finally {
       setEnviando(false);
     }
@@ -90,7 +117,7 @@ export default function PanelPedirCotizacion({
           <Button
             icon={<Send className="size-4" />}
             loading={enviando}
-            disabled={elegidos.size === 0 || sinCubrir.length > 0}
+            disabled={elegidos.size === 0 || sinCubrir.length > 0 || (abiertos.length > 0 && !stock)}
             onClick={confirmar}
           >
             Pedir a {elegidos.size} proveedor(es)
@@ -110,6 +137,30 @@ export default function PanelPedirCotizacion({
           Ya se pidió a todos sus proveedores:{" "}
           {sinProveedor.filter((c) => c.status === "EN_COTIZACION").map(etiqueta).join(", ")}. Habilita otro en el Catálogo de productos.
         </Alert>
+      )}
+
+      {abiertos.length > 0 && (
+        <SeccionPanel titulo="Cantidades">
+          {!stock ? (
+            <div className="flex flex-col gap-2">
+              {abiertos.slice(0, 3).map((c) => (
+                <Skeleton key={c.consolidationId} className="h-14 w-full" />
+              ))}
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
+              {abiertos.map((c) => (
+                <FilaCantidad
+                  key={c.consolidationId}
+                  c={c}
+                  stock={stock[c.consolidationId]}
+                  valor={reponer[c.consolidationId] ?? ""}
+                  onCambio={(v) => setReponer((r) => ({ ...r, [c.consolidationId]: v }))}
+                />
+              ))}
+            </ul>
+          )}
+        </SeccionPanel>
       )}
 
       <SeccionPanel titulo="Proveedores">
@@ -163,5 +214,54 @@ export default function PanelPedirCotizacion({
         </SeccionPanel>
       )}
     </PanelLateral>
+  );
+}
+
+/** Un consolidado abierto: lo de los requerimientos + lo que se decide reponer (DEC-L129). */
+function FilaCantidad({
+  c,
+  stock,
+  valor,
+  onCambio,
+}: {
+  c: Consolidado;
+  stock: ReposicionConsolidado | undefined;
+  valor: string;
+  onCambio: (v: string) => void;
+}) {
+  const reposicion = Number(valor || 0);
+  const conPolitica = stock != null && (stock.minimo != null || stock.maximo != null);
+  return (
+    <li className="flex flex-col gap-1.5 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate text-sm font-medium text-slate-800" title={c.nombreProducto}>
+          {c.nombreProducto}
+        </span>
+        <span className="shrink-0 font-mono text-xs text-slate-400">{c.codigoVariante ?? c.skuBase}</span>
+      </div>
+      <div className="flex items-center gap-2 text-sm text-slate-600">
+        <span className="tabular-nums">{cantidad(c.totalQty)} requerimientos +</span>
+        <CampoNumero
+          aria-label={`Unidades para reponer stock de ${c.codigoVariante ?? c.skuBase}`}
+          className={`${inputClass} w-20 text-right tabular-nums`}
+          placeholder="0"
+          value={valor}
+          onChange={onCambio}
+        />
+        <span>stock =</span>
+        <span className="font-medium tabular-nums text-slate-900">
+          {cantidad(c.totalQty + reposicion)} {c.unidadMedida}
+        </span>
+      </div>
+      {stock && (
+        <p className="text-xs tabular-nums text-slate-500">
+          {conPolitica
+            ? `Libre ${cantidad(stock.disponible)} · mín ${stock.minimo != null ? cantidad(stock.minimo) : "—"} · máx ${
+                stock.maximo != null ? cantidad(stock.maximo) : "—"
+              }${stock.enCamino > 0 ? ` · en camino ${cantidad(stock.enCamino)}` : ""} · sugerido ${cantidad(stock.sugerida)}`
+            : `Libre ${cantidad(stock.disponible)} · sin mínimo fijado`}
+        </p>
+      )}
+    </li>
   );
 }

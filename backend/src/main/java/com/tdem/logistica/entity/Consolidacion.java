@@ -49,8 +49,13 @@ public class Consolidacion {
     @JoinColumn(name = "uom_id", nullable = false)
     private UnidadMedida uom;
 
+    /** Lo que piden los requerimientos (suma de sus necesidades). */
     @Column(name = "total_qty", nullable = false)
     private BigDecimal totalQty;
+
+    /** DEC-L129: unidades para reponer el stock, fijadas al pedir cotizacion. */
+    @Column(name = "restock_qty", nullable = false)
+    private BigDecimal restockQty = BigDecimal.ZERO;
 
     @Column(name = "status", nullable = false)
     private String status;
@@ -70,4 +75,9 @@ public class Consolidacion {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
+
+    /** Lo que se pide al proveedor: requerimientos + reposicion (DEC-L129). */
+    public BigDecimal cantidadACotizar() {
+        return totalQty.add(restockQty != null ? restockQty : BigDecimal.ZERO);
+    }
 }

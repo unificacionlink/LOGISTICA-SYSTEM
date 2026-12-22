@@ -5,6 +5,34 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L129 — Reposición de stock al pedir cotización: el sistema sugiere y Logística decide (2026-12-22, v0.104.0).**
+  Pedido del usuario: hasta ahora la compra cubría solo el faltante de los
+  requerimientos (2 pedidos sin stock = se compran 2) y el stock mínimo solo
+  marcaba «Bajo mínimo» en Stock; el almacén quedaba en cero después de despachar.
+  - **Dónde**: en el panel «Pedir cotización» (Compras › Consolidados), cada
+    consolidado **ABIERTA** muestra «requerimientos + [reponer] stock = a comprar» y
+    el stock del almacén central (libre, mínimo, máximo, en camino). La reposición
+    viene **pre-llenada con la sugerencia** y Logística la cambia o la deja en 0. Nunca
+    se compra sola: sin pedir cotización no hay reposición.
+  - **Sugerencia** (`compras/ReposicionStock`, una consulta): objetivo = el **máximo**
+    si es mayor que el mínimo, si no el **mínimo**; sugerida = objetivo − disponible
+    (físico − reservado) − **en camino**, nunca negativa. En camino = reposición de
+    otros consolidados aún sin OC + la parte de stock de las OC por consolidado que
+    falta recibir (pedido − requerimientos − lo ya recibido por encima de eso) + las
+    OC directas pendientes; no cuenta OC anuladas, cerradas ni con recepción completa.
+    Sin mínimo ni máximo, la sugerencia es 0.
+  - **Dato** (V71): `consolidacion.restock_qty`, aparte de `total_qty` (que sigue
+    siendo lo que piden los requerimientos). Se fija **una vez, al pasar de ABIERTA a
+    EN_COTIZACION** (`prepararSolicitudes`, entero ≥ 0, auditado en `PREPARAR_RFQ`);
+    pedir el mismo consolidado a otros proveedores conserva la suya. La solicitud de
+    cotización, el comparativo y el OCR usan `cantidadACotizar()` = requerimientos +
+    reposición. Un consolidado abierto nunca tiene reposición, así que devolver un REQ
+    o cambiar la ruta de una necesidad no la tocan; anular el consolidado la pierde.
+  - **Recepción**: no cambia. Lo recibido se reparte primero entre las necesidades
+    del consolidado y **el sobrante queda libre** en el almacén central (como la OC
+    directa, DEC-L080). La reposición es stock de TDEM: no se carga a ningún CECO ni
+    presupuesto; se vende a GOYDEL/METRIN cuando sale a un requerimiento suyo (DEC-L086).
+
 - **DEC-L128 — Margen de TDEM por producto y precio de venta oculto en Presupuestos (2026-12-21, v0.103.0).**
   Pedido del usuario: TDEM, la empresa central (DEC-L086), vende a GOYDEL y METRIN
   con un porcentaje de ganancia por producto, y el usuario de Presupuestos no ve el

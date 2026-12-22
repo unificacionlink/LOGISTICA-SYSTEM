@@ -142,11 +142,11 @@ export default function Compras() {
     if (pedir) setParams({}, { replace: true });
   }
 
-  async function onPreparar(supplierIds: string[]) {
+  async function onPreparar(supplierIds: string[], reposicion: Record<string, number>) {
     const ids = elegidosPanel.map((c) => c.consolidationId);
     const ok = await ejecutar(
       "__preparar__",
-      () => prepararSolicitudes(ids, supplierIds),
+      () => prepararSolicitudes(ids, supplierIds, reposicion),
       ["necesidades", "consolidados", "rfqs"],
     );
     if (ok) {
@@ -610,7 +610,7 @@ function TablaConsolidados({
                   />
                 </th>
                 <th className="py-3 pr-5">Producto</th>
-                <th className={`${th} text-right`}>Total</th>
+                <th className={`${th} text-right`}>A comprar</th>
                 <th className={`${th} text-right`}>Cotizado</th>
                 <th className={th}>Estado</th>
               </tr>
@@ -619,6 +619,7 @@ function TablaConsolidados({
               {visibles.map((c) => {
                 const abierto = COMPARABLES.has(c.status);
                 const codigo = c.codigoVariante ?? c.skuBase;
+                const aCotizar = c.totalQty + c.reposicion;
                 return (
                   <FilaConDetalle key={c.consolidationId} detalle={<DetalleConsolidado c={c} />} className="hover:bg-slate-50">
                     <td className="py-2.5 pl-5 pr-2">
@@ -640,12 +641,16 @@ function TablaConsolidados({
                       </Link>
                       <span className="ml-2 font-mono text-xs text-slate-400">{codigo}</span>
                     </td>
-                    <td className="px-5 py-2.5 text-right font-medium text-slate-800">
-                      {cantidad(c.totalQty)} {c.unidadMedida}
+                    <td
+                      className="px-5 py-2.5 text-right font-medium text-slate-800"
+                      title={c.reposicion > 0 ? `${cantidad(c.totalQty)} para requerimientos + ${cantidad(c.reposicion)} para stock` : undefined}
+                    >
+                      {cantidad(aCotizar)} {c.unidadMedida}
+                      {c.reposicion > 0 && <span className="ml-1 text-xs font-normal text-slate-400">(+{cantidad(c.reposicion)} stock)</span>}
                     </td>
                     <td className="px-5 py-2.5 text-right text-xs">
                       {c.cantidadCotizada != null ? (
-                        <span className={`font-medium ${c.cantidadCotizada >= c.totalQty ? "text-emerald-700" : "text-amber-700"}`}>
+                        <span className={`font-medium ${c.cantidadCotizada >= aCotizar ? "text-emerald-700" : "text-amber-700"}`}>
                           {cantidad(c.cantidadCotizada)} {c.unidadMedida}
                         </span>
                       ) : c.proveedores.length === 0 ? (
@@ -684,8 +689,14 @@ function DetalleConsolidado({ c }: { c: Consolidado }) {
       <div className="border-t border-slate-100 pt-2">
         <p className="text-slate-500">
           {c.cotizaciones} {c.cotizaciones === 1 ? "oferta" : "ofertas"}
-          {c.cantidadCotizada != null && ` · cubren ${cantidad(c.cantidadCotizada)} de ${cantidad(c.totalQty)} ${c.unidadMedida}`}
+          {c.cantidadCotizada != null &&
+            ` · cubren ${cantidad(c.cantidadCotizada)} de ${cantidad(c.totalQty + c.reposicion)} ${c.unidadMedida}`}
         </p>
+        {c.reposicion > 0 && (
+          <p className="text-slate-500">
+            {cantidad(c.totalQty)} para requerimientos + {cantidad(c.reposicion)} para reponer stock
+          </p>
+        )}
         {c.adjudicado && (
           <p className="mt-0.5">
             <span className="text-slate-500">Adjudicado a </span>

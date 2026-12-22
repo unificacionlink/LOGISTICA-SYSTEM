@@ -108,7 +108,9 @@ export default function ComprasConsolidado() {
     <div>
       <PageHeader
         title={c.nombreProducto}
-        subtitle={`${c.codigoVariante ?? c.skuBase} · ${c.empresaCode} · ${c.consolidationCode} · ${cantidad(c.totalQty)} ${c.unidadMedida}`}
+        subtitle={`${c.codigoVariante ?? c.skuBase} · ${c.empresaCode} · ${c.consolidationCode} · ${cantidad(c.totalQty + c.reposicion)} ${c.unidadMedida}${
+          c.reposicion > 0 ? ` (${cantidad(c.reposicion)} para stock)` : ""
+        }`}
         backTo="/compras"
         backLabel="Compras"
         actions={
@@ -216,7 +218,7 @@ export default function ComprasConsolidado() {
                     <>
                       <td
                         className={`whitespace-nowrap px-5 py-2.5 ${
-                          o.qty < c.totalQty ? "text-amber-700" : "text-slate-700"
+                          o.qty < c.totalQty + c.reposicion ? "text-amber-700" : "text-slate-700"
                         }`}
                       >
                         {cantidad(o.qty)} {c.unidadMedida}

@@ -23,6 +23,7 @@ import type {
   PuntoEntrega,
   TipoPlazo,
   ProveedorProducto,
+  ReposicionConsolidado,
   Rfq,
   RfqDetalle,
 } from "./types";
@@ -99,9 +100,21 @@ export function obtenerConsolidado(id: string) {
   return http.get<ConsolidadoDetalle>(`/api/compras/consolidados/${id}`);
 }
 
-/** supplierIds: a quienes pedirla (DEC-L082); sin ellos, a todos los habilitados. */
-export function prepararSolicitudes(consolidationIds: string[], supplierIds?: string[]) {
-  return http.post<Rfq[]>("/api/compras/consolidados/solicitudes", { consolidationIds, supplierIds });
+/**
+ * supplierIds: a quienes pedirla (DEC-L082); sin ellos, a todos los habilitados.
+ * reposicion: unidades para reponer stock por consolidado (DEC-L129).
+ */
+export function prepararSolicitudes(
+  consolidationIds: string[],
+  supplierIds?: string[],
+  reposicion?: Record<string, number>,
+) {
+  return http.post<Rfq[]>("/api/compras/consolidados/solicitudes", { consolidationIds, supplierIds, reposicion });
+}
+
+/** DEC-L129: stock y reposición sugerida de los consolidados elegidos. */
+export function reposicionConsolidados(consolidationIds: string[]) {
+  return http.post<ReposicionConsolidado[]>("/api/compras/consolidados/reposicion", { consolidationIds });
 }
 
 /** Proveedores habilitados para los consolidados elegidos, primero los que cubren mas. */
