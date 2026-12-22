@@ -84,6 +84,7 @@ export default function CumplimientoPresupuesto({ presupuestoId }: { presupuesto
         )}
       </div>
 
+      {datos.conVenta && (
       <Card className="overflow-hidden">
         <CardBody className="pb-3">
           <div className="rotulo">Resumen por familia · PEN neto</div>
@@ -115,6 +116,7 @@ export default function CumplimientoPresupuesto({ presupuestoId }: { presupuesto
           </table>
         </div>
       </Card>
+      )}
 
       <Card className="overflow-hidden">
         <CardBody className="pb-3">
@@ -130,7 +132,7 @@ export default function CumplimientoPresupuesto({ presupuestoId }: { presupuesto
                 <th className="px-3 py-2.5 text-right">Pendiente</th>
                 <th className="px-3 py-2.5 text-right">Saldo</th>
                 <th className="px-3 py-2.5 text-right">Disponible</th>
-                <th className="px-4 py-2.5 text-right">Disponible S/</th>
+                {datos.conVenta && <th className="px-4 py-2.5 text-right">Disponible S/</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -150,9 +152,11 @@ export default function CumplimientoPresupuesto({ presupuestoId }: { presupuesto
                       {cantidad.format(q)}
                     </td>
                   ))}
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    <Monto valor={montos(f.venta, f.compra)[4]} vacio="Sin precio" />
-                  </td>
+                  {datos.conVenta && (
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      <Monto valor={montos(f.venta, f.compra)[4]} vacio="Sin precio" />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

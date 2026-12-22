@@ -10,9 +10,12 @@ import { buscador } from "../busqueda";
 export default function BuscadorSku({
   productos,
   excluir,
+  conPrecios,
   onSeleccionar,
 }: {
   productos: ProductoPresupuesto[] | null;
+  /** DEC-L128: el solicitante y el aprobador no ven el precio de venta. */
+  conPrecios: boolean;
   excluir: Set<string>;
   onSeleccionar: (p: ProductoPresupuesto) => void;
 }) {
@@ -59,9 +62,11 @@ export default function BuscadorSku({
                 >
                   <span className="shrink-0 font-mono text-xs text-slate-500">{p.sku}</span>
                   <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
-                  <span className={`shrink-0 text-xs tabular-nums ${p.precio == null ? "text-amber-600" : "text-slate-500"}`}>
-                    {p.precio == null ? "Sin precio" : soles.format(p.precio)}
-                  </span>
+                  {conPrecios && (
+                    <span className={`shrink-0 text-xs tabular-nums ${p.precio == null ? "text-amber-600" : "text-slate-500"}`}>
+                      {p.precio == null ? "Sin precio" : soles.format(p.precio)}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

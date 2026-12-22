@@ -150,6 +150,11 @@ class ControlPresupuestalTest {
 		CumplimientoDto vistaSolicitante = presupuestos.cumplimiento(id, solicitante);
 		assertFalse(vistaSolicitante.conCompra());
 		assertNull(fila(vistaSolicitante, "AC01001").compra());
+		// DEC-L128: tampoco el precio de venta ni los montos.
+		assertFalse(vistaSolicitante.conVenta());
+		assertNull(fila(vistaSolicitante, "AC01001").venta());
+		assertNull(fila(vistaSolicitante, "AC01001").precioVenta());
+		assertTrue(cum.conVenta());
 		assertThrows(ApiException.class, () -> presupuestos.cumplimientoExcel(id, solicitante));
 
 		// --- En revision sigue rigiendo la version aprobada (no queda "sin presupuesto") ---

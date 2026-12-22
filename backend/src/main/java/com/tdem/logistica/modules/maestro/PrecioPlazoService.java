@@ -5,6 +5,7 @@ import com.tdem.logistica.common.AppConstants.Roles;
 import com.tdem.logistica.common.Auditoria;
 import com.tdem.logistica.modules.maestro.dto.PrecioVentaDto;
 import com.tdem.logistica.modules.maestro.dto.PreciosVentaDto;
+import com.tdem.logistica.modules.stock.AlmacenCentral;
 import com.tdem.logistica.modules.stock.dto.EmpresaDto;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,10 +36,16 @@ public class PrecioPlazoService {
 
     private final JdbcTemplate jdbc;
     private final Auditoria auditoria;
+    private final AlmacenCentral almacenCentral;
 
-    public PrecioPlazoService(JdbcTemplate jdbc, Auditoria auditoria) {
+    public PrecioPlazoService(JdbcTemplate jdbc, Auditoria auditoria, AlmacenCentral almacenCentral) {
         this.jdbc = jdbc;
         this.auditoria = auditoria;
+        this.almacenCentral = almacenCentral;
+    }
+
+    /** Origen de un precio calculado con el margen de TDEM (DEC-L128); null = registrado a mano. */
+    record OrigenMargen(UUID marginId, BigDecimal costo, UUID orderId) {
     }
 
     // ---------------------------------------------------------------- precios de venta
@@ -64,25 +71,54 @@ public class PrecioPlazoService {
         }
         // Bloquea el SKU: dos registros simultaneos no deben dejar dos precios vigentes.
         bloquearProductoActivo(productId);
+        // DEC-L128: lo que TDEM vende a GOYDEL y METRIN sale de su margen, no se escribe a mano.
+        if (tieneMargen(productId) && !companyId.equals(almacenCentral.empresa().getCompanyId())) {
+            throw ApiException.badRequest("Este producto tiene margen de TDEM: su precio para esta empresa "
+                    + "se calcula solo. Cambia o quita el margen en Catalogo > Margenes.");
+        }
+        escribirPrecio(companyId, productId, precio, principal.userId(), null);
+        return vigente(companyId, productId);
+    }
+
+    private boolean tieneMargen(UUID productId) {
+        return !jdbc.queryForList("select 1 from margen_producto where product_id = ? and active",
+                Integer.class, productId).isEmpty();
+    }
+
+    /**
+     * Deja vigente el precio (el anterior queda de historial) y lo audita. Quien
+     * llama ya bloqueo el SKU. Devuelve false si ese ya era el precio vigente.
+     */
+    boolean escribirPrecio(UUID companyId, UUID productId, BigDecimal precio, UUID userId, OrigenMargen origen) {
         List<BigDecimal> vigente = jdbc.queryForList("""
                 select sale_price from precio_venta_producto where company_id = ? and product_id = ? and active""",
                 BigDecimal.class, companyId, productId);
         BigDecimal anterior = vigente.isEmpty() ? null : vigente.get(0);
         if (anterior != null && anterior.compareTo(precio) == 0) {
-            return vigente(companyId, productId);
+            return false;
         }
         jdbc.update("update precio_venta_producto set active = false where company_id = ? and product_id = ? and active",
                 companyId, productId);
         jdbc.update("""
-                insert into precio_venta_producto (company_id, product_id, sale_price, created_by)
-                values (?, ?, ?, ?)""", companyId, productId, precio, principal.userId());
+                insert into precio_venta_producto (company_id, product_id, sale_price, created_by, margin_id,
+                  purchase_cost, purchase_order_id)
+                values (?, ?, ?, ?, ?, ?, ?)""", companyId, productId, precio, userId,
+                origen == null ? null : origen.marginId(), origen == null ? null : origen.costo(),
+                origen == null ? null : origen.orderId());
 
         Map<String, Object> antes = new HashMap<>();
         antes.put("empresa", companyId);
         antes.put("precio", anterior);
-        auditoria.registrar("PRODUCTO", productId, "PRECIO_VENTA", antes,
-                Map.of("empresa", companyId, "precio", precio), principal.userId());
-        return vigente(companyId, productId);
+        Map<String, Object> despues = new HashMap<>();
+        despues.put("empresa", companyId);
+        despues.put("precio", precio);
+        if (origen != null) {
+            despues.put("margen", origen.marginId());
+            despues.put("costo", origen.costo());
+            despues.put("orden", origen.orderId());
+        }
+        auditoria.registrar("PRODUCTO", productId, "PRECIO_VENTA", antes, despues, userId);
+        return true;
     }
 
     /** Empresas visibles: LOGISTICA/ADMIN todas las activas; PYC/GERENCIA la suya y las de sus CECOs. */

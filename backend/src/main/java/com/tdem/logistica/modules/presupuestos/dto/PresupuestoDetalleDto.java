@@ -13,5 +13,7 @@ public record PresupuestoDetalleDto(UUID id, String codigo, UUID periodId, Strin
                                     BigDecimal total, int lineasSinPrecio, PermisosPresupuestoDto permisos,
                                     List<HistorialPresupuestoDto> historial, boolean controlObligatorio,
                                     List<ExcepcionPresupuestalDto> excepciones,
-                                    List<RequerimientoGeneradoDto> requerimientos) {
+                                    List<RequerimientoGeneradoDto> requerimientos,
+                                    /* DEC-L128: false = sin precio de venta ni montos (solicitante y aprobador). */
+                                    boolean conPrecios) {
 }

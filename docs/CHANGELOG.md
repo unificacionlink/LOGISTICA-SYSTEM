@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.103.0 — 2026-12-21
+
+Margen de TDEM por producto y precio de venta oculto en Presupuestos (DEC-L128).
+
+- V70: `margen_producto` (margen vigente por SKU, base `COMPRA`/`VENTA`) y en `precio_venta_producto` las columnas `margin_id`, `purchase_cost` y `purchase_order_id`.
+- `maestro/MargenVentaService`: `listar` (SKU activos con último costo sin IGV en PEN, margen y precios por empresa compradora, dos consultas), `fijar`, `quitar` y `recalcularPorOrden`; `GET /api/maestro/margenes`, `PUT` y `DELETE /api/maestro/productos/{id}/margen`.
+- `PrecioPlazoService.escribirPrecio` (compartido por el registro a mano y el margen); `registrarPrecio` rechaza GOYDEL/METRIN si el SKU tiene margen.
+- `OrdenCompraService.alAprobarse`: al aprobar una OC (y la OC directa que sale aprobada) recalcula el precio de sus productos con margen.
+- `PresupuestoService.vePrecios`: listado, detalle, catálogo del presupuesto y cumplimiento sin precio de venta ni montos para SOLICITANTE y APROBADOR; `PresupuestoDetalleDto.conPrecios`, `CumplimientoDto.conVenta`; el Excel omite las columnas de precio.
+- Frontend: Catálogo › pestaña «Márgenes» (`components/maestro/MargenesVenta`, también visible para PyC y Gerencia); Presupuestos, detalle, buscador de SKU y cumplimiento ocultan precios y montos según `conPrecios`/`conVenta`.
+- Tests: `MargenVentaTest` (margen sin compra, recálculo con OC directa MAS_IGV e IGV_INCLUIDO, base COMPRA/VENTA, TDEM intacto, bloqueo del precio a mano, permisos y quitar); `PresupuestosTest` y `ControlPresupuestalTest` comprueban que el solicitante y el aprobador no reciben precios ni montos; `MigracionesFlywayTest` a 70.
+
 ## 0.102.1 — 2026-12-21
 
 - Visor de documentos (DEC-L126): el PDF del panel abre ajustado al ancho (`#view=FitH`); en «página completa» el visor de Edge dejaba la hoja pegada a la izquierda.

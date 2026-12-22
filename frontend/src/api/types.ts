@@ -1851,6 +1851,8 @@ export interface PresupuestoDetalle {
   excepciones: ExcepcionPresupuestal[];
   /** REQ en borrador generados al aprobar, uno por mes (DEC-L049). */
   requerimientos: { id: string; codigo: string; mes: number; estado: EstadoRequerimiento; items: number }[];
+  /** DEC-L128: false = sin precio de venta ni montos (solicitante y aprobador). */
+  conPrecios: boolean;
 }
 
 // ---------------------------------------------------------------- Control presupuestal (Lote 15, DEC-L038)
@@ -1917,6 +1919,8 @@ export interface Cumplimiento {
   periodo: string;
   version: number;
   corte: string;
+  /** DEC-L128: montos a precio de venta solo para PyC, Gerencia, Logística y Admin. */
+  conVenta: boolean;
   conCompra: boolean;
   puedeDescargar: boolean;
   filas: CumplimientoFila[];
@@ -2267,4 +2271,30 @@ export interface GuardarVerificacionInput {
     especificaciones: MarcaVerificacion;
     observacion: string | null;
   }[];
+}
+
+// Margen de TDEM por SKU para vender a GOYDEL y METRIN (DEC-L128).
+export type BaseMargen = "COMPRA" | "VENTA";
+
+export interface MargenProducto {
+  productId: string;
+  sku: string;
+  nombre: string;
+  familia: string;
+  unidad: string;
+  /** Último costo de compra sin IGV (OC aprobada, en soles); null sin compra o en otra moneda. */
+  costo: number | null;
+  monedaCompra: string | null;
+  ordenCodigo: string | null;
+  fechaCompra: string | null;
+  margen: number | null;
+  base: BaseMargen | null;
+  /** Precio de venta vigente por empresa compradora (companyId → precio). */
+  precios: Record<string, number>;
+}
+
+export interface MargenesVenta {
+  empresas: EmpresaOpcion[];
+  puedeEditar: boolean;
+  productos: MargenProducto[];
 }

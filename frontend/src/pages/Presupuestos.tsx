@@ -11,6 +11,7 @@ import {
   listarPresupuestos,
 } from "../api/presupuestos";
 import type { EstadoPresupuesto, PeriodosPresupuestales, PresupuestoResumen } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import PresupuestoEstadoBadge from "../components/PresupuestoEstadoBadge";
 import Dialogo from "../components/presupuestos/Dialogo";
 import { ETIQUETA_PRESUPUESTO, etiquetaPeriodo, soles } from "../components/presupuestos/formato";
@@ -31,6 +32,8 @@ const ESTADOS = Object.keys(ETIQUETA_PRESUPUESTO) as EstadoPresupuesto[];
 
 export default function Presupuestos() {
   const navigate = useNavigate();
+  // DEC-L128: el solicitante y el aprobador no ven el precio de venta ni los montos.
+  const conPrecios = useAuth().tieneAlgunRol("PYC", "GERENCIA", "LOGISTICA", "ADMIN");
   const confirmar = useConfirmar();
   const [errorAccion, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
@@ -233,7 +236,7 @@ export default function Presupuestos() {
                 <th className="px-5 py-3">Código</th>
                 <th className="px-5 py-3">CECO</th>
                 <th className="px-5 py-3">Periodo</th>
-                <th className="px-5 py-3 text-right">Total</th>
+                {conPrecios && <th className="px-5 py-3 text-right">Total</th>}
                 <th className="px-5 py-3">Estado</th>
                 <th className="col-sec px-5 py-3">Solicitante</th>
               </tr>
@@ -250,10 +253,12 @@ export default function Presupuestos() {
                     <span className="font-mono text-xs text-slate-500">{p.empresa} · {p.cecoCode}</span> {p.cecoNombre}
                   </td>
                   <td className="px-5 py-3 font-mono text-xs text-slate-700">{etiquetaPeriodo(p.anio, p.semestre)}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-slate-700">
-                    {p.total == null ? "—" : soles.format(p.total)}
-                    {p.lineasSinPrecio > 0 && <span className="block text-xs text-amber-600">{p.lineasSinPrecio} sin precio</span>}
-                  </td>
+                  {conPrecios && (
+                    <td className="px-5 py-3 text-right tabular-nums text-slate-700">
+                      {p.total == null ? "—" : soles.format(p.total)}
+                      {p.lineasSinPrecio > 0 && <span className="block text-xs text-amber-600">{p.lineasSinPrecio} sin precio</span>}
+                    </td>
+                  )}
                   <td className="px-5 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <PresupuestoEstadoBadge estado={p.estado} />

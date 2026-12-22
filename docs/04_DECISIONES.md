@@ -5,6 +5,34 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L128 — Margen de TDEM por producto y precio de venta oculto en Presupuestos (2026-12-21, v0.103.0).**
+  Pedido del usuario: TDEM, la empresa central (DEC-L086), vende a GOYDEL y METRIN
+  con un porcentaje de ganancia por producto, y el usuario de Presupuestos no ve el
+  precio de venta.
+  - **Margen** (`margen_producto`, V70): uno vigente por SKU (las filas inactivas son
+    historial), de TDEM, **el mismo para GOYDEL y METRIN**. Cada producto elige su
+    base: `COMPRA` (venta = costo × (1 + %)) o `VENTA` (venta = costo ÷ (1 − %),
+    menor que 100 %). Se muestra la **utilidad bruta** (venta − costo, en S/ y en %
+    sobre compra y sobre venta); la neta no (decisión del usuario).
+  - **Costo**: el último de una OC **aprobada** y no anulada (de cualquier tipo),
+    **sin IGV** (`IGV_INCLUIDO` se desglosa ÷ 1.18) y **en soles**; una compra en otra
+    moneda no recalcula (nunca se convierte ni se inventa).
+  - **Precio**: al guardar el margen y **al aprobarse una OC** (`OrdenCompraService.decidir`
+    y la OC directa que sale aprobada, `alAprobarse`) se recalcula y queda vigente en
+    `precio_venta_producto` de cada empresa compradora (activas menos la central),
+    redondeado a céntimos, con `margin_id`, `purchase_cost` y `purchase_order_id` y
+    auditado (`PRECIO_VENTA`). Lo ya presupuestado o despachado no cambia (precio
+    congelado). El precio de TDEM sigue siendo a mano.
+  - **Quién**: lo fijan PYC y LOGISTICA (como el precio, DEC-L035); lo ven también
+    GERENCIA y ADMIN. Con margen, el precio de GOYDEL/METRIN no se registra a mano;
+    quitar el margen (`QUITAR_MARGEN_VENTA`) deja el precio vigente y vuelve al
+    registro a mano. Pantalla: Catálogo › pestaña **Márgenes**.
+  - **Presupuestos**: el precio de venta y los montos (total del listado y del
+    detalle, precio e importe por partida, buscador de SKU, cumplimiento en S/ y
+    Excel) solo para PYC, GERENCIA, LOGISTICA y ADMIN (`PresupuestoService.vePrecios`).
+    El SOLICITANTE y el APROBADOR programan y deciden por cantidades; el servidor
+    no les envía esos datos (`conPrecios`/`conVenta` en los DTO).
+
 - **DEC-L127 — Vista previa de un formato antes de guardarlo (2026-12-21, v0.102.0).**
   Pedido del usuario: ver el PDF que va a salir con lo que hay en el formulario, antes de emitirlo.
   - Formatos con vista previa: Nota de Inventario (F-LOG-10), OC directa y OC desde una cotización (F-LOG-09),

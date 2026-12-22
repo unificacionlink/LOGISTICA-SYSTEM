@@ -1,9 +1,12 @@
 import { enCache, luegoInvalidar, MINUTO } from "./cache";
 import { http } from "./http";
 import type {
+  BaseMargen,
   Clasificacion,
   EstadoCodigo,
   FichaProducto,
+  MargenesVenta,
+  MargenProducto,
   ModoSerie,
   PrecioVenta,
   PreciosVenta,
@@ -117,6 +120,20 @@ export function listarPrecios(companyId?: string) {
 
 export function registrarPrecio(productId: string, companyId: string, precio: number) {
   return http.put<PrecioVenta>(`/api/maestro/productos/${productId}/precio`, { companyId, precio });
+}
+
+// Margen de TDEM por SKU (DEC-L128): el precio a GOYDEL y METRIN sale del último costo de compra.
+
+export function listarMargenes() {
+  return http.get<MargenesVenta>("/api/maestro/margenes");
+}
+
+export function fijarMargen(productId: string, porcentaje: number, base: BaseMargen) {
+  return http.put<MargenProducto>(`/api/maestro/productos/${productId}/margen`, { porcentaje, base });
+}
+
+export function quitarMargen(productId: string) {
+  return http.delete<MargenProducto>(`/api/maestro/productos/${productId}/margen`);
 }
 
 export function configurarPlazo(productId: string, dias: number | null) {

@@ -62,6 +62,7 @@ public class OrdenCompraService {
     private final PuntosEntregaService puntos;
     private final com.tdem.logistica.repository.DocumentoRelacionRepository documentoRelacionRepository;
     private final com.tdem.logistica.modules.notificaciones.AvisosOrden avisosOrden;
+    private final com.tdem.logistica.modules.maestro.MargenVentaService margenes;
 
     public OrdenCompraService(OrdenAbastecimientoRepository ordenRepository,
                               OrdenItemRepository ordenItemRepository,
@@ -74,8 +75,10 @@ public class OrdenCompraService {
                               DestinosEntrega destinosEntrega,
                               PuntosEntregaService puntos,
                               com.tdem.logistica.repository.DocumentoRelacionRepository documentoRelacionRepository,
-                              com.tdem.logistica.modules.notificaciones.AvisosOrden avisosOrden) {
+                              com.tdem.logistica.modules.notificaciones.AvisosOrden avisosOrden,
+                              com.tdem.logistica.modules.maestro.MargenVentaService margenes) {
         this.avisosOrden = avisosOrden;
+        this.margenes = margenes;
         this.puntos = puntos;
         this.documentoRelacionRepository = documentoRelacionRepository;
         this.ordenRepository = ordenRepository;
@@ -195,6 +198,7 @@ public class OrdenCompraService {
             orden.setApprovedBy(principal.userId());
             liberarAlAprobar(orden, ahora, principal.userId());
             ordenRepository.save(orden);
+            alAprobarse(orden.getOrderId(), principal.userId());
             auditoria.registrar(ENTIDAD_AUDITORIA, orderId, "APROBAR", Map.of("estado", EstadoOrden.POR_APROBAR),
                     Map.of("estado", EstadoOrden.EMITIDA), principal.userId());
         } else {
@@ -368,6 +372,15 @@ public class OrdenCompraService {
      * DEC-L094: la liberacion dejo de ser un paso: al aprobarse, la OC queda lista
      * para recibir (la de servicios no pasa por el almacen).
      */
+    /**
+     * DEC-L128: con el costo nuevo, el precio de venta de TDEM a GOYDEL y METRIN de
+     * los productos con margen se recalcula. Va por JDBC: escribe antes la aprobacion.
+     */
+    void alAprobarse(UUID orderId, UUID userId) {
+        ordenRepository.flush();
+        margenes.recalcularPorOrden(orderId, userId);
+    }
+
     static void liberarAlAprobar(OrdenAbastecimiento orden, Instant cuando, UUID userId) {
         if (!orden.isServicesOnly() && orden.getReleasedAt() == null) {
             orden.setReleasedAt(cuando);

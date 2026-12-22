@@ -245,12 +245,13 @@ public class PresupuestoService {
             args.add(estado);
         }
         sql.append(" order by pp.year desc, pp.semester desc, b.budget_code desc");
+        boolean conPrecios = vePrecios(principal);
         List<PresupuestoResumenDto> filas = jdbc.query(sql.toString(), (rs, i) -> {
             Ctx c = mapearCtx(rs);
             Timestamp actualizado = rs.getTimestamp(22);
             return new PresupuestoResumenDto(c.id(), c.codigo(), rs.getString(13), rs.getString(14), rs.getString(15),
                     rs.getInt(16), rs.getInt(17), c.estado(), rs.getString(18), rs.getString(19),
-                    rs.getBigDecimal(20), rs.getInt(21), EMITIDO.equals(c.estado()) && esDecisor(c, principal),
+                    conPrecios ? rs.getBigDecimal(20) : null, conPrecios ? rs.getInt(21) : 0, EMITIDO.equals(c.estado()) && esDecisor(c, principal),
                     actualizado != null ? actualizado.toInstant() : null);
         }, args.toArray());
         // Lo que me toca decidir va primero.
@@ -281,7 +282,8 @@ public class PresupuestoService {
         }
         Object[] h = cab.get(0);
         Ctx c = (Ctx) h[0];
-        List<LineaPresupuestoDto> lineas = lineas(id);
+        boolean conPrecios = vePrecios(principal);
+        List<LineaPresupuestoDto> lineas = lineas(id, conPrecios);
         BigDecimal total = lineas.stream().map(LineaPresupuestoDto::importe).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         int sinPrecio = (int) lineas.stream().filter(l -> l.precio() == null).count();
@@ -301,14 +303,14 @@ public class PresupuestoService {
         return new PresupuestoDetalleDto(c.id(), c.codigo(), c.periodId(), (String) h[1], (String) h[2], (String) h[3],
                 (Integer) h[4], (Integer) h[5], c.cerrado(), c.estado(), c.requesterId(), (String) h[6],
                 (String) h[7], (String) h[8], (String) h[9], (Instant) h[10], (Integer) h[11], (Instant) h[12],
-                (String) h[13], lineas, lineas.isEmpty() ? null : total, sinPrecio,
+                (String) h[13], lineas, lineas.isEmpty() || !conPrecios ? null : total, conPrecios ? sinPrecio : 0,
                 permisos(c, principal, lineas.size()), historial, (Boolean) h[14],
                 principal.tieneAlgunRol(Roles.PYC, Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN)
                         ? control.excepciones(c.periodId()) : List.of(),
-                requerimientos);
+                requerimientos, conPrecios);
     }
 
-    private List<LineaPresupuestoDto> lineas(UUID budgetId) {
+    private List<LineaPresupuestoDto> lineas(UUID budgetId, boolean conPrecios) {
         return jdbc.query("""
                 select l.product_id, p.sku_base, p.name, f.name, u.code,
                        l.qty_m1, l.qty_m2, l.qty_m3, l.qty_m4, l.qty_m5, l.qty_m6,
@@ -332,10 +334,11 @@ public class PresupuestoService {
                 meses.add(q);
                 cantidad = cantidad.add(q);
             }
-            BigDecimal precio = rs.getBigDecimal(12);
+            BigDecimal precio = conPrecios ? rs.getBigDecimal(12) : null;
             return new LineaPresupuestoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5), meses, cantidad, precio,
-                    precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP), rs.getBoolean(13),
+                    precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP),
+                    conPrecios && rs.getBoolean(13),
                     rs.getBigDecimal(14));
         }, budgetId);
     }
@@ -353,7 +356,8 @@ public class PresupuestoService {
                 where p.active
                 order by p.sku_base""",
                 (rs, i) -> new ProductoPresupuestoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5), rs.getBigDecimal(6)), c.companyId());
+                        rs.getString(4), rs.getString(5), vePrecios(principal) ? rs.getBigDecimal(6) : null),
+                c.companyId());
     }
 
     // ---------------------------------------------------------------- redaccion
@@ -684,6 +688,7 @@ public class PresupuestoService {
         java.time.LocalDate desde = java.time.LocalDate.of(anio, semestre == 1 ? 1 : 7, 1);
         java.time.LocalDate hasta = desde.plusMonths(6).minusDays(1);
         boolean conCompra = principal.tieneAlgunRol(Roles.PYC, Roles.GERENCIA, Roles.LOGISTICA);
+        boolean conVenta = vePrecios(principal);
 
         List<CumplimientoFilaDto> filas = jdbc.query("""
                 with reqs as (
@@ -731,12 +736,12 @@ public class PresupuestoService {
             BigDecimal pendiente = rs.getBigDecimal(10).subtract(real).max(BigDecimal.ZERO);
             BigDecimal saldo = programado.subtract(real);
             BigDecimal disponible = saldo.subtract(pendiente);
-            BigDecimal venta = rs.getBigDecimal(11);
+            BigDecimal venta = conVenta ? rs.getBigDecimal(11) : null;
             BigDecimal compra = conCompra ? rs.getBigDecimal(12) : null;
             BigDecimal[] cantidades = {programado, real, pendiente, saldo, disponible};
             return new CumplimientoFilaDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5), rs.getString(6), sinPresupuesto, programado, real, pendiente,
-                    saldo, disponible, venta, montos(venta, cantidades, sinPresupuesto), compra,
+                    saldo, disponible, venta, conVenta ? montos(venta, cantidades, sinPresupuesto) : null, compra,
                     conCompra ? montos(compra, cantidades, sinPresupuesto) : null);
         }, c.cecoId(), java.sql.Date.valueOf(desde), java.sql.Date.valueOf(hasta), c.currentVersionId(),
                 c.currentVersionId());
@@ -744,11 +749,11 @@ public class PresupuestoService {
         Map<String, List<CumplimientoFilaDto>> porFamilia = new LinkedHashMap<>();
         filas.forEach(f -> porFamilia.computeIfAbsent(f.familia(), k -> new ArrayList<>()).add(f));
         List<ResumenFamiliaDto> resumen = new ArrayList<>();
-        porFamilia.forEach((familia, grupo) -> resumen.add(resumir(familia, grupo, conCompra)));
-        resumen.add(resumir("TOTAL", filas, conCompra));
+        porFamilia.forEach((familia, grupo) -> resumen.add(resumir(familia, grupo, conVenta, conCompra)));
+        resumen.add(resumir("TOTAL", filas, conVenta, conCompra));
         return new CumplimientoDto(c.id(), c.codigo(), (String) cab.get("empresa"), (String) cab.get("ceco_code"),
                 (String) cab.get("ceco_nombre"), anio + "-S" + semestre, ((Number) cab.get("version_no")).intValue(),
-                Instant.now(), conCompra, esPyc(principal), filas, resumen);
+                Instant.now(), conVenta, conCompra, esPyc(principal), filas, resumen);
     }
 
     /** Excel de cumplimiento: exclusivo de PYC en su ambito (bcExportCompliance). */
@@ -785,8 +790,9 @@ public class PresupuestoService {
         return m;
     }
 
-    private static ResumenFamiliaDto resumir(String familia, List<CumplimientoFilaDto> filas, boolean conCompra) {
-        return new ResumenFamiliaDto(familia, sumar(filas.stream().map(CumplimientoFilaDto::venta).toList()),
+    private static ResumenFamiliaDto resumir(String familia, List<CumplimientoFilaDto> filas, boolean conVenta,
+                                             boolean conCompra) {
+        return new ResumenFamiliaDto(familia, conVenta ? sumar(filas.stream().map(CumplimientoFilaDto::venta).toList()) : null,
                 conCompra ? sumar(filas.stream().map(CumplimientoFilaDto::compra).toList()) : null);
     }
 
@@ -863,6 +869,14 @@ public class PresupuestoService {
             return false;
         }
         return BORRADOR.equals(c.estado()) || p.userId().equals(c.requesterId());
+    }
+
+    /**
+     * Precio de venta y montos del presupuesto: solo PYC, GERENCIA, LOGISTICA y ADMIN.
+     * El SOLICITANTE y el APROBADOR programan y deciden por cantidades (DEC-L128).
+     */
+    static boolean vePrecios(UsuarioPrincipal p) {
+        return p.tieneAlgunRol(Roles.PYC, Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN);
     }
 
     private static boolean veTodo(UsuarioPrincipal p) {

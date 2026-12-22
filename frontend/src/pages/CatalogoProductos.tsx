@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useEnVivo } from "../realtime/useEnVivo";
 import { useSearchParams } from "react-router-dom";
-import { Camera, Clock, Images, Loader2, PackagePlus, Plus, Search, Truck, Upload } from "lucide-react";
+import { Camera, Clock, Images, Loader2, PackagePlus, Percent, Plus, Search, Truck, Upload } from "lucide-react";
 import { guardarProveedoresProducto, listarProveedoresProducto } from "../api/compras";
 import { listarProveedores } from "../api/proveedores";
 import {
@@ -38,6 +38,7 @@ import DialogoValor from "../components/maestro/DialogoValor";
 import FichaProducto from "../components/maestro/FichaProducto";
 import { ETIQUETA_TIPO_COSTO } from "../components/maestro/detalle";
 import ListaInactivos from "../components/maestro/ListaInactivos";
+import MargenesVenta from "../components/maestro/MargenesVenta";
 import NuevoProducto from "../components/maestro/NuevoProducto";
 import { Card } from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
@@ -131,7 +132,17 @@ export default function CatalogoProductos() {
   const [coberturaPorProducto, setCoberturaPorProducto] = useState<Record<string, string[]>>({});
   // Maestro (DEC-L025): alta de SKU y bandeja de solicitudes, en su propia pestana.
   const [params, setParams] = useSearchParams();
-  const pestana = params.get("tab") === "solicitudes" ? "solicitudes" : "productos";
+  const tab = params.get("tab");
+  const pestana =
+    tab === "solicitudes" && puedeEditarImagenes
+      ? "solicitudes"
+      : tab === "margenes" && puedeVerPrecios
+        ? "margenes"
+        : "productos";
+  // Pestañas visibles: Solicitudes para Logística/Admin, Márgenes de TDEM (DEC-L128) para quien ve precios.
+  const pestanas = (["productos", "solicitudes", "margenes"] as const).filter(
+    (id) => id === "productos" || (id === "solicitudes" ? puedeEditarImagenes : puedeVerPrecios),
+  );
   const [clasificacion, setClasificacion] = useState<Clasificacion | null>(null);
   const [solicitudes, setSolicitudes] = useState<SolicitudProducto[]>([]);
   const [creando, setCreando] = useState(false);
@@ -334,9 +345,9 @@ export default function CatalogoProductos() {
         onChange={onArchivoSeleccionado}
       />
 
-      {puedeEditarImagenes && (
+      {pestanas.length > 1 && (
         <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
-          {(["productos", "solicitudes"] as const).map((id) => (
+          {pestanas.map((id) => (
             <button
               key={id}
               type="button"
@@ -350,8 +361,14 @@ export default function CatalogoProductos() {
                 pestana === id ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-700"
               }`}
             >
-              {id === "productos" ? <Images className="size-4" /> : <PackagePlus className="size-4" />}
-              {id === "productos" ? "Productos" : "Solicitudes de alta"}
+              {id === "productos" ? (
+                <Images className="size-4" />
+              ) : id === "solicitudes" ? (
+                <PackagePlus className="size-4" />
+              ) : (
+                <Percent className="size-4" />
+              )}
+              {id === "productos" ? "Productos" : id === "solicitudes" ? "Solicitudes de alta" : "Márgenes"}
               {id === "solicitudes" && pendientes > 0 && <Badge tone="amarillo">{pendientes}</Badge>}
             </button>
           ))}
@@ -361,7 +378,9 @@ export default function CatalogoProductos() {
       {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
       {exito && <Alert tone="good" className="mb-4">{exito}</Alert>}
 
-      {pestana === "solicitudes" && clasificacion ? (
+      {pestana === "margenes" ? (
+        <MargenesVenta />
+      ) : pestana === "solicitudes" && clasificacion ? (
         <BandejaSolicitudes
           solicitudes={solicitudes}
           clasificacion={clasificacion}

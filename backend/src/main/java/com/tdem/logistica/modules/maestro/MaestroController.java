@@ -18,11 +18,33 @@ public class MaestroController {
     private final MaestroService service;
     private final PrecioPlazoService preciosPlazos;
     private final FichaProductoService fichas;
+    private final MargenVentaService margenes;
 
-    public MaestroController(MaestroService service, PrecioPlazoService preciosPlazos, FichaProductoService fichas) {
+    public MaestroController(MaestroService service, PrecioPlazoService preciosPlazos, FichaProductoService fichas,
+                             MargenVentaService margenes) {
         this.service = service;
         this.preciosPlazos = preciosPlazos;
         this.fichas = fichas;
+        this.margenes = margenes;
+    }
+
+    // ---------------------------------------------------------------- margen de TDEM (DEC-L128)
+
+    @GetMapping("/margenes")
+    public ApiResponse<MargenesVentaDto> margenes(@AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(margenes.listar(principal));
+    }
+
+    @PutMapping("/productos/{id}/margen")
+    public ApiResponse<MargenProductoDto> fijarMargen(@PathVariable UUID id, @Valid @RequestBody FijarMargenRequest request,
+                                                     @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(margenes.fijar(id, request.porcentaje(), request.base(), principal), "Margen guardado.");
+    }
+
+    @DeleteMapping("/productos/{id}/margen")
+    public ApiResponse<MargenProductoDto> quitarMargen(@PathVariable UUID id,
+                                                      @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(margenes.quitar(id, principal), "Margen quitado: el precio se registra a mano.");
     }
 
     // ---------------------------------------------------------------- precios y plazos (DEC-L035)

@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.103.0",
+    titulo: "Margen de ganancia de TDEM",
+    cambios: [
+      "En Catálogo › Márgenes, Logística y PyC fijan el porcentaje de ganancia de cada producto, sobre el precio de compra o sobre el de venta.",
+      "El precio de venta a GOYDEL y METRIN se calcula solo con el último costo de compra (sin IGV) y se actualiza cada vez que se aprueba una orden de compra.",
+      "La pantalla muestra el último costo, la utilidad bruta y el precio de venta de cada producto.",
+      "En Presupuestos, el solicitante y el aprobador ya no ven el precio de venta ni los montos: solo las cantidades.",
+    ],
+  },
+  {
     version: "0.102.1",
     titulo: "Documentos más fáciles de leer",
     cambios: ["Al ver un PDF, la hoja ocupa todo el ancho del panel en vez de quedar a un costado."],

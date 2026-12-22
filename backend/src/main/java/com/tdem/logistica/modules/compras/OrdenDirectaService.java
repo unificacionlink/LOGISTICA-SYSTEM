@@ -182,6 +182,8 @@ public class OrdenDirectaService {
         if (!saleAprobada) {
             ordenCompra.registrarAprobacionPendiente(orden.getOrderId());
             ordenCompra.avisarSiEspera(orden, null, principal.userId());
+        } else {
+            ordenCompra.alAprobarse(orden.getOrderId(), principal.userId());
         }
 
         // Como en la OC por cotizacion: el proveedor queda habilitado para esos productos.

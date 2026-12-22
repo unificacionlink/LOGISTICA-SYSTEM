@@ -17,7 +17,7 @@ Roles: `SOLICITANTE`, `LOGISTICA`, `APROBADOR`, `GERENCIA`, `PYC`, `ADMIN` (DEC-
 - `docs/01_GUIA_GENERAL.md` — qué es, roles.
 - `docs/02_GUIA_TECNICA.md` — stack, estructura, capas, migraciones, variables de entorno.
 - `docs/03_GUIA_OPERATIVA.md` — arranque local, usuarios de prueba, despliegue, BD propia en Supabase.
-- `docs/04_DECISIONES.md` — decisiones DEC-L001..L127 y pendientes de negocio PD-01..PD-16. **Toda decisión de arquitectura/negocio nueva se registra aquí (DEC-L0xx) y en `docs/CHANGELOG.md`** (versión semver, la más reciente arriba). **Cada versión nueva también se agrega arriba en `frontend/src/novedades.ts`** (mismo número, en lenguaje de usuario, sin términos técnicos): es lo que muestra el pie "vX · Novedades" al final de cada pantalla (sin fecha, fuera del menú) y la versión visible de la app (DEC-L040).
+- `docs/04_DECISIONES.md` — decisiones DEC-L001..L128 y pendientes de negocio PD-01..PD-16. **Toda decisión de arquitectura/negocio nueva se registra aquí (DEC-L0xx) y en `docs/CHANGELOG.md`** (versión semver, la más reciente arriba). **Cada versión nueva también se agrega arriba en `frontend/src/novedades.ts`** (mismo número, en lenguaje de usuario, sin términos técnicos): es lo que muestra el pie "vX · Novedades" al final de cada pantalla (sin fecha, fuera del menú) y la versión visible de la app (DEC-L040).
 - `docs/05_PLAN_PROVEEDORES.md` — plan y diagnóstico del Lote 19a (proveedores), con los indicadores pendientes de datos.
 - `docs/06_PLAN_MUDANZA_SUPABASE.md` — mudanza de RR-HH al proyecto propio (DEC-L072): bitácora del corte y retiro pendiente en RR-HH.
 - `db_design_reference/migrations/` — las 33 migraciones originales (diseño de referencia, con RLS). **No se aplican**: al construir un lote nuevo se traducen a un `V#__*.sql` de Flyway sin RLS.
@@ -83,6 +83,7 @@ Reglas clave:
 - **Nota de Inventario: picking → envío** (DEC-L093): el envío exige el picking y solo el enlace del ticket (`envio.ticket_url`); el embalaje ya no es un paso. Un consolidado en cotización se puede volver a pedir a otros proveedores (nunca dos veces al mismo).
 - **Nota de Inventario anulable** (DEC-L088): sin envío, LOGISTICA/ADMIN la anula con motivo; vuelve al stock (kardex `DEVOLUCION`) y a la reserva del REQ, y la nota y su salida quedan `ANULADA` en la lista. **Toda consulta nueva que sume lo despachado (`salida_item.qty`) debe excluir `salida.status = 'ANULADA'`.**
 - **Detalle del producto** (DEC-L124): marca, modelo, `cost_class`, `is_critical`, `catalog_status` y `serial_mode` (`NINGUNA`/`UNIDAD`/`RANGO`) se editan en la ficha (`FichaProductoService`, escribe con `DetalleProducto.guardar`). Los módulos siguen leyendo `producto.active`, que debe quedar = `catalog_status = 'ACTIVO'` (y `is_asset`/`serial_control` como espejo): quien cambie el estado escribe ambos (`DetalleProducto.guardar`). `producto_variante.legacy_code` = código del sistema anterior. Stock máximo en `stock_minimo.max_qty` (`StockService.fijarMinMax`). El catálogo es la fuente; la hoja de Logística ya no.
+- **Margen de TDEM** (DEC-L128, `maestro/MargenVentaService`): el precio de venta a GOYDEL y METRIN de un SKU con margen (`margen_producto`, % sobre compra o sobre venta) = último costo de OC aprobada sin IGV en PEN + margen; se recalcula al aprobarse una OC (`OrdenCompraService.alAprobarse`: una ruta nueva que apruebe una OC debe llamarlo) y no se escribe a mano. En Presupuestos el precio de venta y los montos son solo para PYC/GERENCIA/LOGISTICA/ADMIN (`PresupuestoService.vePrecios`).
 - **N° de serie** (`modules/series/`, DEC-L125): un producto con `serial_mode` ≠ `NINGUNA` entra con una serie por unidad (o el rango del–al del talonario en `RANGO`, cantidad = folios) y al salir se eligen series; lo previo sin serie = físico − series `EN_ALMACEN`. **Toda entrada o salida nueva de stock de un producto con serie pasa por `SerieService`** (entrada, despacho, anulación, devolución, baja) y no se puede bajar el físico por debajo de lo que tiene serie. Un rango se parte en filas hijas (`parent_serial_id` + `DIVISION`).
 - Las líneas de un REQ no tienen orden propio (`findByRequerimiento` sin ORDER BY): un test no debe suponer qué línea del mismo SKU reserva primero.
 - **Stock: un solo almacén central, el de TDEM, para las tres empresas** (DEC-L045). Para reservas, recepciones y despachos usar `AlmacenCentral` / `almacenRepository.findCentralDelGrupo()`, nunca el almacén de la empresa del documento. Inventario por Excel en `CargaStockService` (stock contado → ajustes `CARGA_STOCK`).
@@ -100,7 +101,7 @@ Reglas clave:
 
 ## Migraciones (Flyway, `backend/src/main/resources/db/migration/`)
 
-- Siguiente migración: `V70__descripcion.sql` (existen V1..V69).
+- Siguiente migración: `V71__descripcion.sql` (existen V1..V70).
 - Siempre usar el placeholder `${schema}.` — **nunca `public.`**. `beforeMigrate.sql` aborta si el esquema fuera `public`. Sin RLS.
 - Nada de FKs, vistas ni queries hacia otros esquemas: la integración con RRHH es solo por su API HTTP (DEC-L002/DEC-L016).
 - Hibernate está en `ddl-auto: validate`: toda columna nueva en una entidad requiere su migración.

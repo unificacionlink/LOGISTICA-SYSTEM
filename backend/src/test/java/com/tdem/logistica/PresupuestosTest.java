@@ -89,7 +89,14 @@ class PresupuestosTest {
 		assertThrows(ApiException.class, () -> service.guardarLineas(id, List.of(linea(ac1, 1, 0, 0, 0, 0, 0)), logistica));
 		b = service.guardarLineas(id, List.of(linea(ac1, 10, 0, 0, 0, 0, 5), linea(ac3, 0, 2, 0, 0, 0, 0)), solicitante);
 		assertEquals(2, b.lineas().size());
-		assertEquals(1, b.lineasSinPrecio());
+		// DEC-L128: el solicitante no ve precio de venta ni montos; PyC si.
+		assertEquals(0, b.lineasSinPrecio());
+		assertNull(b.total());
+		assertFalse(b.conPrecios());
+		assertTrue(b.lineas().stream().allMatch(l -> l.precio() == null && l.importe() == null));
+		assertTrue(service.catalogo(id, solicitante).stream().allMatch(p -> p.precio() == null));
+		assertEquals(1, service.obtener(id, pyc).lineasSinPrecio());
+		assertTrue(service.obtener(id, pyc).conPrecios());
 		assertTrue(b.permisos().emitir());
 		assertFalse(service.obtener(id, logistica).permisos().editar());
 
@@ -122,8 +129,10 @@ class PresupuestosTest {
 		b = service.decidir(id, "APROBADO", null, aprobador);
 		assertEquals("APROBADO", b.estado());
 		assertEquals(1, b.versionVigente());
-		assertEquals(0, new BigDecimal("345.00").compareTo(b.total()), "15 x 15 + 3 x 40");
-		assertTrue(b.lineas().stream().allMatch(LineaPresupuestoDto::precioCongelado));
+		assertNull(b.total(), "el aprobador decide por cantidades (DEC-L128)");
+		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, pyc).total()), "15 x 15 + 3 x 40");
+		assertTrue(service.obtener(id, pyc).lineas().stream().allMatch(LineaPresupuestoDto::precioCongelado));
+		assertNull(service.listar(null, null, null, aprobador).getFirst().total());
 		assertEquals("SIN_COMPRA", jdbc.queryForObject("""
 				select purchase_status from presupuesto_version_linea vl
 				join presupuesto_version v on v.budget_version_id = vl.budget_version_id
@@ -131,7 +140,7 @@ class PresupuestosTest {
 
 		// --- El precio congelado no cambia aunque cambie el de venta ---
 		jdbc.update("update precio_venta_producto set sale_price = 20 where company_id = ? and product_id = ?", tdem, ac1);
-		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, solicitante).total()));
+		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, pyc).total()));
 
 		// --- Revision (DEC-L122): solo el decisor la abre, observandolo con motivo ---
 		assertFalse(service.obtener(id, solicitante).permisos().modificar());
@@ -148,7 +157,8 @@ class PresupuestosTest {
 		assertFalse(service.obtener(id, pyc).permisos().editar());
 		// Sigue rigiendo la version 1 hasta aprobar la 2.
 		assertEquals(1, b.versionVigente());
-		assertEquals(0, new BigDecimal("420.00").compareTo(b.total()), "precio vigente 20 mientras se edita");
+		assertEquals(0, new BigDecimal("420.00").compareTo(service.obtener(id, gerencia).total()),
+				"precio vigente 20 mientras se edita");
 		service.emitir(id, solicitante);
 		assertEquals(2, service.decidir(id, "APROBADO", null, gerencia).versionVigente());
 

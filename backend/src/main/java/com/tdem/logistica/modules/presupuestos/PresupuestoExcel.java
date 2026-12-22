@@ -62,7 +62,11 @@ final class PresupuestoExcel {
             for (int m = 1; m <= 6; m++) {
                 columnas.add(MesesSemestre.nombre(d.semestre(), m));
             }
-            columnas.addAll(List.of("Total", "Por cubrir", "Precio de venta", "Importe"));
+            columnas.addAll(List.of("Total", "Por cubrir"));
+            // DEC-L128: el solicitante y el aprobador no ven el precio de venta.
+            if (d.conPrecios()) {
+                columnas.addAll(List.of("Precio de venta", "Importe"));
+            }
             int filaCabecera = meta.length + 1;
             Row cab = hoja.createRow(filaCabecera);
             for (int c = 0; c < columnas.size(); c++) {
@@ -85,21 +89,14 @@ final class PresupuestoExcel {
                 cantidad(row, c++, l.cantidad(), entero);
                 // DEC-L120: lo requerido que el stock inicial del proyecto no cubre.
                 cantidad(row, c++, l.cantidad().subtract(l.stockInicial()).max(BigDecimal.ZERO), entero);
-                monto(row, c++, l.precio(), numero);
-                monto(row, c++, l.importe(), numero);
+                if (d.conPrecios()) {
+                    monto(row, c++, l.precio(), numero);
+                    monto(row, c++, l.importe(), numero);
+                }
             }
             int ultimaLinea = hoja.getLastRowNum();
-
-            Row total = hoja.createRow(ultimaLinea + 1);
-            Cell rotulo = total.createCell(columnas.size() - 2);
-            rotulo.setCellValue("Total");
-            rotulo.setCellStyle(negrita);
-            Cell suma = total.createCell(columnas.size() - 1);
-            if (d.lineasSinPrecio() > 0 || d.total() == null) {
-                suma.setCellValue("INCOMPLETO");
-            } else {
-                suma.setCellValue(d.total().doubleValue());
-                suma.setCellStyle(numero);
+            if (d.conPrecios()) {
+                totalGeneral(hoja, ultimaLinea, columnas.size(), d, negrita, numero);
             }
 
             hoja.setAutoFilter(new CellRangeAddress(filaCabecera, Math.max(filaCabecera, ultimaLinea), 0,
@@ -113,6 +110,22 @@ final class PresupuestoExcel {
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Fila de total; sin precio en alguna linea queda INCOMPLETO (no equivale a cero). */
+    private static void totalGeneral(Sheet hoja, int ultimaLinea, int columnas, PresupuestoDetalleDto d,
+                                     CellStyle negrita, CellStyle numero) {
+        Row total = hoja.createRow(ultimaLinea + 1);
+        Cell rotulo = total.createCell(columnas - 2);
+        rotulo.setCellValue("Total");
+        rotulo.setCellStyle(negrita);
+        Cell suma = total.createCell(columnas - 1);
+        if (d.lineasSinPrecio() > 0 || d.total() == null) {
+            suma.setCellValue("INCOMPLETO");
+        } else {
+            suma.setCellValue(d.total().doubleValue());
+            suma.setCellStyle(numero);
         }
     }
 

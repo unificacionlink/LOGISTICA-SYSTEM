@@ -85,6 +85,7 @@ function fmtFechaHora(iso: string | null): string {
 const FilaBorrador = memo(function FilaBorrador({
   b,
   semestre,
+  conPrecios,
   onCambiar,
   onStock,
   onRepetir,
@@ -92,6 +93,7 @@ const FilaBorrador = memo(function FilaBorrador({
 }: {
   b: Borrador;
   semestre: number;
+  conPrecios: boolean;
   onCambiar: (productId: string, mes: number, valor: string) => void;
   onStock: (productId: string, valor: string) => void;
   onRepetir: (productId: string) => void;
@@ -146,12 +148,16 @@ const FilaBorrador = memo(function FilaBorrador({
       <td className="px-3 py-2 text-right tabular-nums text-slate-700">
         <PorCubrir requerido={total} stock={Number(b.stock) || 0} />
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-600">
-        {b.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(b.precio)}
-      </td>
-      <td className="px-4 py-2 text-right tabular-nums text-slate-700">
-        {b.precio == null ? "—" : soles.format(b.precio * total)}
-      </td>
+      {conPrecios && (
+        <>
+          <td className="px-3 py-2 text-right tabular-nums text-slate-600">
+            {b.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(b.precio)}
+          </td>
+          <td className="px-4 py-2 text-right tabular-nums text-slate-700">
+            {b.precio == null ? "—" : soles.format(b.precio * total)}
+          </td>
+        </>
+      )}
       <td className="px-2 py-2">
         <button
           type="button"
@@ -459,6 +465,7 @@ export default function PresupuestoDetalle() {
               )}
             </div>
           </div>
+          {d.conPrecios && (
           <div>
             <div className="rotulo">Total PEN neto</div>
             <div className="mt-1 text-sm font-medium tabular-nums text-slate-900">
@@ -468,6 +475,7 @@ export default function PresupuestoDetalle() {
               )}
             </div>
           </div>
+          )}
           {d.observaciones && (
             <div className="sm:col-span-4">
               <div className="rotulo">Observaciones</div>
@@ -508,7 +516,7 @@ export default function PresupuestoDetalle() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="rotulo">
               Partidas ({editando ? borrador.length : d.lineas.length})
-              {!editando && d.lineas.some((l) => l.precioCongelado) && " · precios congelados al aprobar"}
+              {!editando && d.conPrecios && d.lineas.some((l) => l.precioCongelado) && " · precios congelados al aprobar"}
             </div>
             {!editando && d.lineas.length > 0 && (
               <BotonDescarga tipo="excel" etiqueta="Excel" descargar={() => descargarPresupuestoExcel(d.id, d.codigo)} />
@@ -517,6 +525,7 @@ export default function PresupuestoDetalle() {
           {editando && (
             <div className="mt-3 max-w-xl">
               <BuscadorSku
+                conPrecios={d.conPrecios}
                 productos={catalogo}
                 excluir={excluir}
                 onSeleccionar={(p) =>
@@ -545,8 +554,8 @@ export default function PresupuestoDetalle() {
                   ))}
                   <th className="px-3 py-2.5 text-right">Requerido</th>
                   <th className="px-3 py-2.5 text-right">Por cubrir</th>
-                  <th className="px-3 py-2.5 text-right">Precio</th>
-                  <th className="px-4 py-2.5 text-right">Importe</th>
+                  {d.conPrecios && <th className="px-3 py-2.5 text-right">Precio</th>}
+                  {d.conPrecios && <th className="px-4 py-2.5 text-right">Importe</th>}
                   {editando && <th className="px-2 py-2.5" />}
                 </tr>
               </thead>
@@ -557,6 +566,7 @@ export default function PresupuestoDetalle() {
                         key={b.productId}
                         b={b}
                         semestre={d.semestre}
+                        conPrecios={d.conPrecios}
                         onCambiar={cambiarCantidad}
                         onStock={cambiarStock}
                         onRepetir={repetirMeses}
@@ -583,12 +593,16 @@ export default function PresupuestoDetalle() {
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">
                           <PorCubrir requerido={Number(l.cantidad)} stock={Number(l.stockInicial)} />
                         </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
-                          {l.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(l.precio)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
-                          {l.importe == null ? "—" : soles.format(l.importe)}
-                        </td>
+                        {d.conPrecios && (
+                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
+                            {l.precio == null ? <span className="text-xs text-amber-600">Sin precio</span> : soles.format(l.precio)}
+                          </td>
+                        )}
+                        {d.conPrecios && (
+                          <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
+                            {l.importe == null ? "—" : soles.format(l.importe)}
+                          </td>
+                        )}
                       </tr>
                     ))}
               </tbody>
