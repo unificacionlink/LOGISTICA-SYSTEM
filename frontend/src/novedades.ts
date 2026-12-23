@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.106.0",
+    titulo: "Buscar datos desde cualquier pantalla",
+    cambios: [
+      "La búsqueda rápida (Ctrl+K o el buscador del menú) ahora encuentra requerimientos, presupuestos, órdenes de compra, notas de inventario, proveedores y productos por su código, nombre, CECO, solicitante o RUC.",
+      "Cada usuario encuentra solo lo que puede abrir según su rol, y al elegir un resultado se abre su detalle.",
+    ],
+  },
+  {
     version: "0.105.0",
     titulo: "Precios de la última compra",
     cambios: [

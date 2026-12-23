@@ -5,6 +5,23 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L131 — La búsqueda rápida (Ctrl+K) encuentra datos según el rol (2026-12-23, v0.106.0).**
+  Antes solo llevaba a pantallas y acciones; los datos se buscaban dentro de cada módulo.
+  - **`GET /api/busqueda?q=`** (`modules/busqueda/BusquedaService`): desde 2 letras, una sola consulta SQL
+    (`union all`, 6 por tipo) sobre requerimientos (código, empresa, CECO, solicitante), presupuestos (código, CECO),
+    órdenes de compra (código, proveedor, RUC), notas de inventario (código, REQ, CECO), proveedores (razón social,
+    nombre comercial, RUC) y productos activos (SKU, nombre, marca, modelo, código anterior). Cada palabra debe estar,
+    sin tildes ni mayúsculas; los comodines de LIKE se buscan como texto.
+  - **Cada tipo copia la regla de visibilidad de su pantalla**, porque no hay otro filtro: REQ como
+    `RequerimientoService.exigirLectura` (y el borrador solo su dueño, como la bandeja), presupuestos como
+    `PresupuestoService.puedeVer`, OC para `esDecisorDeOrden` (GERENCIA, LOGISTICA, PYC, ADMIN), notas y proveedores
+    para LOGISTICA/ADMIN, productos para quien abre el catálogo (LOGISTICA, ADMIN, PYC, GERENCIA). Al cambiar la regla
+    de una pantalla, cambiarla aquí también.
+  - **Abre el detalle:** `/requerimientos?req=`, `/presupuestos/:id`, `/compras/ordenes/:id`, `/almacen/notas/:id`,
+    `/proveedores/:id` y el catálogo filtrado por el SKU (`/catalogo?q=`). Caja chica queda fuera: no tiene pantalla de detalle.
+  - En la ventana, las pantallas y acciones van primero (llegan al instante) y los datos se suman debajo, agrupados por
+    tipo con su estado.
+
 - **DEC-L130 — Precio de la última compra de la hoja de Logística como costo de referencia (2026-12-23, v0.105.0).**
   Logística agregó a la hoja «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (pestaña CATÁLOGO DE ÍTEMS) la
   columna «PRECIO UNITARIO ÚLTIMA COMPRA (SIN IGV)», una por fila proveedor × ítem, sin fecha de compra.

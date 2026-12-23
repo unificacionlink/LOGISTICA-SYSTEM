@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.106.0 — 2026-12-23
+
+La búsqueda rápida encuentra datos según el rol (DEC-L131).
+
+- `modules/busqueda`: `GET /api/busqueda?q=` (`BusquedaService`, `ResultadoBusquedaDto`), una consulta SQL con un bloque por tipo según el rol: requerimientos, presupuestos, órdenes de compra, notas de inventario, proveedores y productos.
+- `BusquedaRapida`: desde 2 letras pide datos con una pausa de 250 ms, descarta respuestas viejas, muestra esqueletos mientras llegan y agrupa por tipo con su estado; abre el detalle de cada uno.
+- Catálogo: `?q=` llena el buscador (lo usa el resultado de producto).
+- Test: `BusquedaTest` (solicitante, aprobador suplente, Logística y ADMIN; tildes, varias palabras y comodines).
+
 ## 0.105.0 — 2026-12-23
 
 Precio de la última compra de la hoja de Logística como costo de referencia (DEC-L130).

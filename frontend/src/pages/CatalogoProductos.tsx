@@ -133,6 +133,13 @@ export default function CatalogoProductos() {
   // Maestro (DEC-L025): alta de SKU y bandeja de solicitudes, en su propia pestana.
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab");
+  // DEC-L131: la busqueda rapida abre el catalogo filtrado por el SKU (?q=).
+  const qUrl = params.get("q");
+  const [qAplicado, setQAplicado] = useState<string | null>(null);
+  if (qUrl !== qAplicado) {
+    setQAplicado(qUrl);
+    if (qUrl !== null) setQuery(qUrl);
+  }
   const pestana =
     tab === "solicitudes" && puedeEditarImagenes
       ? "solicitudes"
