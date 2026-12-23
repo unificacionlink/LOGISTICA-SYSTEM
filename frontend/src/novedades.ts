@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.107.0",
+    titulo: "Total estimado del presupuesto",
+    cambios: [
+      "Solicitantes y aprobadores ven el total estimado del presupuesto ya emitido, sin IGV y redondeado a S/ 100, cuando tiene varios productos.",
+      "Si algún producto aún no tiene precio, se indica cuántos faltan en el total.",
+      "El PDF del requerimiento ya no muestra el valor unitario de cada producto.",
+      "El seguimiento y el tablero de inicio ya no muestran montos de productos a solicitantes ni aprobadores.",
+    ],
+  },
+  {
     version: "0.106.0",
     titulo: "Buscar datos desde cualquier pantalla",
     cambios: [

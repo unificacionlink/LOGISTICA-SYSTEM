@@ -1,6 +1,7 @@
 package com.tdem.logistica.modules.presupuestos;
 
 import com.tdem.logistica.common.ApiException;
+import com.tdem.logistica.common.PreciosReservados;
 import com.tdem.logistica.common.AppConstants.Roles;
 import com.tdem.logistica.common.Auditoria;
 import com.tdem.logistica.modules.presupuestos.dto.*;
@@ -211,7 +212,7 @@ public class PresupuestoService {
         UUID yo = principal.userId();
         StringBuilder sql = new StringBuilder("select " + CTX_COLUMNAS + """
                 , e.code, c.code, c.name, pp.year, pp.semester, us.display_name, ua.display_name,
-                  t.total, coalesce(t.sin_precio, 0), b.updated_at
+                  t.total, coalesce(t.sin_precio, 0), b.updated_at, coalesce(t.con_valor, 0), t.mayor
                 """ + CTX_FROM + """
 
                 join empresa e on e.company_id = c.company_id
@@ -221,7 +222,11 @@ public class PresupuestoService {
                   select sum((l.qty_m1 + l.qty_m2 + l.qty_m3 + l.qty_m4 + l.qty_m5 + l.qty_m6) * coalesce(""" + PRECIO + """
                 , 0)) as total,
                          count(*) filter (where """ + PRECIO + """
-                 is null) as sin_precio
+                 is null) as sin_precio,
+                         count(*) filter (where (l.qty_m1 + l.qty_m2 + l.qty_m3 + l.qty_m4 + l.qty_m5 + l.qty_m6) * """ + PRECIO + """
+                 > 0) as con_valor,
+                         max((l.qty_m1 + l.qty_m2 + l.qty_m3 + l.qty_m4 + l.qty_m5 + l.qty_m6) * """ + PRECIO + """
+                ) as mayor
                   from presupuesto_linea l
                 """ + JOIN_PRECIOS + """
 
@@ -251,7 +256,10 @@ public class PresupuestoService {
             Timestamp actualizado = rs.getTimestamp(22);
             return new PresupuestoResumenDto(c.id(), c.codigo(), rs.getString(13), rs.getString(14), rs.getString(15),
                     rs.getInt(16), rs.getInt(17), c.estado(), rs.getString(18), rs.getString(19),
-                    conPrecios ? rs.getBigDecimal(20) : null, conPrecios ? rs.getInt(21) : 0, EMITIDO.equals(c.estado()) && esDecisor(c, principal),
+                    conPrecios ? rs.getBigDecimal(20)
+                            : PreciosReservados.totalProtegido(rs.getBigDecimal(20), rs.getInt(23), rs.getBigDecimal(24),
+                                    enviado(c.estado())),
+                    rs.getInt(21), EMITIDO.equals(c.estado()) && esDecisor(c, principal),
                     actualizado != null ? actualizado.toInstant() : null);
         }, args.toArray());
         // Lo que me toca decidir va primero.
@@ -283,10 +291,15 @@ public class PresupuestoService {
         Object[] h = cab.get(0);
         Ctx c = (Ctx) h[0];
         boolean conPrecios = vePrecios(principal);
-        List<LineaPresupuestoDto> lineas = lineas(id, conPrecios);
-        BigDecimal total = lineas.stream().map(LineaPresupuestoDto::importe).filter(Objects::nonNull)
+        List<LineaPresupuestoDto> conVenta = lineas(id);
+        BigDecimal total = conVenta.stream().map(LineaPresupuestoDto::importe).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        int sinPrecio = (int) lineas.stream().filter(l -> l.precio() == null).count();
+        BigDecimal totalVisible = conVenta.isEmpty() ? null : conPrecios ? total
+                : PreciosReservados.totalProtegido(conVenta.stream().map(LineaPresupuestoDto::importe).toList(),
+                        enviado(c.estado()));
+        int sinPrecio = (int) conVenta.stream().filter(l -> l.precio() == null).count();
+        List<LineaPresupuestoDto> lineas = conPrecios ? conVenta
+                : conVenta.stream().map(LineaPresupuestoDto::sinPrecios).toList();
         List<HistorialPresupuestoDto> historial = jdbc.query("""
                 select lc.accion, u.display_name, lc.created_at, lc.despues ->> 'motivo'
                 from log_cambios lc left join usuario u on u.user_id = lc.usuario_id
@@ -303,14 +316,14 @@ public class PresupuestoService {
         return new PresupuestoDetalleDto(c.id(), c.codigo(), c.periodId(), (String) h[1], (String) h[2], (String) h[3],
                 (Integer) h[4], (Integer) h[5], c.cerrado(), c.estado(), c.requesterId(), (String) h[6],
                 (String) h[7], (String) h[8], (String) h[9], (Instant) h[10], (Integer) h[11], (Instant) h[12],
-                (String) h[13], lineas, lineas.isEmpty() || !conPrecios ? null : total, conPrecios ? sinPrecio : 0,
+                (String) h[13], lineas, totalVisible, sinPrecio,
                 permisos(c, principal, lineas.size()), historial, (Boolean) h[14],
                 principal.tieneAlgunRol(Roles.PYC, Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN)
                         ? control.excepciones(c.periodId()) : List.of(),
                 requerimientos, conPrecios);
     }
 
-    private List<LineaPresupuestoDto> lineas(UUID budgetId, boolean conPrecios) {
+    private List<LineaPresupuestoDto> lineas(UUID budgetId) {
         return jdbc.query("""
                 select l.product_id, p.sku_base, p.name, f.name, u.code,
                        l.qty_m1, l.qty_m2, l.qty_m3, l.qty_m4, l.qty_m5, l.qty_m6,
@@ -334,11 +347,11 @@ public class PresupuestoService {
                 meses.add(q);
                 cantidad = cantidad.add(q);
             }
-            BigDecimal precio = conPrecios ? rs.getBigDecimal(12) : null;
+            BigDecimal precio = rs.getBigDecimal(12);
             return new LineaPresupuestoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5), meses, cantidad, precio,
                     precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP),
-                    conPrecios && rs.getBoolean(13),
+                    rs.getBoolean(13),
                     rs.getBigDecimal(14));
         }, budgetId);
     }
@@ -872,11 +885,16 @@ public class PresupuestoService {
     }
 
     /**
-     * Precio de venta y montos del presupuesto: solo PYC, GERENCIA, LOGISTICA y ADMIN.
-     * El SOLICITANTE y el APROBADOR programan y deciden por cantidades (DEC-L128).
+     * Precio de venta y montos por partida: solo PYC, GERENCIA, LOGISTICA y ADMIN (DEC-L128).
+     * El SOLICITANTE y el APROBADOR ven a lo mas un total estimado (DEC-L132, {@link PreciosReservados}).
      */
     static boolean vePrecios(UsuarioPrincipal p) {
-        return p.tieneAlgunRol(Roles.PYC, Roles.GERENCIA, Roles.LOGISTICA, Roles.ADMIN);
+        return PreciosReservados.ve(p);
+    }
+
+    /** Emitido o aprobado: las cantidades ya no se editan. */
+    private static boolean enviado(String estado) {
+        return EMITIDO.equals(estado) || APROBADO.equals(estado);
     }
 
     private static boolean veTodo(UsuarioPrincipal p) {

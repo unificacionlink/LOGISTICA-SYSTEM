@@ -106,7 +106,9 @@ class ControlPresupuestalTest {
 		RequerimientoDto r4 = enviar(ceco, Map.of("AC01001", 13), null, solicitante);
 		ControlPresupuestalDto c4 = requerimientos.obtener(r4.id(), solicitante).controlPresupuestal();
 		assertEquals("CUBIERTO", c4.estado());
-		assertEquals(0, new BigDecimal("195.00").compareTo(c4.monto()), "13 x 15");
+		assertNull(c4.monto(), "el solicitante no ve el monto: daria el precio (DEC-L132)");
+		assertEquals(0, new BigDecimal("195.00").compareTo(requerimientos.obtener(r4.id(),
+				principal("logistica@logistica.test", "LOGISTICA")).controlPresupuestal().monto()), "13 x 15");
 		assertEquals(b.codigo(), c4.presupuestoCodigo());
 
 		// --- Exceso y SKU no presupuestado en el mismo envio ---

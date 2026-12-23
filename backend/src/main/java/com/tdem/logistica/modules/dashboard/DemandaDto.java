@@ -22,6 +22,11 @@ public record DemandaDto(
         long totalDetalle,
         List<Linea> detalle) {
 
+    DemandaDto sinValores() {
+        return new DemandaDto(requerimientos, lineas, skus, familias, porFamilia, porMes, productos, porEstado,
+                abc == null ? null : abc.sinValores(), totalDetalle, detalle);
+    }
+
     /** Barra: etiqueta, lineas de requerimiento y unidades pedidas. */
     public record Grupo(String clave, long lineas, BigDecimal unidades) {
     }
@@ -35,6 +40,13 @@ public record DemandaDto(
      * C = el resto. sinCosto = productos despachados que nunca se compraron en soles.
      */
     public record Abc(BigDecimal total, List<Clase> clases, List<ProductoAbc> productos, long sinCosto) {
+
+        /** Solo la clase de cada producto: valor y participacion darian su costo (DEC-L132). */
+        Abc sinValores() {
+            return new Abc(null, clases.stream().map(c -> new Clase(c.clase(), c.productos(), null)).toList(),
+                    productos.stream().map(p -> new ProductoAbc(p.sku(), p.nombre(), p.unidades(), null, null,
+                            p.clase())).toList(), sinCosto);
+        }
     }
 
     public record Clase(String clase, long productos, BigDecimal valor) {

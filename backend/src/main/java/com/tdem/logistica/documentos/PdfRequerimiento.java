@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * F-LOG-02 v3 "Atencion de requerimiento" (DEC-L105), igual al formato del sistema
  * de gestion que se presenta en auditoria: datos del solicitante, detalle del
- * producto con su valor unitario (precio de venta interno, sin IGV), detalle del
+ * producto sin su valor unitario (DEC-L132: solo el total sin IGV), detalle del
  * pedido y especificaciones adicionales, con la nota final del formato.
  */
 final class PdfRequerimiento extends HojaPdf {
@@ -37,7 +37,7 @@ final class PdfRequerimiento extends HojaPdf {
             List<String> especificaciones) {
     }
 
-    record Linea(String codigo, String descripcion, String cantidad, String unidad, String valorUnitario) {
+    record Linea(String codigo, String descripcion, String cantidad, String unidad) {
     }
 
     static final String CODIGO_FORMATO = "F-LOG-02";
@@ -52,8 +52,8 @@ final class PdfRequerimiento extends HojaPdf {
     private static final Color AZUL = new Color(68, 114, 196);
     private static final float T = 7f;
     private static final float LINEA = 8.5f;
-    /** CODIGO, DESCRIPCION, CANTIDAD, UNIDAD, VALOR UNITARIO. */
-    private static final float[] COLS = {80f, W - 80f - 75f - 75f - 80f, 75f, 75f, 80f};
+    /** CODIGO, DESCRIPCION, CANTIDAD, UNIDAD. */
+    private static final float[] COLS = {80f, W - 80f - 75f - 75f, 75f, 75f};
 
     private final PDFont negritaCursiva = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD_OBLIQUE);
     private final Datos d;
@@ -116,21 +116,21 @@ final class PdfRequerimiento extends HojaPdf {
     private void detalleProducto() {
         titulo("DETALLE DEL PRODUCTO", NEGRO);
         encabezadoProductos();
-        boolean[] etiquetas = {false, false, false, false, false};
+        boolean[] etiquetas = {false, false, false, false};
         for (Linea l : d.lineas()) {
-            if (y - alto(COLS, l.codigo(), l.descripcion(), l.cantidad(), l.unidad(), l.valorUnitario()) < Y_MIN) {
+            if (y - alto(COLS, l.codigo(), l.descripcion(), l.cantidad(), l.unidad()) < Y_MIN) {
                 nuevaPagina();
                 encabezadoProductos();
             }
-            fila(COLS, etiquetas, l.codigo(), l.descripcion(), l.cantidad(), l.unidad(), l.valorUnitario());
+            fila(COLS, etiquetas, l.codigo(), l.descripcion(), l.cantidad(), l.unidad());
         }
         y -= 16f;
     }
 
     private void encabezadoProductos() {
-        boolean[] etiquetas = {true, true, true, true, true};
+        boolean[] etiquetas = {true, true, true, true};
         fila(COLS, etiquetas, "CÓDIGO DEL PRODUCTO", "DESCRIPCIÓN DEL PRODUCTO", "CANTIDAD SOLICITADA",
-                "UNIDAD DE MEDIDA", "VALOR UNITARIO");
+                "UNIDAD DE MEDIDA");
     }
 
     private void detallePedido() {

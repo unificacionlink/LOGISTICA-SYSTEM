@@ -13,4 +13,10 @@ import java.util.UUID;
 public record LineaPresupuestoDto(UUID productId, String sku, String nombre, String familia, String unidad,
                                   List<BigDecimal> meses, BigDecimal cantidad, BigDecimal precio,
                                   BigDecimal importe, boolean precioCongelado, BigDecimal stockInicial) {
+
+    /** La misma partida sin precio de venta ni importe, para quien no los ve (DEC-L128). */
+    public LineaPresupuestoDto sinPrecios() {
+        return new LineaPresupuestoDto(productId, sku, nombre, familia, unidad, meses, cantidad, null, null, false,
+                stockInicial);
+    }
 }

@@ -1,5 +1,6 @@
 package com.tdem.logistica.documentos;
 
+import com.tdem.logistica.common.PreciosReservados;
 import com.tdem.logistica.config.UrlPublica;
 import com.tdem.logistica.entity.Empresa;
 import com.tdem.logistica.modules.compras.VerificacionOcService;
@@ -87,14 +88,14 @@ public class DocumentosService {
     /** F-LOG-02 v3 (DEC-L105); obtener valida antes quien puede ver el REQ. */
     public Pdf requerimiento(UUID id, UsuarioPrincipal principal) {
         var d = requerimientoService.obtener(id, principal);
-        return new Pdf(d.requerimiento().code() + ".pdf", PdfRequerimiento.generar(datosRequerimiento(d)));
+        return new Pdf(d.requerimiento().code() + ".pdf", PdfRequerimiento.generar(datosRequerimiento(d, PreciosReservados.ve(principal))));
     }
 
     private record ExtrasReq(String telefono, String aprobador, java.time.OffsetDateTime aprobadoEn, String direccion,
                              String modalidad) {
     }
 
-    private PdfRequerimiento.Datos datosRequerimiento(RequerimientoDetalleDto d) {
+    private PdfRequerimiento.Datos datosRequerimiento(RequerimientoDetalleDto d, boolean conPrecios) {
         RequerimientoDto r = d.requerimiento();
         Empresa e = empresaRepository.findByCode(r.empresaCode()).orElseThrow();
         ExtrasReq x = jdbc.queryForObject("""
@@ -115,7 +116,7 @@ public class DocumentosService {
                 (rs, n) -> new ExtrasReq(rs.getString(1), rs.getString(2),
                         rs.getObject(3, java.time.OffsetDateTime.class), rs.getString(4), rs.getString(5)),
                 r.id());
-        // Valor unitario: el congelado al enviar; un borrador muestra el precio vigente.
+        // Para el total (el valor por producto no se imprime, DEC-L132): el congelado al enviar; en borrador, el vigente.
         java.util.Map<UUID, java.math.BigDecimal> valores = new java.util.HashMap<>();
         jdbc.query("""
                 select i.request_item_id, coalesce(i.unit_value_snapshot, p.sale_price)
@@ -128,6 +129,7 @@ public class DocumentosService {
 
         java.math.BigDecimal total = java.math.BigDecimal.ZERO;
         boolean conValor = false;
+        java.util.Map<String, java.math.BigDecimal> importes = new java.util.HashMap<>();
         List<PdfRequerimiento.Linea> lineas = new ArrayList<>();
         // Solo lo que escribio el solicitante (DEC-L115): el proposito, la fecha requerida
         // y las notas que pone el sistema alteran el formato que se presenta en auditoria.
@@ -143,9 +145,9 @@ public class DocumentosService {
             if (valor != null) {
                 conValor = true;
                 total = total.add(valor.multiply(i.cantidad()));
+                importes.merge(i.skuBase(), valor.multiply(i.cantidad()), java.math.BigDecimal::add);
             }
-            lineas.add(new PdfRequerimiento.Linea(codigo, descripcion, cantidad(i.cantidad()), i.unidadMedida(),
-                    valor == null ? "" : cantidad(valor)));
+            lineas.add(new PdfRequerimiento.Linea(codigo, descripcion, cantidad(i.cantidad()), i.unidadMedida()));
             String nota = String.join(" / ", java.util.stream.Stream.of(i.requisitoTecnico(), i.observacion())
                     .filter(t -> t != null && !t.isBlank() && !MaestroService.esNotaDeAlta(t))
                     .map(String::trim).toList());
@@ -153,12 +155,16 @@ public class DocumentosService {
                 especificaciones.add(codigo + ": " + nota);
             }
         }
+        // DEC-L132: quien no ve precios recibe el total protegido, o ninguno si con el se despeja un precio.
+        java.math.BigDecimal totalVisible = conPrecios ? (conValor ? total : null)
+                : PreciosReservados.totalProtegido(importes.values(),
+                        !java.util.Set.of("BORRADOR", "OBSERVADO").contains(r.status()));
         return new PdfRequerimiento.Datos(nombreCorto(e.getCode()), logo(e), r.code(), r.requesterNombre(),
                 x.telefono(), x.aprobador(), x.direccion(), r.cecoNombre(),
                 SlaAtencion.etiqueta(r.priority()).toUpperCase(java.util.Locale.ROOT),
                 fecha(r.submittedAt() != null ? r.submittedAt() : r.createdAt()),
                 Etiquetas.legible(r.status()).toUpperCase(java.util.Locale.ROOT),
-                fecha(x.aprobadoEn()), lineas, conValor ? cantidad(total) : "",
+                fecha(x.aprobadoEn()), lineas, totalVisible == null ? "" : cantidad(totalVisible),
                 String.valueOf(lineas.size()), Etiquetas.modalidad(x.modalidad()), especificaciones);
     }
 

@@ -9,4 +9,10 @@ import java.util.UUID;
 public record ControlPresupuestalDto(String estado, String periodo, UUID presupuestoId, String presupuestoCodigo,
                                      BigDecimal monto, String justificacion, List<DesviacionDto> desviaciones,
                                      String verificadoPor, Instant fecha) {
+
+    /** Sin el monto, para quien no ve precios (DEC-L132). */
+    public ControlPresupuestalDto sinMonto() {
+        return new ControlPresupuestalDto(estado, periodo, presupuestoId, presupuestoCodigo, null, justificacion,
+                desviaciones, verificadoPor, fecha);
+    }
 }

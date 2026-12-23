@@ -1382,7 +1382,8 @@ export interface Tracking {
   cecoCodigo: string;
   entregaProgramada: string | null;
   direccionEnvio: string | null;
-  valorPedido: number;
+  /** null para quien no ve precios (DEC-L132). */
+  valorPedido: number | null;
   unidadesSolicitadas: number;
   unidadesEntregadas: number;
   porcentajeAtencion: number;
@@ -1456,10 +1457,11 @@ export interface DemandaDashboard {
   porMes: GrupoDemanda[];
   productos: { sku: string; nombre: string; lineas: number; unidades: number }[];
   porEstado: GrupoDemanda[];
+  /** DEC-L132: total, valor y pct van en null para quien no ve precios (aprobador). */
   abc: {
-    total: number;
-    clases: { clase: ClaseAbc; productos: number; valor: number }[];
-    productos: { sku: string; nombre: string; unidades: number; valor: number; pct: number; clase: ClaseAbc }[];
+    total: number | null;
+    clases: { clase: ClaseAbc; productos: number; valor: number | null }[];
+    productos: { sku: string; nombre: string; unidades: number; valor: number | null; pct: number | null; clase: ClaseAbc }[];
     sinCosto: number;
   };
   totalDetalle: number;
@@ -1869,7 +1871,7 @@ export interface PresupuestoDetalle {
   excepciones: ExcepcionPresupuestal[];
   /** REQ en borrador generados al aprobar, uno por mes (DEC-L049). */
   requerimientos: { id: string; codigo: string; mes: number; estado: EstadoRequerimiento; items: number }[];
-  /** DEC-L128: false = sin precio de venta ni montos (solicitante y aprobador). */
+  /** DEC-L128: false = sin precios por partida y con el total redondeado (solicitante y aprobador, DEC-L132). */
   conPrecios: boolean;
 }
 

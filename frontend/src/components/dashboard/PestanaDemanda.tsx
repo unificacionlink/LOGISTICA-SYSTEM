@@ -29,22 +29,26 @@ function MatrizAbc({ abc }: { abc: DemandaDashboard["abc"] }) {
       </Vacio>
     );
   }
+  const { total } = abc;
   return (
     <div className="flex flex-col gap-5">
       {/* Participacion de cada clase en el valor: una barra apilada con 2px de separacion. */}
       <div>
+        {total != null && (
         <div className="flex h-3.5 gap-0.5" role="img" aria-label="Participación de cada clase en el valor despachado">
           {abc.clases
+            .map((c) => ({ clase: c.clase, valor: c.valor ?? 0 }))
             .filter((c) => c.valor > 0)
             .map((c, i, todas) => (
               <span
                 key={c.clase}
                 className={`${TONO_CLASE[c.clase]} ${i === 0 ? "rounded-l-[4px]" : ""} ${i === todas.length - 1 ? "rounded-r-[4px]" : ""}`}
-                style={{ width: `${(c.valor / abc.total) * 100}%` }}
+                style={{ width: `${(c.valor / total) * 100}%` }}
                 title={`Clase ${c.clase}: ${fmtMonto("PEN", c.valor)}`}
               />
             ))}
         </div>
+        )}
         <ul className="mt-3 grid grid-cols-3 gap-3">
           {abc.clases.map((c) => (
             <li key={c.clase} className="min-w-0">
@@ -55,7 +59,9 @@ function MatrizAbc({ abc }: { abc: DemandaDashboard["abc"] }) {
               <span className="block text-xs text-slate-500">
                 {c.productos} producto(s) · {REGLA_CLASE[c.clase]}
               </span>
-              <span className="block text-sm tabular-nums text-slate-800">{fmtMonto("PEN", c.valor)}</span>
+              {c.valor != null && (
+                <span className="block text-sm tabular-nums text-slate-800">{fmtMonto("PEN", c.valor)}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -66,8 +72,8 @@ function MatrizAbc({ abc }: { abc: DemandaDashboard["abc"] }) {
           <tr className="cabecera-tabla bg-transparent">
             <th className="px-1 pb-2">Producto</th>
             <th className="px-2 pb-2 text-right">Unidades</th>
-            <th className="px-2 pb-2 text-right">Valor</th>
-            <th className="px-2 pb-2 text-right">%</th>
+            {total != null && <th className="px-2 pb-2 text-right">Valor</th>}
+            {total != null && <th className="px-2 pb-2 text-right">%</th>}
             <th className="px-1 pb-2 text-center">Clase</th>
           </tr>
         </thead>
@@ -79,8 +85,10 @@ function MatrizAbc({ abc }: { abc: DemandaDashboard["abc"] }) {
                 <span className="text-slate-800">{p.nombre}</span>
               </td>
               <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtCantidad(p.unidades)}</td>
-              <td className="px-2 py-2 text-right tabular-nums text-slate-800">{fmtMonto("PEN", p.valor)}</td>
-              <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtNum(p.pct)}</td>
+              {p.valor != null && (
+                <td className="px-2 py-2 text-right tabular-nums text-slate-800">{fmtMonto("PEN", p.valor)}</td>
+              )}
+              {p.pct != null && <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtNum(p.pct)}</td>}
               <td className="px-1 py-2 text-center text-xs font-semibold text-slate-800">{p.clase}</td>
             </tr>
           ))}

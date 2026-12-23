@@ -465,9 +465,8 @@ export default function PresupuestoDetalle() {
               )}
             </div>
           </div>
-          {d.conPrecios && (
           <div>
-            <div className="rotulo">Total PEN neto</div>
+            <div className="rotulo">{d.conPrecios ? "Total PEN neto" : "Total estimado sin IGV"}</div>
             <div className="mt-1 text-sm font-medium tabular-nums text-slate-900">
               {d.total == null ? "—" : soles.format(d.total)}
               {d.lineasSinPrecio > 0 && (
@@ -475,7 +474,6 @@ export default function PresupuestoDetalle() {
               )}
             </div>
           </div>
-          )}
           {d.observaciones && (
             <div className="sm:col-span-4">
               <div className="rotulo">Observaciones</div>

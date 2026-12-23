@@ -5,6 +5,19 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L132 — Los precios no se muestran ni se pueden deducir para solicitante y aprobador (2026-12-23, v0.107.0).**
+  Los usuarios pedían el precio unitario para presupuestar mejor; Gerencia no quiere que se conozca. Cambia en parte DEC-L128.
+  - **Quién ve precios:** PYC, GERENCIA, LOGISTICA y ADMIN (`common/PreciosReservados.ve`).
+  - **Total protegido** (`PreciosReservados.totalProtegido`), lo único que ven los demás en Presupuestos y en el PDF del REQ:
+    redondeado hacia arriba a S/ 100 y solo si el documento ya se envió (sin poder cambiar cantidades), tiene 5 productos
+    con precio o más y ninguno pesa más de la mitad. Si no, no hay total: con un borrador, probar cantidades daría el precio;
+    con pocos productos, una división también.
+  - **PDF del requerimiento (F-LOG-02):** sin «Valor unitario» para todos los roles; el total exacto, solo para quien ve precios
+    (también la copia del repositorio). El valor se sigue congelando al enviar (`unit_value_snapshot`).
+  - **También sin montos:** Tracking (pantalla, PDF y Excel), control presupuestal del REQ y la matriz ABC de Demanda (el
+    aprobador ve la clase, no el valor). La pestaña Gasto sigue visible para el aprobador (DEC-L083): totales de OC, sin productos.
+  - Todo dato nuevo con precio o importe que llegue a un solicitante o aprobador debe pasar por `PreciosReservados`.
+
 - **DEC-L131 — La búsqueda rápida (Ctrl+K) encuentra datos según el rol (2026-12-23, v0.106.0).**
   Antes solo llevaba a pantallas y acciones; los datos se buscaban dentro de cada módulo.
   - **`GET /api/busqueda?q=`** (`modules/busqueda/BusquedaService`): desde 2 letras, una sola consulta SQL

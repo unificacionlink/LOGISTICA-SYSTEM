@@ -1,6 +1,8 @@
 package com.tdem.logistica.modules.requerimientos;
 
 import com.tdem.logistica.common.ApiException;
+import com.tdem.logistica.common.PreciosReservados;
+import com.tdem.logistica.modules.presupuestos.dto.ControlPresupuestalDto;
 import com.tdem.logistica.common.Auditoria;
 import com.tdem.logistica.common.AppConstants.EntidadAprobacion;
 import com.tdem.logistica.common.AppConstants.EstadoAprobacion;
@@ -207,8 +209,12 @@ public class RequerimientoService {
                             a.getDecidedAt()))
                     .orElse(null);
         }
+        ControlPresupuestalDto control = controlPresupuestal.ultimo(id);
+        if (control != null && !PreciosReservados.ve(principal)) {
+            control = control.sinMonto();
+        }
         return new RequerimientoDetalleDto(RequerimientoMapper.toDto(r), items, pendingApprovalId, observacion,
-                controlPresupuestal.ultimo(id), solicitudesAlta.deRequerimiento(id));
+                control, solicitudesAlta.deRequerimiento(id));
     }
 
     public CatalogoFormularioDto obtenerDatosFormulario(UsuarioPrincipal principal) {

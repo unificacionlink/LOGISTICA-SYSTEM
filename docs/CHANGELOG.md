@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.107.0 — 2026-12-23
+
+Total estimado del presupuesto para solicitante y aprobador (DEC-L132).
+
+- `common/PreciosReservados`: quién ve precios y el total protegido (documento enviado, 5+ productos con precio, ninguno sobre el 50 %, redondeado a S/ 100; si no, null). Lo usan el listado y el detalle de presupuestos y el PDF del REQ; las partidas siguen sin precio ni importe (`LineaPresupuestoDto.sinPrecios`).
+- `Presupuestos` y `PresupuestoDetalle`: «Total estimado» para esos roles. El Excel y el cumplimiento no cambian.
+- F-LOG-02 (`PdfRequerimiento`): sin la columna «Valor unitario» para todos los roles; «Valor de pedido total sin IGV» exacto solo para quien ve precios; el resto, el total protegido.
+- Sin montos para SOLICITANTE/APROBADOR: Tracking (pantalla, PDF y Excel: valor del pedido y de cada nota), control presupuestal del REQ y matriz ABC de Demanda.
+- Test: `PresupuestosTest` (partidas y totales sin precio), `PreciosReservadosTest`, `CorrelativoRequerimientoTest` (PDF sin valor unitario).
+
 ## 0.106.0 — 2026-12-23
 
 La búsqueda rápida encuentra datos según el rol (DEC-L131).

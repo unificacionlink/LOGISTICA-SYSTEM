@@ -123,10 +123,14 @@ class CorrelativoRequerimientoTest {
 		DocumentosService.Pdf pdf = documentos.requerimiento(primero.id(), solicitante);
 		assertEquals("REQ-0731-TDEM.pdf", pdf.nombre());
 		String texto = texto(pdf.contenido());
+		// DEC-L132: el valor por producto no se imprime, solo el total.
+		assertFalse(texto.toUpperCase().contains("VALOR UNITARIO"), texto);
+		assertFalse(texto.contains("164.9"), texto);
 		assertTrue(texto.contains("ATENCIÓN DE REQUERIMIENTO") && texto.contains("F-LOG-02")
 				&& texto.contains("19/06/2025"), texto);
-		assertTrue(texto.contains("966017325") && texto.contains("3.00") && texto.contains("164.98")
-				&& texto.contains("494.93"), texto);
+		assertTrue(texto.contains("966017325") && texto.contains("3.00"), texto);
+		assertFalse(texto.contains("494.93"), "un solo producto: el total daria su precio");
+		assertTrue(texto(documentos.requerimiento(primero.id(), logistica).contenido()).contains("494.93"));
 		assertTrue(texto.contains("EN ATENCIÓN") && texto.contains("IMPLEMENTACIÓN")
 				&& texto.contains("TERRESTRE NORMAL"), texto);
 		// DEC-L115: sin proposito ni fecha requerida en las especificaciones adicionales.

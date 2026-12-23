@@ -1,5 +1,6 @@
 package com.tdem.logistica.modules.dashboard;
 
+import com.tdem.logistica.common.PreciosReservados;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -167,7 +168,8 @@ public class DemandaService {
     public DemandaDto obtener(int dias, String empresa, String familia, UsuarioPrincipal principal) {
         FiltrosDashboard filtros = FiltrosDashboard.de(dias, empresa, familia, principal);
         String json = jdbc.queryForObject(SQL, filtros.parametros(), String.class);
-        return objectMapper.readValue(json, DemandaDto.class);
+        DemandaDto dto = objectMapper.readValue(json, DemandaDto.class);
+        return PreciosReservados.ve(principal) ? dto : dto.sinValores();
     }
 
     /** Todas las lineas del periodo (la pantalla muestra las ultimas 100). */

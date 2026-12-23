@@ -1,6 +1,7 @@
 package com.tdem.logistica.modules.tracking;
 
 import com.tdem.logistica.common.ApiException;
+import com.tdem.logistica.common.PreciosReservados;
 import com.tdem.logistica.common.AppConstants.EntidadAprobacion;
 import com.tdem.logistica.common.AppConstants.EstadoAprobacion;
 import com.tdem.logistica.common.AppConstants.EstadoRequerimiento;
@@ -115,11 +116,13 @@ public class TrackingService {
         Map<UUID, List<RecepcionItem>> directas = recepcionItemRepository.findDirectosPorRequerimiento(requestId).stream()
                 .collect(Collectors.groupingBy(i -> i.getRecepcion().getReceiptId(), LinkedHashMap::new, Collectors.toList()));
 
-        List<EntregaDto> entregas = entregas(notas, envioPorNota, itemsPorSalida);
+        List<EntregaDto> entregas = entregas(notas, envioPorNota, itemsPorSalida, PreciosReservados.ve(principal));
         entregasDirectas(directas, entregas);
         Atencion atencion = calcularAtencion(items, envioPorNota.values(), itemsPorSalida, directas.values());
 
-        BigDecimal valorPedido = r.getTotalValueNetSnapshot() != null
+        // DEC-L132: el valor del pedido y de cada nota son precios para quien pide.
+        boolean conPrecios = PreciosReservados.ve(principal);
+        BigDecimal valorPedido = !conPrecios ? null : r.getTotalValueNetSnapshot() != null
                 ? r.getTotalValueNetSnapshot()
                 : notas.stream().map(NotaInventario::getTotalValueSnapshot).filter(Objects::nonNull)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -143,7 +146,7 @@ public class TrackingService {
     // ------------------------------------------------------------------
 
     private List<EntregaDto> entregas(List<NotaInventario> notas, Map<UUID, Envio> envioPorNota,
-                                      Map<UUID, List<SalidaItem>> itemsPorSalida) {
+                                      Map<UUID, List<SalidaItem>> itemsPorSalida, boolean conPrecios) {
         // Adjuntos de todos los envios en una consulta; si se subio mas de uno del mismo tipo, vale el ultimo.
         Map<UUID, Map<String, String>> docsPorEnvio = new HashMap<>();
         if (!envioPorNota.isEmpty()) {
@@ -165,7 +168,7 @@ public class TrackingService {
                     n.getInventoryNoteCode(),
                     n.getIssuedAt(),
                     textoItems(salidaItems),
-                    n.getTotalValueSnapshot(),
+                    conPrecios ? n.getTotalValueSnapshot() : null,
                     e != null ? e.getShipmentId() : null,
                     e != null ? e.getDeliveryMode() : null,
                     e != null ? e.getCarrierName() : null,

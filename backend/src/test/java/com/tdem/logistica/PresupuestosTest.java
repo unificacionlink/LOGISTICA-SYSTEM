@@ -89,9 +89,10 @@ class PresupuestosTest {
 		assertThrows(ApiException.class, () -> service.guardarLineas(id, List.of(linea(ac1, 1, 0, 0, 0, 0, 0)), logistica));
 		b = service.guardarLineas(id, List.of(linea(ac1, 10, 0, 0, 0, 0, 5), linea(ac3, 0, 2, 0, 0, 0, 0)), solicitante);
 		assertEquals(2, b.lineas().size());
-		// DEC-L128: el solicitante no ve precio de venta ni montos; PyC si.
-		assertEquals(0, b.lineasSinPrecio());
+		// DEC-L128/L132: el solicitante no ve precios por partida, ni un total del que se despeje uno; PyC ve todo.
+		assertEquals(1, b.lineasSinPrecio());
 		assertNull(b.total());
+		assertEquals(0, new BigDecimal("225").compareTo(service.obtener(id, pyc).total()));
 		assertFalse(b.conPrecios());
 		assertTrue(b.lineas().stream().allMatch(l -> l.precio() == null && l.importe() == null));
 		assertTrue(service.catalogo(id, solicitante).stream().allMatch(p -> p.precio() == null));
@@ -129,10 +130,12 @@ class PresupuestosTest {
 		b = service.decidir(id, "APROBADO", null, aprobador);
 		assertEquals("APROBADO", b.estado());
 		assertEquals(1, b.versionVigente());
-		assertNull(b.total(), "el aprobador decide por cantidades (DEC-L128)");
+		assertNull(b.total(), "con dos productos el total daria los precios (DEC-L132)");
+		assertTrue(b.lineas().stream().allMatch(l -> l.precio() == null && l.importe() == null && !l.precioCongelado()));
 		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, pyc).total()), "15 x 15 + 3 x 40");
 		assertTrue(service.obtener(id, pyc).lineas().stream().allMatch(LineaPresupuestoDto::precioCongelado));
-		assertNull(service.listar(null, null, null, aprobador).getFirst().total());
+		assertNull(service.listar(null, null, null, aprobador).stream()
+				.filter(p -> p.id().equals(id)).findFirst().orElseThrow().total());
 		assertEquals("SIN_COMPRA", jdbc.queryForObject("""
 				select purchase_status from presupuesto_version_linea vl
 				join presupuesto_version v on v.budget_version_id = vl.budget_version_id
