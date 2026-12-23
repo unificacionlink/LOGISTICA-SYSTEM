@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, ClipboardList, Handshake, Wallet } from "lucide-react";
+import { listarPendientes } from "../api/aprobaciones";
 import { descargarDemanda, descargarVentas, obtenerDashboard, obtenerDemanda, obtenerGasto, obtenerVentas } from "../api/dashboard";
 import { obtenerClasificacion } from "../api/maestro";
 import type { Familia } from "../api/types";
@@ -108,6 +109,15 @@ export default function Dashboard() {
   const ventas = useDatos(vista === "ventas" ? `dashboard-ventas:${filtroClave}` : null, () => obtenerVentas(dias, empresa), {
     conservar: true,
   });
+  // "Por aprobar" de quien decide: la misma lista (y la misma memoria) que abre
+  // Aprobaciones, para que el numero coincida con lo que vera al hacer clic.
+  const decideReqs = tieneAlgunRol("APROBADOR", "GERENCIA", "ADMIN");
+  const misAprobaciones = useDatos(vista === "proceso" && decideReqs ? "aprobaciones-req" : null, listarPendientes);
+  const porAprobar = !decideReqs
+    ? undefined
+    : misAprobaciones.datos
+      ? misAprobaciones.datos.filter((a) => !empresa || a.requerimiento.empresaCode === empresa).length
+      : null;
   const activa = vista === "proceso" ? proceso : vista === "demanda" ? demanda : vista === "gasto" ? gasto : ventas;
 
   function cambiarVista(id: Vista) {
@@ -184,7 +194,13 @@ export default function Dashboard() {
       ) : (
         // Al cambiar filtros se conserva lo anterior atenuado (sin parpadeo de skeletons).
         <div className={`transition-opacity duration-200 ${activa.previo ? "opacity-60" : ""}`}>
-          {vista === "proceso" && proceso.datos && <PestanaProceso data={proceso.datos} />}
+          {vista === "proceso" && proceso.datos && (
+            <PestanaProceso
+              data={proceso.datos}
+              porAprobar={porAprobar}
+              gestor={tieneAlgunRol("LOGISTICA", "ADMIN")}
+            />
+          )}
           {vista === "demanda" && demanda.datos && <PestanaDemanda data={demanda.datos} />}
           {vista === "gasto" && gasto.datos && <PestanaGasto data={gasto.datos} />}
           {vista === "ventas" && ventas.datos && <PestanaVentas data={ventas.datos} />}

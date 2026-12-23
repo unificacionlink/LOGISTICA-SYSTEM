@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.104.1",
+    titulo: "El Inicio lleva al lugar correcto",
+    cambios: [
+      "En «Trabajo pendiente por etapa», «Por aprobar» cuenta solo los requerimientos que te toca aprobar y abre Aprobaciones con esos mismos.",
+      "Para Logística, «Por aprobar» abre el tablero de Requerimientos; «Por despachar» y «En tránsito» abren su pestaña en Almacén.",
+      "Las etapas que llevan a pantallas de Logística ya no son enlace para aprobadores y Gerencia.",
+      "PyC ve el acceso a Aprobaciones en el Inicio.",
+    ],
+  },
+  {
     version: "0.104.0",
     titulo: "Reponer stock al comprar",
     cambios: [

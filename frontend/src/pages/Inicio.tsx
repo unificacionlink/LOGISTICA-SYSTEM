@@ -15,7 +15,7 @@ const MODULOS = [
     to: "/aprobaciones",
     titulo: "Aprobaciones",
     descripcion: "Revisa los requerimientos y órdenes de compra por aprobar.",
-    roles: ["APROBADOR", "GERENCIA", "LOGISTICA", "ADMIN"],
+    roles: ["APROBADOR", "GERENCIA", "LOGISTICA", "PYC", "ADMIN"],
   },
   {
     to: "/compras",

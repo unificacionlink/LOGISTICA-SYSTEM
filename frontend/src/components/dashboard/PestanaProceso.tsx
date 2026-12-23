@@ -1,14 +1,44 @@
 import type { CodigoEtapa, Dashboard as DashboardData } from "../../api/types";
-import { Barras, Columnas, Medidor, Panel, Tile, Vacio } from "./comunes";
+import { type Barra, Barras, Columnas, Medidor, Panel, Tile, Vacio } from "./comunes";
 import { MARCA, fmtMonto, fmtNum, pct } from "./formato";
 
+/**
+ * Destino de cada etapa en la pantalla de Logistica (pestana exacta). Quien no
+ * es Logistica/ADMIN no entra a Compras ni Almacen: sus barras no son enlace.
+ */
 const ETAPAS: Record<CodigoEtapa, { label: string; to: string }> = {
-  POR_APROBAR: { label: "Por aprobar", to: "/aprobaciones" },
+  POR_APROBAR: { label: "Por aprobar", to: "/requerimientos?modo=tablero" },
   EN_COTIZACION: { label: "En cotización", to: "/compras" },
   OC_EN_CURSO: { label: "OC en curso", to: "/compras/ordenes" },
-  POR_DESPACHAR: { label: "Por despachar", to: "/almacen" },
-  EN_TRANSITO: { label: "En tránsito", to: "/almacen" },
+  POR_DESPACHAR: { label: "Por despachar", to: "/almacen?tab=despachar" },
+  EN_TRANSITO: { label: "En tránsito", to: "/almacen?tab=notas" },
 };
+
+/**
+ * Barra de una etapa. "Por aprobar" de quien decide (porAprobar definido) cuenta
+ * solo lo que le toca decidir y lleva a Aprobaciones; null = aun cargando.
+ */
+function barraEtapa(e: DashboardData["etapas"][number], porAprobar: number | null | undefined, gestor: boolean): Barra {
+  const etapa = ETAPAS[e.codigo];
+  if (e.codigo === "POR_APROBAR" && porAprobar !== undefined) {
+    return {
+      clave: e.codigo,
+      etiqueta: etapa.label,
+      valor: porAprobar ?? 0,
+      texto: porAprobar === null ? "—" : String(porAprobar),
+      titulo: `${porAprobar ?? "—"} requerimiento(s) esperan tu aprobación`,
+      to: "/aprobaciones",
+    };
+  }
+  return {
+    clave: e.codigo,
+    etiqueta: etapa.label,
+    valor: e.cantidad,
+    texto: String(e.cantidad),
+    titulo: `${etapa.label}: ${e.cantidad} requerimiento(s)`,
+    to: gestor ? etapa.to : undefined,
+  };
+}
 
 /** Horas si es menos de 2 dias; si no, dias (48 h se lee peor que 2 d). */
 function duracionHoras(horas: number | null): { valor: string; unidad: string } {
@@ -102,7 +132,16 @@ function detallePlazo(c: DashboardData["cumplimiento"]): string {
   return partes.length > 0 ? partes.join(" · ") : "Sin entregas en el período";
 }
 
-export default function PestanaProceso({ data }: { data: DashboardData }) {
+export default function PestanaProceso({
+  data,
+  porAprobar,
+  gestor,
+}: {
+  data: DashboardData;
+  /** Lo que este usuario puede decidir (undefined si no decide requerimientos). */
+  porAprobar?: number | null;
+  gestor: boolean;
+}) {
   const respuesta = pct(data.rfqRespondidas, data.rfqEnviadas);
   const aTiempo = pct(data.cumplimiento.aTiempo, data.cumplimiento.entregados);
   const aprobacion = duracionHoras(data.horasAprobacion);
@@ -167,14 +206,7 @@ export default function PestanaProceso({ data }: { data: DashboardData }) {
             <Barras
               anchoEtiqueta="7.5rem"
               vacio="Sin trabajo pendiente."
-              barras={data.etapas.map((e) => ({
-                clave: e.codigo,
-                etiqueta: ETAPAS[e.codigo].label,
-                valor: e.cantidad,
-                texto: String(e.cantidad),
-                titulo: `${ETAPAS[e.codigo].label}: ${e.cantidad} requerimiento(s)`,
-                to: ETAPAS[e.codigo].to,
-              }))}
+              barras={data.etapas.map((e) => barraEtapa(e, porAprobar, gestor))}
             />
           </Panel>
         </div>

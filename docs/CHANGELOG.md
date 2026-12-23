@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.104.1 — 2026-12-23
+
+Los enlaces del dashboard (pestaña Proceso, «Trabajo pendiente por etapa») llevan a lo que cuentan.
+
+- «Por aprobar» de quien decide REQ (APROBADOR/GERENCIA/ADMIN): cuenta `GET /api/aprobaciones` (misma clave `aprobaciones-req` que la pantalla Aprobaciones, filtrada por la empresa del dashboard) en vez de todos los REQ `PENDIENTE_APROBACION`, y enlaza a `/aprobaciones`. Antes un aprobador veía los REQ de CECOs ajenos y la pantalla salía vacía.
+- LOGISTICA sin rol de aprobación: «Por aprobar» enlaza al tablero (`/requerimientos?modo=tablero`).
+- «Por despachar» → `/almacen?tab=despachar` y «En tránsito» → `/almacen?tab=notas` (antes caían en «Por recibir»).
+- APROBADOR/GERENCIA sin LOGISTICA/ADMIN: las otras etapas ya no son enlace (Compras y Almacén no son suyos).
+- Inicio sin dashboard: el acceso a Aprobaciones incluye a PYC (decide OC por monto, DEC-L118), como el menú.
+
 ## 0.104.0 — 2026-12-22
 
 Reposición de stock al pedir cotización: el sistema sugiere y Logística decide (DEC-L129).
