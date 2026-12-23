@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.104.3 — 2026-12-23
+
+Correos a Logística (DEC-L101): el botón abre el requerimiento.
+
+- `AvisosCorreo.avisarLogistica`: el enlace de `REQ_ENVIADO` y `REQ_APROBADO` va a `/requerimientos?req=<id>` (antes `/requerimientos`, la lista entera).
+- Revisados sin cambios: los correos a aprobadores (`APROBACION_PENDIENTE`, `RECORDATORIO_APROBACION`) y el de OC por aprobar llevan a `/aprobaciones`, con los mismos destinatarios que la pantalla lista (`AmbitoAprobacion`, `AprobacionPorMonto`); sin sesión, el ingreso vuelve a esa ruta.
+- Test: `CorreosTest` verifica el enlace del correo a Logística.
+
 ## 0.104.2 — 2026-12-23
 
 El aviso en vivo (Toast) lleva al mismo lugar que la campana.

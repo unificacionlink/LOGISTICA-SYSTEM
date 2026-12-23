@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.104.3",
+    titulo: "Correos a Logística",
+    cambios: [
+      "El botón de los correos de requerimiento emitido y aprobado abre ese requerimiento, no la lista completa.",
+    ],
+  },
+  {
     version: "0.104.2",
     titulo: "Los avisos llevan al lugar correcto",
     cambios: [

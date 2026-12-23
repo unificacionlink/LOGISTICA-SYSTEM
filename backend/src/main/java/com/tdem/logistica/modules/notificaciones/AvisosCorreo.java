@@ -83,16 +83,17 @@ public class AvisosCorreo {
     /** REQ enviado a aprobacion: a todo usuario LOGISTICA, para que se anticipe. */
     public void reqEnviadoALogistica(UUID requestId, UUID actor) {
         avisarLogistica("REQ_ENVIADO", requestId, actor, "Requerimiento emitido: ",
-                "Se emitió un requerimiento y está pendiente de aprobación.", "/requerimientos");
+                "Se emitió un requerimiento y está pendiente de aprobación.");
     }
 
     /** REQ aprobado: a todo usuario LOGISTICA, que ya debe atenderlo. */
     public void reqAprobadoALogistica(UUID requestId, UUID actor) {
         avisarLogistica("REQ_APROBADO", requestId, actor, "Requerimiento aprobado: ",
-                "Se aprobó un requerimiento y ya está para atención de Logística.", "/requerimientos");
+                "Se aprobó un requerimiento y ya está para atención de Logística.");
     }
 
-    private void avisarLogistica(String evento, UUID requestId, UUID actor, String asunto, String parrafo, String ruta) {
+    /** El boton abre ese requerimiento en la bandeja (?req=), no la lista entera. */
+    private void avisarLogistica(String evento, UUID requestId, UUID actor, String asunto, String parrafo) {
         Req r = req(requestId);
         if (r == null) {
             return;
@@ -106,7 +107,7 @@ public class AvisosCorreo {
             datos.put("Justificación", r.justificacion());
             encolar(evento, r.id(), d, asunto + r.codigo(),
                     PlantillasCorreo.correo(asunto + r.codigo(), d.nombre(), parrafo, datos,
-                            url.de(ruta), "Ver en la plataforma"), null);
+                            url.de("/requerimientos?req=" + r.id()), "Ver en la plataforma"), null);
         }
     }
 

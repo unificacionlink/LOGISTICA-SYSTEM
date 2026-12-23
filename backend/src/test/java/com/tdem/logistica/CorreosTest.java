@@ -126,6 +126,10 @@ class CorreosTest {
 		// DEC-L101: Logistica recibe el correo del REQ emitido.
 		UUID logistica = principal("logistica@logistica.test", "LOGISTICA").userId();
 		assertEquals(List.of(logistica), destinatarios(req.id(), "REQ_ENVIADO"));
+		String htmlLogistica = jdbc.queryForObject("""
+				select html from correo_saliente where entity_id = ? and event_type = 'REQ_ENVIADO' limit 1""",
+				String.class, req.id());
+		assertTrue(htmlLogistica.contains("/requerimientos?req=" + req.id()), "el boton abre ese requerimiento");
 
 		// --- Aprobar: el solicitante se entera en su campana, no por correo (DEC-L076); Logistica, por correo (DEC-L101) ---
 		UUID aprobacion = requerimientos.obtener(req.id(), aprobador).pendingApprovalId();
