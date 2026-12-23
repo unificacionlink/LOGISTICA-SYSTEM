@@ -23,7 +23,8 @@ import java.util.*;
 /**
  * Margen de ganancia de TDEM por SKU (DEC-L128). TDEM, la empresa central (DEC-L086),
  * vende a GOYDEL y METRIN: el precio de venta a esas empresas sale del ultimo costo
- * de compra (OC aprobada, sin IGV, en soles) y del margen del producto:
+ * de compra (OC aprobada, sin IGV, en soles) y del margen del producto. Un SKU sin OC
+ * aprobada usa el promedio de los precios de ultima compra de la hoja de Logistica (DEC-L130):
  * <ul>
  *   <li>COMPRA: venta = costo x (1 + %).</li>
  *   <li>VENTA: venta = costo / (1 - %).</li>
@@ -46,6 +47,16 @@ public class MargenVentaService {
                    o.currency_code, o.order_id, o.order_code, o.approved_at
             from orden_item oi join orden_abastecimiento o on o.order_id = oi.order_id
             where oi.product_id is not null and o.status <> 'ANULADA' and o.approved_at is not null""";
+
+    /** Costo de referencia por SKU (DEC-L130): promedio de los precios de ultima compra de la hoja. */
+    private static final String COSTO_REFERENCIA = """
+            select product_id, avg(unit_cost) as costo,
+                   count(distinct coalesce(cast(supplier_id as varchar), supplier_ruc, cast(reference_cost_id as varchar)))
+                     as proveedores
+            from costo_compra_referencia""";
+
+    public static final String ORIGEN_OC = "OC";
+    public static final String ORIGEN_REFERENCIA = "REFERENCIA";
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Auditoria auditoria;
@@ -74,25 +85,32 @@ public class MargenVentaService {
         MapSqlParameterSource p = new MapSqlParameterSource("tasa", ImpuestoOrden.TASA)
                 .addValue("producto", soloProducto);
         List<MargenProductoDto> filas = jdbc.query("with costo as (" + ULTIMO_COSTO + """
-                  order by oi.product_id, o.approved_at desc, o.order_id desc)
+                  order by oi.product_id, o.approved_at desc, o.order_id desc),
+                referencia as (""" + COSTO_REFERENCIA + """
+                  group by product_id)
                 select p.product_id, p.sku_base, p.name, f.name, u.code,
-                       c.costo, c.currency_code, c.order_code, c.approved_at, m.margin_pct, m.margin_base
+                       c.costo, c.currency_code, c.order_code, c.approved_at, m.margin_pct, m.margin_base,
+                       c.order_id is not null as con_orden, r.costo, r.proveedores
                 from producto p
                 join familia_producto f on f.family_id = p.family_id
                 join unidad_medida u on u.uom_id = p.base_uom_id
                 left join costo c on c.product_id = p.product_id
+                left join referencia r on r.product_id = p.product_id
                 left join margen_producto m on m.product_id = p.product_id and m.active
                 where p.active and (cast(:producto as uuid) is null or p.product_id = :producto)
                 order by p.sku_base""", p, (rs, i) -> {
-            String moneda = rs.getString(7);
-            boolean enSoles = "PEN".equals(moneda);
-            BigDecimal costo = rs.getBigDecimal(6);
+            boolean conOrden = rs.getBoolean(12);
+            BigDecimal referencia = rs.getBigDecimal(13);
+            String moneda = conOrden ? rs.getString(7) : referencia != null ? "PEN" : null;
+            BigDecimal costo = conOrden ? rs.getBigDecimal(6) : referencia;
             Timestamp fecha = rs.getTimestamp(9);
+            String origen = conOrden ? ORIGEN_OC : referencia != null ? ORIGEN_REFERENCIA : null;
             return new MargenProductoDto(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5),
-                    enSoles && costo != null ? costo.setScale(4, RoundingMode.HALF_UP) : null, moneda,
+                    "PEN".equals(moneda) && costo != null ? costo.setScale(4, RoundingMode.HALF_UP) : null, moneda,
                     rs.getString(8), fecha != null ? fecha.toInstant() : null, rs.getBigDecimal(10),
-                    rs.getString(11), new HashMap<>());
+                    rs.getString(11), origen, conOrden || rs.getObject(14) == null ? null : rs.getInt(14),
+                    new HashMap<>());
         });
         if (filas.isEmpty() || compradoras.isEmpty()) {
             return filas;
@@ -228,6 +246,7 @@ public class MargenVentaService {
         return venta.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Ultimo costo de cada SKU: la ultima OC aprobada; sin OC, el promedio de la hoja (DEC-L130). */
     private Map<UUID, Costo> ultimoCosto(List<UUID> productIds) {
         Map<UUID, Costo> out = new HashMap<>();
         jdbc.query(ULTIMO_COSTO + """
@@ -238,6 +257,14 @@ public class MargenVentaService {
                     out.put(rs.getObject(1, UUID.class),
                             new Costo(rs.getBigDecimal(2), rs.getString(3), rs.getObject(4, UUID.class)));
                 });
+        List<UUID> sinOrden = productIds.stream().filter(id -> !out.containsKey(id)).toList();
+        if (!sinOrden.isEmpty()) {
+            jdbc.query(COSTO_REFERENCIA + " where product_id in (:productos) group by product_id",
+                    new MapSqlParameterSource("productos", sinOrden),
+                    rs -> {
+                        out.put(rs.getObject(1, UUID.class), new Costo(rs.getBigDecimal(2), "PEN", null));
+                    });
+        }
         return out;
     }
 

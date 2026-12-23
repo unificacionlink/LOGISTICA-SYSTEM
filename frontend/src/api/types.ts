@@ -143,6 +143,8 @@ export interface FichaProducto {
   modoSerie: ModoSerie;
   stockFisico: number;
   variantes: { variantId: string; codigo: string; atributo: string | null; codigoAnterior: string | null }[];
+  /** Precios de la última compra por proveedor (hoja de Logística, sin IGV). */
+  preciosUltimaCompra: { proveedor: string | null; ruc: string | null; variante: string | null; precio: number }[];
 }
 
 export interface ProductoInactivo {
@@ -2298,13 +2300,16 @@ export interface MargenProducto {
   nombre: string;
   familia: string;
   unidad: string;
-  /** Último costo de compra sin IGV (OC aprobada, en soles); null sin compra o en otra moneda. */
+  /** Último costo sin IGV en soles: la última OC aprobada o, sin OC, el promedio de la hoja de Logística. */
   costo: number | null;
   monedaCompra: string | null;
   ordenCodigo: string | null;
   fechaCompra: string | null;
   margen: number | null;
   base: BaseMargen | null;
+  origenCosto: "OC" | "REFERENCIA" | null;
+  /** Proveedores que promedia el costo de la hoja. */
+  proveedoresReferencia: number | null;
   /** Precio de venta vigente por empresa compradora (companyId → precio). */
   precios: Record<string, number>;
 }

@@ -55,7 +55,8 @@ public class FichaProductoService {
                 where p.product_id = ?""", (rs, i) -> new FichaProductoDto(
                 rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class),
                 rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9),
-                rs.getBoolean(10), rs.getString(11), rs.getString(12), rs.getBigDecimal(13), List.of()), productId);
+                rs.getBoolean(10), rs.getString(11), rs.getString(12), rs.getBigDecimal(13), List.of(), List.of()),
+                productId);
         if (fichas.isEmpty()) {
             throw ApiException.notFound("Producto no encontrado.");
         }
@@ -64,10 +65,19 @@ public class FichaProductoService {
                 where product_id = ? and active order by internal_variant_code""",
                 (rs, i) -> new FichaProductoDto.Variante(rs.getObject(1, UUID.class), rs.getString(2),
                         rs.getString(3), rs.getString(4)), productId);
+        List<FichaProductoDto.PrecioProveedor> precios = jdbc.query("""
+                select s.legal_name, coalesce(s.ruc, c.supplier_ruc), v.internal_variant_code, c.unit_cost
+                from costo_compra_referencia c
+                left join proveedor s on s.supplier_id = c.supplier_id
+                left join producto_variante v on v.variant_id = c.variant_id
+                where c.product_id = ?
+                order by c.unit_cost, s.legal_name""",
+                (rs, i) -> new FichaProductoDto.PrecioProveedor(rs.getString(1), rs.getString(2), rs.getString(3),
+                        rs.getBigDecimal(4)), productId);
         FichaProductoDto f = fichas.get(0);
         return new FichaProductoDto(f.productId(), f.skuBase(), f.nombre(), f.uomId(), f.unidad(), f.familia(),
                 f.marca(), f.modelo(), f.tipoCosto(), f.critico(), f.estado(), f.modoSerie(), f.stockFisico(),
-                variantes);
+                variantes, precios);
     }
 
     /** Productos fuera del catalogo, para reactivarlos. */

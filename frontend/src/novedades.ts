@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.105.0",
+    titulo: "Precios de la última compra",
+    cambios: [
+      "Los productos tienen el precio de su última compra con cada proveedor, sin IGV, tomado del catálogo de proveedores de Logística. Se ve en la ficha del producto.",
+      "Mientras un producto no tenga una orden de compra aprobada, su último costo es el promedio de esos precios, y el margen de TDEM se calcula sobre él. La primera orden de compra aprobada lo reemplaza.",
+    ],
+  },
+  {
     version: "0.104.3",
     titulo: "Correos a Logística",
     cambios: [

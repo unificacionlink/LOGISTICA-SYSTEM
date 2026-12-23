@@ -10,6 +10,8 @@ export const ETIQUETA_PRESUPUESTO: Record<EstadoPresupuesto, string> = {
 };
 
 export const soles = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
+/** Costos unitarios: hasta 4 decimales (hay útiles que cuestan céntimos). */
+export const solesCosto = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN", maximumFractionDigits: 4 });
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
 

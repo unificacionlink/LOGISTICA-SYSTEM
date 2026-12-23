@@ -4,6 +4,7 @@ import com.tdem.logistica.common.ApiException;
 import com.tdem.logistica.modules.compras.OrdenDirectaService;
 import com.tdem.logistica.modules.compras.dto.CrearOrdenDirectaRequest;
 import com.tdem.logistica.modules.compras.dto.CrearOrdenDirectaRequest.Linea;
+import com.tdem.logistica.modules.maestro.FichaProductoService;
 import com.tdem.logistica.modules.maestro.MargenVentaService;
 import com.tdem.logistica.modules.maestro.PrecioPlazoService;
 import com.tdem.logistica.modules.maestro.dto.MargenProductoDto;
@@ -40,6 +41,7 @@ class MargenVentaTest {
 	@Autowired private MargenVentaService margenes;
 	@Autowired private PrecioPlazoService precios;
 	@Autowired private OrdenDirectaService ordenesDirectas;
+	@Autowired private FichaProductoService fichas;
 
 	@DynamicPropertySource
 	static void bd(DynamicPropertyRegistry registry) throws IOException, SQLException {
@@ -108,6 +110,48 @@ class MargenVentaTest {
 		assertEquals(0, new BigDecimal("30").compareTo(precio(goydel, producto)));
 	}
 
+	/** DEC-L130: sin OC aprobada, el ultimo costo es el promedio de la hoja de Logistica. */
+	@Test
+	void sinOcElCostoEsElPromedioDeLaHojaHastaLaPrimeraCompra() {
+		UsuarioPrincipal pyc = principal("pyc@logistica.test", "PYC");
+		UsuarioPrincipal log = principal("logistica@logistica.test", "LOGISTICA");
+		UUID variante = jdbc.queryForObject("""
+				select v.variant_id from producto_variante v join producto p using (product_id)
+				where p.active and v.active and p.sku_base <> 'AC01006' order by v.internal_variant_code limit 1""",
+				UUID.class);
+		UUID producto = jdbc.queryForObject("select product_id from producto_variante where variant_id = ?",
+				UUID.class, variante);
+		UUID goydel = empresa("GOYDELSAC");
+		UUID prov = jdbc.queryForObject("insert into proveedor (ruc, legal_name) values (?, ?) returning supplier_id",
+				UUID.class, "20100000093", "Proveedor hoja");
+		jdbc.update("""
+				insert into costo_compra_referencia (product_id, variant_id, supplier_id, supplier_ruc, unit_cost)
+				values (?, ?, ?, '20100000093', 10), (?, ?, null, '20999999990', 20)""",
+				producto, variante, prov, producto, variante);
+
+		MargenProductoDto fila = margenes.listar(pyc).productos().stream()
+				.filter(p -> p.productId().equals(producto)).findFirst().orElseThrow();
+		assertEquals(0, new BigDecimal("15").compareTo(fila.costo()));
+		assertEquals(MargenVentaService.ORIGEN_REFERENCIA, fila.origenCosto());
+		assertEquals(2, fila.proveedoresReferencia());
+		assertEquals(2, fichas.ficha(producto, log).preciosUltimaCompra().size());
+
+		// El margen se aplica sobre el promedio: 15 x 1.20 = 18, sin OC de origen.
+		margenes.fijar(producto, new BigDecimal("20"), "COMPRA", pyc);
+		assertEquals(0, new BigDecimal("18.00").compareTo(precio(goydel, producto)));
+		assertNull(jdbc.queryForObject("""
+				select purchase_order_id from precio_venta_producto where company_id = ? and product_id = ? and active""",
+				UUID.class, goydel, producto));
+
+		// La primera OC aprobada reemplaza a la hoja: 12 x 1.20 = 14.40.
+		ordenesDirectas.crear(orden(prov, "MAS_IGV", "12", variante), log);
+		assertEquals(0, new BigDecimal("14.40").compareTo(precio(goydel, producto)));
+		MargenProductoDto conOrden = margenes.listar(pyc).productos().stream()
+				.filter(p -> p.productId().equals(producto)).findFirst().orElseThrow();
+		assertEquals(MargenVentaService.ORIGEN_OC, conOrden.origenCosto());
+		assertNull(conOrden.proveedoresReferencia());
+	}
+
 	@Test
 	void calculoSobreCompraYSobreVenta() {
 		assertEquals(new BigDecimal("125.00"), MargenVentaService.precioConMargen(new BigDecimal("100"),
@@ -121,8 +165,11 @@ class MargenVentaTest {
 	// ------------------------------------------------------------------
 
 	private CrearOrdenDirectaRequest orden(UUID prov, String igv, String costo) {
-		UUID variante = jdbc.queryForObject(
-				"select variant_id from producto_variante where internal_variant_code = 'AC01006-00'", UUID.class);
+		return orden(prov, igv, costo, jdbc.queryForObject(
+				"select variant_id from producto_variante where internal_variant_code = 'AC01006-00'", UUID.class));
+	}
+
+	private CrearOrdenDirectaRequest orden(UUID prov, String igv, String costo, UUID variante) {
 		return new CrearOrdenDirectaRequest(prov, "PEN", "CONTADO", "ALMACEN_CLIENTE", null,
 				3, "CALENDARIO", igv, null, null, null,
 				List.of(new Linea(variante, null, new BigDecimal("2"), new BigDecimal(costo), null)), null, null);

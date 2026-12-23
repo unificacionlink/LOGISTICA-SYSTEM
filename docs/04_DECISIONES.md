@@ -5,6 +5,23 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L130 — Precio de la última compra de la hoja de Logística como costo de referencia (2026-12-23, v0.105.0).**
+  Logística agregó a la hoja «DIRECTORIO Y CATÁLOGO DE PROVEEDORES - LOGÍSTICA» (pestaña CATÁLOGO DE ÍTEMS) la
+  columna «PRECIO UNITARIO ÚLTIMA COMPRA (SIN IGV)», una por fila proveedor × ítem, sin fecha de compra.
+  - **Tabla `costo_compra_referencia` (V72):** un precio por fila de la hoja con su producto, variante y proveedor
+    (`supplier_id` null si el RUC no está registrado; queda `supplier_ruc`), `source = 'HOJA_LOGISTICA'`.
+  - **Último costo de un SKU** (`MargenVentaService`): el de la última OC aprobada (DEC-L128); **sin OC aprobada, el
+    promedio simple** de sus precios de la hoja (decisión del usuario, 23/12: un mismo SKU tiene precios distintos
+    según el proveedor y la hoja no dice cuál fue el último). La primera OC aprobada lo reemplaza; una OC en otra
+    moneda no usa la hoja (como antes, sin precio). El precio con margen guarda ese costo con
+    `purchase_order_id` null. La pantalla Márgenes marca «Hoja de Logística» y cuántos proveedores promedia.
+  - **Ficha del producto:** «Última compra (sin IGV)» con el precio de cada proveedor y el promedio.
+  - **Carga:** `scripts/cargar_costos_ultima_compra.py` (no toca la BD; SQL idempotente que reemplaza lo cargado
+    desde la hoja). Cruce: código anterior → hoja «Cruces» de la importación del 21/12 (DEC-L124) → equivalencia
+    del proveedor (clave o texto exacto). Las filas sin código de SKU que no son una equivalencia (servicios,
+    fletes, ítems nunca codificados) no se cargan. Un margen ya fijado no se recalcula al cargar: se vuelve a
+    guardar o espera la próxima OC.
+
 - **DEC-L129 — Reposición de stock al pedir cotización: el sistema sugiere y Logística decide (2026-12-22, v0.104.0).**
   Pedido del usuario: hasta ahora la compra cubría solo el faltante de los
   requerimientos (2 pedidos sin stock = se compran 2) y el stock mínimo solo

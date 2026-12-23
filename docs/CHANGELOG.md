@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.105.0 — 2026-12-23
+
+Precio de la última compra de la hoja de Logística como costo de referencia (DEC-L130).
+
+- V72 `costo_compra_referencia`: precio sin IGV (PEN) por fila proveedor × ítem de la hoja, con producto, variante y proveedor (o su RUC).
+- `MargenVentaService`: sin OC aprobada, el último costo es el promedio de la hoja (`COSTO_REFERENCIA`), en la lista y al aplicar el margen; `MargenProductoDto` suma `origenCosto` (`OC`/`REFERENCIA`) y `proveedoresReferencia`.
+- `FichaProductoService`/`FichaProducto`: sección «Última compra (sin IGV)» con el precio de cada proveedor y el promedio.
+- Márgenes: el costo de la hoja se marca «Hoja de Logística» y los costos se muestran con hasta 4 decimales (`solesCosto`).
+- `scripts/cargar_costos_ultima_compra.py`: genera el SQL idempotente de la carga.
+- Test: `MargenVentaTest.sinOcElCostoEsElPromedioDeLaHojaHastaLaPrimeraCompra`.
+
 ## 0.104.3 — 2026-12-23
 
 Correos a Logística (DEC-L101): el botón abre el requerimiento.

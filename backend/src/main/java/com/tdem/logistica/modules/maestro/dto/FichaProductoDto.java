@@ -20,8 +20,14 @@ public record FichaProductoDto(
         String modoSerie,
         /** Stock fisico del almacen central (todas las variantes). */
         BigDecimal stockFisico,
-        List<Variante> variantes) {
+        List<Variante> variantes,
+        /** Precios de la ultima compra por proveedor, de la hoja de Logistica (DEC-L130). */
+        List<PrecioProveedor> preciosUltimaCompra) {
 
     public record Variante(UUID variantId, String codigo, String atributo, String codigoAnterior) {
+    }
+
+    /** Un precio de la hoja: sin IGV, en soles; {@code proveedor} null si el RUC no esta registrado. */
+    public record PrecioProveedor(String proveedor, String ruc, String variante, BigDecimal precio) {
     }
 }

@@ -5,7 +5,7 @@ import { fijarMargen, listarMargenes, quitarMargen } from "../../api/maestro";
 import type { BaseMargen, MargenesVenta as Datos, MargenProducto } from "../../api/types";
 import { useEnVivo } from "../../realtime/useEnVivo";
 import { buscador } from "../busqueda";
-import { soles } from "../presupuestos/formato";
+import { soles, solesCosto } from "../presupuestos/formato";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import CampoNumero from "../ui/CampoNumero";
@@ -26,6 +26,15 @@ const LIMITE = 300;
 const pct = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 });
 
 /** Precio de venta con el margen; null si no se puede calcular. */
+function origenDelCosto(p: MargenProducto): string | undefined {
+  if (p.origenCosto === "REFERENCIA") {
+    const n = p.proveedoresReferencia ?? 1;
+    return `Precio de la última compra en la hoja de Logística${n > 1 ? `, promedio de ${n} proveedores` : ""}. La próxima OC aprobada lo reemplaza.`;
+  }
+  if (!p.ordenCodigo) return undefined;
+  return `${p.ordenCodigo}${p.fechaCompra ? ` · ${new Date(p.fechaCompra).toLocaleDateString("es-PE")}` : ""}`;
+}
+
 function precioConMargen(costo: number | null, margen: number | null, base: BaseMargen | null) {
   if (costo == null || margen == null || base == null || costo <= 0) return null;
   if (base === "VENTA" && margen >= 100) return null;
@@ -155,10 +164,15 @@ export default function MargenesVenta() {
                       </td>
                       <td
                         className="px-3 py-2.5 text-right tabular-nums"
-                        title={p.ordenCodigo ? `${p.ordenCodigo}${p.fechaCompra ? ` · ${new Date(p.fechaCompra).toLocaleDateString("es-PE")}` : ""}` : undefined}
+                        title={origenDelCosto(p)}
                       >
                         {p.costo != null ? (
-                          soles.format(p.costo)
+                          <>
+                            {solesCosto.format(p.costo)}
+                            {p.origenCosto === "REFERENCIA" && (
+                              <span className="block text-xs text-slate-400">Hoja de Logística</span>
+                            )}
+                          </>
                         ) : (
                           <span className="text-xs text-slate-400">
                             {p.monedaCompra && p.monedaCompra !== "PEN" ? `Compra en ${p.monedaCompra}` : "Sin compra"}

@@ -7,6 +7,7 @@ import { useConfirmar } from "../ui/Confirmacion";
 import Field, { inputClass } from "../ui/Field";
 import PanelLateral, { SeccionPanel } from "../ui/PanelLateral";
 import { Skeleton } from "../ui/Skeleton";
+import { solesCosto } from "../presupuestos/formato";
 import { ETIQUETA_SERIE, ETIQUETA_TIPO_COSTO } from "./detalle";
 
 const ETIQUETA_ESTADO: Record<EstadoCodigo, string> = {
@@ -33,6 +34,32 @@ function desdeFicha(f: Ficha): Formulario {
     estado: f.estado,
     modoSerie: f.modoSerie,
   };
+}
+
+/** Precio de la última compra por proveedor (hoja de Logística, DEC-L130); el promedio es el costo sin OC. */
+function PreciosUltimaCompra({ precios }: { precios: Ficha["preciosUltimaCompra"] }) {
+  const promedio = precios.reduce((s, p) => s + p.precio, 0) / precios.length;
+  return (
+    <SeccionPanel titulo="Última compra (sin IGV)">
+      <ul className="divide-y divide-slate-100 text-sm">
+        {precios.map((p, i) => (
+          <li key={`${p.ruc}-${p.variante}-${i}`} className="flex items-center gap-3 py-1.5">
+            <span className="flex-1 truncate text-slate-700" title={p.proveedor ?? p.ruc ?? undefined}>
+              {p.proveedor ?? `RUC ${p.ruc ?? "—"}`}
+            </span>
+            {p.variante && <span className="font-mono text-xs text-slate-400">{p.variante}</span>}
+            <span className="tabular-nums text-slate-700">{solesCosto.format(p.precio)}</span>
+          </li>
+        ))}
+      </ul>
+      {precios.length > 1 && (
+        <p className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-sm font-medium text-slate-700">
+          <span>Promedio</span>
+          <span className="tabular-nums">{solesCosto.format(promedio)}</span>
+        </p>
+      )}
+    </SeccionPanel>
+  );
 }
 
 /** Ficha del producto en el maestro (DEC-L124): marca, modelo, tipo, criticidad, serie y estado. */
@@ -216,6 +243,8 @@ export default function FichaProducto({
               </label>
             </div>
           </SeccionPanel>
+
+          {ficha.preciosUltimaCompra.length > 0 && <PreciosUltimaCompra precios={ficha.preciosUltimaCompra} />}
 
           <SeccionPanel titulo="Variantes">
             <ul className="divide-y divide-slate-100 text-sm">
