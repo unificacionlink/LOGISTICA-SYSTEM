@@ -469,19 +469,11 @@ public class PresupuestoService {
         exigirAcceso(principal);
         Ctx c = ctx(id, principal, true);
         exigirEdicion(c, principal);
-        Map<String, Object> resumen = jdbc.queryForMap("""
-                select count(*) as partidas,
-                       string_agg(p.sku_base, ', ' order by p.sku_base) filter (where pv.sale_price is null) as sin_precio
-                from presupuesto_linea l
-                join producto p on p.product_id = l.product_id
-                left join precio_venta_producto pv on pv.company_id = ? and pv.product_id = l.product_id and pv.active
-                where l.budget_id = ?""", c.companyId(), id);
-        if (((Number) resumen.get("partidas")).intValue() == 0) {
+        // DEC-L133: un SKU sin precio de venta no detiene el presupuesto; su precio se completa al registrarse.
+        Integer partidas = jdbc.queryForObject("select count(*) from presupuesto_linea where budget_id = ?",
+                Integer.class, id);
+        if (partidas == null || partidas == 0) {
             throw ApiException.badRequest("Agrega al menos una partida antes de emitir.");
-        }
-        if (resumen.get("sin_precio") != null) {
-            throw ApiException.badRequest("Sin precio de venta vigente: " + resumen.get("sin_precio")
-                    + ". PYC o Logistica lo registran en el Catalogo.");
         }
         UUID aprobador = c.cecoApprover();
         if (aprobador == null) {
@@ -570,7 +562,7 @@ public class PresupuestoService {
     }
 
     /**
-     * Congela una version nueva: cantidades, precio de venta vigente (obligatorio)
+     * Congela una version nueva: cantidades, precio de venta vigente (null = pendiente, DEC-L133)
      * y el ultimo precio de compra del grupo (TDEM compra para todas, DEC-L086; OC no anulada; null si no es PEN
      * o no hay compra, nunca se inventa).
      */
@@ -581,6 +573,11 @@ public class PresupuestoService {
         record Fila(UUID productId, String sku, BigDecimal[] meses, BigDecimal venta, BigDecimal costo,
                     String moneda, UUID orden, BigDecimal stockInicial) {
         }
+        // Mismo candado que registrar un precio: uno que llegue a la vez no se pierde (DEC-L133).
+        jdbc.queryForList("""
+                select product_id from producto
+                where product_id in (select product_id from presupuesto_linea where budget_id = ?)
+                order by product_id for share""", UUID.class, c.id());
         List<Fila> filas = jdbc.query("""
                 select l.product_id, p.sku_base, l.qty_m1, l.qty_m2, l.qty_m3, l.qty_m4, l.qty_m5, l.qty_m6,
                        pv.sale_price, oc.unit_cost, oc.currency_code, oc.order_id, l.initial_stock
@@ -602,10 +599,8 @@ public class PresupuestoService {
             return new Fila(rs.getObject(1, UUID.class), rs.getString(2), meses, rs.getBigDecimal(9),
                     rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class), rs.getBigDecimal(13));
         }, c.companyId(), c.id());
-        List<String> sinPrecio = filas.stream().filter(f -> f.venta() == null).map(Fila::sku).toList();
-        if (filas.isEmpty() || !sinPrecio.isEmpty()) {
-            throw ApiException.badRequest("No se puede aprobar: falta precio de venta vigente para "
-                    + String.join(", ", sinPrecio) + ".");
+        if (filas.isEmpty()) {
+            throw ApiException.badRequest("No se puede aprobar: el presupuesto no tiene partidas.");
         }
         Integer ultima = jdbc.queryForObject(
                 "select coalesce(max(version_no), 0) from presupuesto_version where budget_id = ?", Integer.class, c.id());

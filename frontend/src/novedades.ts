@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.108.0",
+    titulo: "Presupuestos con precios pendientes",
+    cambios: [
+      "Un presupuesto se puede emitir y aprobar aunque algún producto todavía no tenga precio de venta.",
+      "Cuando Logística o PyC registran ese precio, el presupuesto lo toma solo y su total se completa.",
+    ],
+  },
+  {
     version: "0.107.0",
     titulo: "Total estimado del presupuesto",
     cambios: [

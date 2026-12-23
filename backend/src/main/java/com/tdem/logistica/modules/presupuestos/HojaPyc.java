@@ -43,6 +43,15 @@ public class HojaPyc {
                 budgetId, versionId, evento);
     }
 
+    /** La version aprobada cambio de precios (DEC-L133): se reenvia una vez, aunque se registren varios seguidos. */
+    void encolarActualizacion(UUID budgetId, UUID versionId) {
+        jdbc.update("""
+                insert into envio_hoja_pyc (budget_id, budget_version_id, event_type)
+                select ?, ?, ? where not exists (select 1 from envio_hoja_pyc
+                  where budget_version_id = ? and status = 'PENDIENTE' and attempts = 0)""",
+                budgetId, versionId, APROBADO, versionId);
+    }
+
     /** Nombre de la pestana: Sheets no admite {@code [ ] * ? / \ :} y corta en 100 caracteres. */
     static String pestana(String cecoCode, int anio, int semestre) {
         String nombre = cecoCode.replaceAll("[\\[\\]*?/\\\\:]", "-") + " " + anio + "-S" + semestre;
@@ -75,6 +84,7 @@ public class HojaPyc {
         columnas.addAll(List.of("Total", "Por cubrir", "Precio de venta", "Importe"));
 
         BigDecimal[] total = {BigDecimal.ZERO};
+        int[] sinPrecio = {0};
         List<List<Object>> filas = jdbc.query("""
                 select p.sku_base, p.name, f.name, u.code, vl.initial_stock,
                        vl.qty_m1, vl.qty_m2, vl.qty_m3, vl.qty_m4, vl.qty_m5, vl.qty_m6, vl.sale_price
@@ -94,13 +104,17 @@ public class HojaPyc {
                 cantidad = cantidad.add(q);
             }
             BigDecimal precio = rs.getBigDecimal(12);
-            BigDecimal importe = precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP);
-            total[0] = total[0].add(importe);
+            BigDecimal importe = precio == null ? null : precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP);
+            if (importe == null) {
+                sinPrecio[0]++;
+            } else {
+                total[0] = total[0].add(importe);
+            }
             fila.add(cantidad);
             // DEC-L120: lo requerido que el stock inicial del proyecto no cubre.
             fila.add(cantidad.subtract(stock).max(BigDecimal.ZERO));
-            fila.add(precio);
-            fila.add(importe);
+            fila.add(precio == null ? "Sin precio" : precio);
+            fila.add(importe == null ? "" : importe);
             return fila;
         }, versionId);
 
@@ -116,7 +130,7 @@ public class HojaPyc {
                 List.of("Solicitante", texto(c.solicitante())),
                 List.of("Aprobado por", texto(c.aprobadoPor()) + (c.aprobadoEn() == null ? ""
                         : " · " + FECHA.format(c.aprobadoEn().toInstant().atZone(LIMA)))),
-                List.of("Total (PEN)", total[0])));
+                List.of("Total (PEN)", sinPrecio[0] > 0 ? "INCOMPLETO" : total[0])));
         datos.put("columnas", columnas);
         datos.put("filas", filas);
         return datos;

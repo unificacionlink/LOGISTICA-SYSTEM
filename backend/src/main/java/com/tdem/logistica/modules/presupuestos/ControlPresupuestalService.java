@@ -106,7 +106,8 @@ public class ControlPresupuestalService {
                         budgetId == null ? "SIN_PRESUPUESTO_APROBADO" : "SKU_NO_PRESUPUESTADO"));
                 continue;
             }
-            monto = monto.add(f.pedido().multiply(f.precio()));
+            // Sin precio en alguna partida (DEC-L133) el monto no se conoce: queda null, no un total a medias.
+            monto = monto == null || f.precio() == null ? null : monto.add(f.pedido().multiply(f.precio()));
             BigDecimal disponible = f.programado().subtract(f.usado()).max(BigDecimal.ZERO);
             if (f.pedido().compareTo(disponible) > 0) {
                 desviaciones.add(new DesviacionDto(f.productId(), f.sku(), f.pedido(), disponible,
@@ -123,7 +124,7 @@ public class ControlPresupuestalService {
                   status, amount, justification, deviations, checked_by)
                 values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)""",
                 requestId, periodId, budgetId, versionId, desviaciones.isEmpty() ? "CUBIERTO" : "EXCEPCION_JUSTIFICADA",
-                budgetId == null ? null : monto.setScale(2, RoundingMode.HALF_UP),
+                budgetId == null || monto == null ? null : monto.setScale(2, RoundingMode.HALF_UP),
                 desviaciones.isEmpty() ? null : motivo, objectMapper.writeValueAsString(desviaciones), userId);
     }
 

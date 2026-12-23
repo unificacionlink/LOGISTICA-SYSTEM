@@ -34,6 +34,7 @@ class PresupuestosTest {
 
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private PresupuestoService service;
+	@org.springframework.beans.factory.annotation.Autowired private com.tdem.logistica.modules.maestro.PrecioPlazoService precios;
 	@Autowired private RequerimientoService requerimientos;
 
 	@DynamicPropertySource
@@ -101,11 +102,10 @@ class PresupuestosTest {
 		assertTrue(b.permisos().emitir());
 		assertFalse(service.obtener(id, logistica).permisos().editar());
 
-		// --- Emitir: exige aprobador del CECO y precio de venta en todas las partidas ---
+		// --- Emitir: exige aprobador del CECO; el precio puede faltar (DEC-L133) ---
+		jdbc.update("update ceco set approver_user_id = null where ceco_id = ?", ceco);
 		assertThrows(ApiException.class, () -> service.emitir(id, solicitante), "sin aprobador del CECO");
 		jdbc.update("update ceco set approver_user_id = ? where ceco_id = ?", aprobador.userId(), ceco);
-		assertThrows(ApiException.class, () -> service.emitir(id, solicitante), "AC01003 sin precio");
-		precio(tdem, ac3, "40");
 		b = service.emitir(id, solicitante);
 		assertEquals("EMITIDO", b.estado());
 		assertEquals("Aprobador de Prueba", b.aprobador());
@@ -130,6 +130,13 @@ class PresupuestosTest {
 		b = service.decidir(id, "APROBADO", null, aprobador);
 		assertEquals("APROBADO", b.estado());
 		assertEquals(1, b.versionVigente());
+		// --- Aprobado sin el precio de AC01003: lo toma al registrarse y queda congelado (DEC-L133) ---
+		assertEquals(1, service.obtener(id, pyc).lineasSinPrecio());
+		precios.registrarPrecio(ac3, empresa("GOYDELSAC"), new BigDecimal("99"), logistica);
+		assertEquals(1, service.obtener(id, pyc).lineasSinPrecio(), "el precio de otra empresa no se usa");
+		precios.registrarPrecio(ac3, tdem, new BigDecimal("40"), logistica);
+		assertEquals(0, service.obtener(id, pyc).lineasSinPrecio());
+		precios.registrarPrecio(ac3, tdem, new BigDecimal("50"), logistica);
 		assertNull(b.total(), "con dos productos el total daria los precios (DEC-L132)");
 		assertTrue(b.lineas().stream().allMatch(l -> l.precio() == null && l.importe() == null && !l.precioCongelado()));
 		assertEquals(0, new BigDecimal("345.00").compareTo(service.obtener(id, pyc).total()), "15 x 15 + 3 x 40");
@@ -160,7 +167,7 @@ class PresupuestosTest {
 		assertFalse(service.obtener(id, pyc).permisos().editar());
 		// Sigue rigiendo la version 1 hasta aprobar la 2.
 		assertEquals(1, b.versionVigente());
-		assertEquals(0, new BigDecimal("420.00").compareTo(service.obtener(id, gerencia).total()),
+		assertEquals(0, new BigDecimal("450.00").compareTo(service.obtener(id, gerencia).total()),
 				"precio vigente 20 mientras se edita");
 		service.emitir(id, solicitante);
 		assertEquals(2, service.decidir(id, "APROBADO", null, gerencia).versionVigente());

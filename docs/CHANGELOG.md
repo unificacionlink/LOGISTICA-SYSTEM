@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.108.0 — 2026-12-23
+
+Presupuestos con precio de venta pendiente (DEC-L133).
+
+- V73: `presupuesto_version_linea.sale_price` admite null (pendiente).
+- `PresupuestoService.emitir`/`congelar`: ya no exigen precio en todas las partidas; al aprobar se bloquean los productos para no perder un precio registrado a la vez.
+- `PreciosPendientes` (desde `PrecioPlazoService.escribirPrecio`, a mano o por margen): completa las partidas pendientes de la empresa y reenvía la versión a la hoja de PyC, que muestra «Sin precio» e «INCOMPLETO» mientras falte.
+- `ControlPresupuestalService`: monto null si una partida no tiene precio.
+- Test: `PresupuestosTest`.
+
 ## 0.107.0 — 2026-12-23
 
 Total estimado del presupuesto para solicitante y aprobador (DEC-L132).

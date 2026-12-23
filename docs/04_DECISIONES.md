@@ -5,6 +5,14 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L133 — El presupuesto avanza sin precio de venta y lo toma al registrarse (2026-12-23, v0.108.0).**
+  Pedido del usuario: un SKU sin precio impedía emitir el presupuesto y el solicitante dependía de Logística.
+  - Se emite y se aprueba con partidas sin precio; quedan pendientes (null) y el total, INCOMPLETO para quien ve precios.
+  - El **primer** precio que se registre para esa empresa (a mano o por el margen de TDEM) completa la partida de la versión
+    vigente y desde ahí queda congelado, como los demás. Los precios ya congelados nunca cambian.
+  - El control presupuestal sigue por cantidades; su monto queda vacío mientras falte un precio.
+  - La versión completada se vuelve a mandar a la hoja de PyC.
+
 - **DEC-L132 — Los precios no se muestran ni se pueden deducir para solicitante y aprobador (2026-12-23, v0.107.0).**
   Los usuarios pedían el precio unitario para presupuestar mejor; Gerencia no quiere que se conozca. Cambia en parte DEC-L128.
   - **Quién ve precios:** PYC, GERENCIA, LOGISTICA y ADMIN (`common/PreciosReservados.ve`).

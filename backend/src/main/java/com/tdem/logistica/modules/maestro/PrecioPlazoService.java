@@ -5,6 +5,7 @@ import com.tdem.logistica.common.AppConstants.Roles;
 import com.tdem.logistica.common.Auditoria;
 import com.tdem.logistica.modules.maestro.dto.PrecioVentaDto;
 import com.tdem.logistica.modules.maestro.dto.PreciosVentaDto;
+import com.tdem.logistica.modules.presupuestos.PreciosPendientes;
 import com.tdem.logistica.modules.stock.AlmacenCentral;
 import com.tdem.logistica.modules.stock.dto.EmpresaDto;
 import com.tdem.logistica.security.UsuarioPrincipal;
@@ -37,11 +38,14 @@ public class PrecioPlazoService {
     private final JdbcTemplate jdbc;
     private final Auditoria auditoria;
     private final AlmacenCentral almacenCentral;
+    private final PreciosPendientes preciosPendientes;
 
-    public PrecioPlazoService(JdbcTemplate jdbc, Auditoria auditoria, AlmacenCentral almacenCentral) {
+    public PrecioPlazoService(JdbcTemplate jdbc, Auditoria auditoria, AlmacenCentral almacenCentral,
+                              PreciosPendientes preciosPendientes) {
         this.jdbc = jdbc;
         this.auditoria = auditoria;
         this.almacenCentral = almacenCentral;
+        this.preciosPendientes = preciosPendientes;
     }
 
     /** Origen de un precio calculado con el margen de TDEM (DEC-L128); null = registrado a mano. */
@@ -105,6 +109,8 @@ public class PrecioPlazoService {
                 values (?, ?, ?, ?, ?, ?, ?)""", companyId, productId, precio, userId,
                 origen == null ? null : origen.marginId(), origen == null ? null : origen.costo(),
                 origen == null ? null : origen.orderId());
+        // DEC-L133: los presupuestos aprobados que esperaban este precio lo toman ahora.
+        preciosPendientes.completar(companyId, productId, precio);
 
         Map<String, Object> antes = new HashMap<>();
         antes.put("empresa", companyId);

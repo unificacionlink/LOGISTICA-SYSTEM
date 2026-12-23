@@ -317,7 +317,9 @@ export default function PresupuestoDetalle() {
     if (!id) return;
     const ok = await confirmar({
       titulo: "¿Emitir el presupuesto?",
-      mensaje: `Pasa a aprobación con ${d.lineas.length} ${d.lineas.length === 1 ? "partida" : "partidas"}.`,
+      mensaje: `Pasa a aprobación con ${d.lineas.length} ${d.lineas.length === 1 ? "partida" : "partidas"}.${
+        d.lineasSinPrecio > 0 ? ` ${d.lineasSinPrecio} sin precio: se completa cuando Logística o PyC lo registren.` : ""
+      }`,
       confirmar: "Emitir",
     });
     if (ok) await ejecutar(() => emitirPresupuesto(id));
