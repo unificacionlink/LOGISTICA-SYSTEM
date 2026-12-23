@@ -5,6 +5,8 @@ import { useRealtime } from "../realtime/useRealtime";
 import { useAuth } from "../auth/AuthContext";
 import Button from "./ui/Button";
 import { Card, CardBody } from "./ui/Card";
+import { puedeDecidirOrden } from "./compras/formato";
+import { destinoNotificacion } from "./destinoNotificacion";
 
 /**
  * Aviso discreto cuando llega un evento en vivo (aviso de la campana, caja
@@ -15,16 +17,18 @@ export default function Toast() {
   const { usuario, tieneAlgunRol } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [mensaje, setMensaje] = useState<{ texto: string; ir: string } | null>(null);
+  const [mensaje, setMensaje] = useState<{ texto: string; ir: string | null } | null>(null);
 
   // DEC-L076: cada aviso nuevo de la campana se muestra un momento, salvo que ya
   // se este mirando ese requerimiento (la pantalla se actualiza sola).
   useEffect(() => {
     return onNotificacion((n) => {
       if (n.requestId && location.pathname === `/requerimientos/${n.requestId}`) return;
-      setMensaje({ texto: n.detalle ? `${n.titulo}. ${n.detalle}` : `${n.titulo}.`, ir: n.requestId ? `/requerimientos?req=${n.requestId}` : "/requerimientos" });
+      const ir = destinoNotificacion(n);
+      if (ir && location.pathname + location.search === ir) return;
+      setMensaje({ texto: n.detalle ? `${n.titulo}. ${n.detalle}` : `${n.titulo}.`, ir });
     });
-  }, [onNotificacion, location.pathname]);
+  }, [onNotificacion, location.pathname, location.search]);
 
   // DEC-L054: Logistica autorizo, observo o regularizo la compra con caja chica del proyecto.
   useEffect(() => {
@@ -53,9 +57,11 @@ export default function Toast() {
   useEffect(() => {
     if (!tieneAlgunRol("GERENCIA", "LOGISTICA", "ADMIN")) return;
     return onOrdenDeCompra((o) => {
-      // DEC-L061: solo la OC recien emitida por otro; quien la emitio no la decide.
+      // DEC-L061: solo la OC recien emitida por otro y que este usuario puede decidir.
+      // La que espera a PyC o a Gerencia ya llega como aviso de la campana (DEC-L119).
       const ir = `/compras/ordenes/${o.orderId}`;
       if (o.status !== "POR_APROBAR" || o.createdById === usuario?.id || location.pathname === ir) return;
+      if (o.nivelAprobacion !== "LOGISTICA" || !puedeDecidirOrden(o, usuario?.id, tieneAlgunRol)) return;
       setMensaje({ texto: `Nueva orden de compra por aprobar: ${o.orderCode}.`, ir });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,15 +85,17 @@ export default function Toast() {
           <div className="min-w-0 flex-1">
             <p className="text-sm text-slate-700">{mensaje.texto}</p>
             <div className="mt-3 flex gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  navigate(mensaje.ir);
-                  setMensaje(null);
-                }}
-              >
-                Ver
-              </Button>
+              {mensaje.ir && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (mensaje.ir) navigate(mensaje.ir);
+                    setMensaje(null);
+                  }}
+                >
+                  Ver
+                </Button>
+              )}
               <Button size="sm" variant="ghost" icon={<X className="size-3.5" />} onClick={() => setMensaje(null)}>
                 Cerrar
               </Button>

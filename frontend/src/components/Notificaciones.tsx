@@ -8,6 +8,7 @@ import {
   type Notificacion,
 } from "../api/notificaciones";
 import { useDatos } from "../api/useDatos";
+import { destinoNotificacion } from "./destinoNotificacion";
 import Button from "./ui/Button";
 import EmptyState from "./ui/EmptyState";
 import PanelLateral from "./ui/PanelLateral";
@@ -60,9 +61,8 @@ export default function Notificaciones({
 
   async function abrir(n: Notificacion) {
     setAbierto(false);
-    if (n.tipo === "PRODUCTO_SOLICITADO") navigate("/catalogo?tab=solicitudes");
-    else if (n.tipo === "OC_POR_APROBAR") navigate("/aprobaciones");
-    else if (n.requestId) navigate(`/requerimientos?req=${n.requestId}`);
+    const destino = destinoNotificacion(n);
+    if (destino) navigate(destino);
     if (!n.leida) {
       const res = await marcarNotificacionLeida(n.id);
       if (res.ok && res.result) bandeja.mutar(res.result);

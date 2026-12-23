@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.104.2",
+    titulo: "Los avisos llevan al lugar correcto",
+    cambios: [
+      "El aviso que aparece al llegar una notificación lleva al mismo lugar que la campana: la orden de compra por aprobar abre Aprobaciones y la solicitud de alta de producto abre las solicitudes del catálogo.",
+      "El aviso de una orden de compra nueva por aprobar solo le aparece a quien puede aprobarla.",
+    ],
+  },
+  {
     version: "0.104.1",
     titulo: "El Inicio lleva al lugar correcto",
     cambios: [

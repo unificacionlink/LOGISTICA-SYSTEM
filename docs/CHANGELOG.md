@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.104.2 — 2026-12-23
+
+El aviso en vivo (Toast) lleva al mismo lugar que la campana.
+
+- `components/destinoNotificacion.ts`: una sola regla de destino por tipo de aviso (`PRODUCTO_SOLICITADO` → `/catalogo?tab=solicitudes`, `OC_POR_APROBAR` → `/aprobaciones`, con REQ → `/requerimientos?req=<id>`, si no ninguno), usada por `Notificaciones` y `Toast`. Antes el Toast mandaba la OC por aprobar a `/requerimientos` y la solicitud de alta al REQ; sin destino ya no muestra «Ver».
+- Toast de `onOrdenDeCompra`: solo la OC de nivel LOGISTICA que el usuario puede decidir (`puedeDecidirOrden`); la de PyC/Gerencia ya llega como aviso de la campana (DEC-L119) y no se duplica.
+
 ## 0.104.1 — 2026-12-23
 
 Los enlaces del dashboard (pestaña Proceso, «Trabajo pendiente por etapa») llevan a lo que cuentan.
