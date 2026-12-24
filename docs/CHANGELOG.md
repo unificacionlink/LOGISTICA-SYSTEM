@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.110.1 — 2026-12-24
+
+La precarga al pasar el mouse ya no recarga la página tras un despliegue.
+
+- `paginas.ts`: `conRecarga` expone `precargar()`, que ignora el fallo (sin recarga ni error en el registro); solo abrir la pantalla recarga. Lo usan `precargarPagina` y `Novedades`.
+
 ## 0.110.0 — 2026-12-24
 
 El solicitante corrige su requerimiento pendiente de aprobación (DEC-L135).

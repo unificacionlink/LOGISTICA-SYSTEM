@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.110.1",
+    titulo: "Actualizaciones sin interrupciones",
+    cambios: [
+      "Tras una actualización, la página ya no se recarga sola por pasar el mouse sobre el menú o un enlace mientras llenas un formulario.",
+    ],
+  },
+  {
     version: "0.110.0",
     titulo: "Corregir un requerimiento ya enviado",
     cambios: [

@@ -8,14 +8,18 @@ import { lazy, type ComponentType } from "react";
 
 const CLAVE_RECARGA = "logistica.recarga-por-deploy";
 
-type Carga = () => Promise<{ default: ComponentType }>;
+/** Al hacer clic, `carga()`; al pasar el mouse, `carga.precargar()`: true si ya quedó descargada. */
+type ConRecarga<T> = (() => Promise<T>) & { precargar: () => Promise<boolean> };
+type Carga = ConRecarga<{ default: ComponentType }>;
 
 /**
  * Tras un deploy los archivos de la version anterior ya no existen: si una
  * pantalla no se puede descargar, se recarga una vez para traer el index nuevo.
+ * Precargar nunca recarga ni reporta el fallo: con solo pasar el mouse se perderia
+ * lo que el usuario esta escribiendo.
  */
-export function conRecarga<T>(cargar: () => Promise<T>): () => Promise<T> {
-  return () =>
+export function conRecarga<T>(cargar: () => Promise<T>): ConRecarga<T> {
+  const alAbrir = () =>
     cargar().then(
       (m) => {
         try {
@@ -38,6 +42,12 @@ export function conRecarga<T>(cargar: () => Promise<T>): () => Promise<T> {
         return new Promise<never>(() => {});
       },
     );
+  const precargar = () =>
+    cargar().then(
+      () => true,
+      () => false,
+    );
+  return Object.assign(alAbrir, { precargar });
 }
 
 const c = {
@@ -160,5 +170,7 @@ export function precargarPagina(to: string) {
   const carga = DEL_MENU[ruta] ?? DETALLES.find(([patron]) => patron.test(ruta))?.[1];
   if (!carga || precargadas.has(carga)) return;
   precargadas.add(carga);
-  carga().catch(() => precargadas.delete(carga));
+  void carga.precargar().then((ok) => {
+    if (!ok) precargadas.delete(carga);
+  });
 }
