@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.110.0",
+    titulo: "Corregir un requerimiento ya enviado",
+    cambios: [
+      "Si te faltó algo, abre tu requerimiento y usa «Corregir» mientras siga pendiente de aprobación. No hace falta que el aprobador lo observe.",
+      "Mientras lo corriges sale de la bandeja del aprobador. Al terminar, reenvíalo: conserva su número.",
+    ],
+  },
+  {
     version: "0.109.0",
     titulo: "Cerrar un CECO terminado",
     cambios: [

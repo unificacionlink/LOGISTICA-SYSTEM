@@ -25,10 +25,12 @@ public class RequerimientoController {
     private final ResumenSolicitanteService resumen;
     private final DevolucionRequerimientoService devolucion;
     private final CorteNumeracionService numeracion;
+    private final RetiroRequerimientoService retiro;
 
     public RequerimientoController(RequerimientoService service, BandejaService bandeja,
                                    ResumenSolicitanteService resumen, DevolucionRequerimientoService devolucion,
-                                   CorteNumeracionService numeracion) {
+                                   CorteNumeracionService numeracion, RetiroRequerimientoService retiro) {
+        this.retiro = retiro;
         this.devolucion = devolucion;
         this.numeracion = numeracion;
         this.service = service;
@@ -149,6 +151,13 @@ public class RequerimientoController {
             @PathVariable UUID id, @jakarta.validation.Valid @RequestBody DevolverRequest request,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ApiResponse.ok(devolucion.devolver(id, request.motivo(), principal), "Requerimiento devuelto para corregir.");
+    }
+
+    /** DEC-L135: el solicitante lo retira de la aprobacion para corregirlo. */
+    @PostMapping("/{id}/retirar")
+    public ApiResponse<RequerimientoDetalleDto> retirar(@PathVariable UUID id,
+                                                        @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(retiro.retirar(id, principal), "Requerimiento retirado: corrígelo y reenvíalo.");
     }
 
     @PostMapping("/{id}/enviar")

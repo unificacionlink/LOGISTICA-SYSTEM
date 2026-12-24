@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { invalidar } from "../api/cache";
 import { useDatos } from "../api/useDatos";
 import { ConsolidadoEstadoBadge } from "../components/compras/etiquetas";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 import { decidirAprobacion } from "../api/aprobaciones";
 import { obtenerDetalleCompra } from "../api/compras";
 import { obtenerFormularioCajaChica } from "../api/cajachica";
-import { devolverRequerimiento, enviarRequerimiento, obtenerRequerimiento, programarEntrega } from "../api/requerimientos";
+import { devolverRequerimiento, enviarRequerimiento, obtenerRequerimiento, programarEntrega, retirarRequerimiento } from "../api/requerimientos";
 import type { FormularioCajaChica } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useRealtime } from "../realtime/useRealtime";
@@ -66,6 +66,7 @@ export default function RequerimientoDetalle() {
   const [msgEnvio, setMsgEnvio] = useState<string | null>(null);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const confirmar = useConfirmar();
+  const navigate = useNavigate();
   const [decidiendo, setDecidiendo] = useState(false);
   const [programando, setProgramando] = useState(false);
   const [fechaProgramada, setFechaProgramada] = useState("");
@@ -113,6 +114,27 @@ export default function RequerimientoDetalle() {
       }
       setMsgEnvio(res.message);
       cargar();
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  /** DEC-L135: sale de la aprobacion y se abre para corregirlo; al terminar se reenvia. */
+  async function onRetirar() {
+    if (!id || !detalle) return;
+    const r = await confirmar({
+      titulo: `¿Corregir ${detalle.requerimiento.code}?`,
+      mensaje: "Sale de la bandeja del aprobador hasta que lo reenvíes.",
+      confirmar: "Corregir",
+    });
+    if (!r) return;
+    setEnviando(true);
+    setErrorEnvio(null);
+    try {
+      const res = await retirarRequerimiento(id);
+      cargar();
+      if (res.ok) navigate(`/requerimientos/${id}/editar`);
+      else setErrorEnvio(res.message);
     } finally {
       setEnviando(false);
     }
@@ -278,6 +300,11 @@ export default function RequerimientoDetalle() {
           <>
             <BotonVer documento={pdfRequerimiento(requerimiento.id, requerimiento.code)} />
             <EstadoBadge estado={requerimiento.status} />
+            {esDueno && requerimiento.status === "PENDIENTE_APROBACION" && (
+              <Button size="sm" variant="secondary" loading={enviando} onClick={() => void onRetirar()}>
+                Corregir
+              </Button>
+            )}
             {puedeDevolver && (
               <MenuAcciones acciones={[{ label: "Devolver para corregir", onClick: () => void onDevolver() }]} />
             )}

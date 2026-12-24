@@ -385,6 +385,11 @@ public class TrackingService {
             }
             ev.add(new EventoDto(instant(a.getCreatedAt()), "Aprobación",
                     i == 0 ? "Enviado a aprobación" : "Reenviado a aprobación", solicitante, null));
+            if (com.tdem.logistica.modules.requerimientos.RetiroRequerimientoService.COMENTARIO.equals(a.getComment())) {
+                ev.add(new EventoDto(instant(a.getDecidedAt()), "Aprobación", a.getDecisionReason(),
+                        nombreUsuario(a.getDecidedBy()), null)); // DEC-L135
+                continue;
+            }
             if (a.getDecidedAt() != null) {
                 String accion = switch (a.getStatus()) {
                     case EstadoAprobacion.APROBADO -> "Aprobado";

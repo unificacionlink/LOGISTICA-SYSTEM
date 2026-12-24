@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { invalidar } from "../../api/cache";
 import { useDatos } from "../../api/useDatos";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, Clock3, ExternalLink, X } from "lucide-react";
 import { decidirAprobacion } from "../../api/aprobaciones";
 import { obtenerDetalleCompra } from "../../api/compras";
-import { devolverRequerimiento, enviarRequerimiento, obtenerAvance, obtenerRequerimiento } from "../../api/requerimientos";
+import { devolverRequerimiento, enviarRequerimiento, obtenerAvance, obtenerRequerimiento, retirarRequerimiento } from "../../api/requerimientos";
 import { obtenerTracking } from "../../api/tracking";
 import type { AvanceItem, EtapaCompraItem, FilaBandeja, Requerimiento } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
@@ -158,6 +158,7 @@ export default function PanelRequerimiento({
 }) {
   const { usuario } = useAuth();
   const confirmar = useConfirmar();
+  const navigate = useNavigate();
   const [verCompras, setVerCompras] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -243,6 +244,31 @@ export default function PanelRequerimiento({
       }
       if (res.ok) recargar(res.message);
       else setErrorAccion(res.message);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  /** DEC-L135: sale de la aprobacion y se abre para corregirlo; al terminar se reenvia. */
+  async function onRetirar() {
+    if (!detalle) return;
+    const ok = await confirmar({
+      titulo: `¿Corregir ${detalle.requerimiento.code}?`,
+      mensaje: "Sale de la bandeja del aprobador hasta que lo reenvíes.",
+      confirmar: "Corregir",
+    });
+    if (!ok) return;
+    setProcesando(true);
+    try {
+      const res = await retirarRequerimiento(id);
+      if (res.ok) {
+        recargar(res.message);
+        navigate(`/requerimientos/${id}/editar`);
+      } else {
+        // El aprobador pudo decidir antes: se muestra su estado real.
+        invalidar(`req:${id}`, `tracking:${id}`);
+        setErrorAccion(res.message);
+      }
     } finally {
       setProcesando(false);
     }
@@ -338,6 +364,11 @@ export default function PanelRequerimiento({
                     Rechazar
                   </Button>
                 </>
+              )}
+              {esDueno && r.status === "PENDIENTE_APROBACION" && (
+                <Button size="sm" variant="secondary" loading={procesando} onClick={() => void onRetirar()}>
+                  Corregir
+                </Button>
               )}
               {editable && (
                 <>

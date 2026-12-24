@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.110.0 — 2026-12-24
+
+El solicitante corrige su requerimiento pendiente de aprobación (DEC-L135).
+
+- `RetiroRequerimientoService` + `POST /api/requerimientos/{id}/retirar` (solo el dueño, `PENDIENTE_APROBACION`): la aprobación pendiente queda cerrada con comentario `RETIRADO_POR_SOLICITANTE` y el REQ OBSERVADO, auditado.
+- `AprobacionService.decidir` y el retiro bloquean el REQ antes de leerlo (`RequerimientoRepository.bloquear*`).
+- Tracking: evento «Retirado por el solicitante para corregirlo»; el detalle no lo muestra como observación.
+- Panel y ficha: botón «Corregir», que abre la edición.
+- Test: `CorrelativoRequerimientoTest`.
+
 ## 0.109.0 — 2026-12-24
 
 Cierre de CECO por ADMIN (DEC-L134).

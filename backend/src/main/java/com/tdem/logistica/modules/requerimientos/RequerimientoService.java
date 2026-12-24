@@ -203,6 +203,8 @@ public class RequerimientoService {
             observacion = aprobaciones.stream()
                     .filter(a -> EstadoAprobacion.OBSERVADO.equals(a.getStatus()))
                     .reduce((primera, ultima) -> ultima)
+                    // DEC-L135: retirado por el solicitante, nadie lo observo.
+                    .filter(a -> !RetiroRequerimientoService.COMENTARIO.equals(a.getComment()))
                     .map(a -> new ObservacionDto(a.getDecisionReason(),
                             a.getDecidedBy() == null ? null : usuarioRepository.findById(a.getDecidedBy())
                                     .map(Usuario::getDisplayName).orElse(null),

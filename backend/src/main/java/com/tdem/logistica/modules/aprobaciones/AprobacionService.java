@@ -11,6 +11,7 @@ import com.tdem.logistica.modules.aprobaciones.dto.AprobacionPendienteDto;
 import com.tdem.logistica.modules.aprobaciones.dto.DecidirAprobacionRequest;
 import com.tdem.logistica.modules.compras.AbastecimientoService;
 import com.tdem.logistica.modules.requerimientos.RequerimientoMapper;
+import com.tdem.logistica.modules.requerimientos.RetiroRequerimientoService;
 import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDto;
 import com.tdem.logistica.modules.stock.StockService;
 import com.tdem.logistica.realtime.RealtimeNotifier;
@@ -106,6 +107,7 @@ public class AprobacionService {
                     : "El motivo es obligatorio para observar.");
         }
 
+        requerimientoRepository.bloquearPorAprobacion(approvalId);
         Aprobacion aprobacion = aprobacionRepository.findById(approvalId)
                 .orElseThrow(() -> ApiException.notFound("Aprobacion no encontrada."));
         // Las OC se deciden en OrdenCompraService (DEC-L061).
@@ -113,7 +115,9 @@ public class AprobacionService {
             throw ApiException.notFound("Aprobacion no encontrada.");
         }
         if (!EstadoAprobacion.PENDIENTE.equals(aprobacion.getStatus())) {
-            throw ApiException.badRequest("Esta aprobacion ya fue decidida.");
+            throw ApiException.badRequest(RetiroRequerimientoService.COMENTARIO.equals(aprobacion.getComment())
+                    ? "El solicitante lo retiró para corregirlo; te llegará de nuevo cuando lo reenvíe."
+                    : "Esta aprobacion ya fue decidida.");
         }
 
         Requerimiento requerimiento = requerimientoRepository.findById(aprobacion.getEntityId())

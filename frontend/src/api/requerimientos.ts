@@ -94,6 +94,11 @@ export function enviarRequerimiento(id: string, justificacionPresupuestal?: stri
   return http.post<Requerimiento>(`/api/requerimientos/${id}/enviar`, { justificacionPresupuestal });
 }
 
+/** DEC-L135: el solicitante retira su REQ pendiente de aprobacion para corregirlo. */
+export function retirarRequerimiento(id: string) {
+  return http.post<RequerimientoDetalle>(`/api/requerimientos/${id}/retirar`, {});
+}
+
 /** DEC-L106: Logistica devuelve un REQ aprobado para corregirlo; vuelve a aprobacion al reenviarlo. */
 export function devolverRequerimiento(id: string, motivo: string) {
   return http.post<RequerimientoDetalle>(`/api/requerimientos/${id}/devolver`, { motivo });

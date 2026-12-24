@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L135 — El solicitante retira su requerimiento pendiente para corregirlo (2026-12-24, v0.110.0).**
+  Lo pidieron los coordinadores de Sullana y Piura: para agregar un producto dependían de que el aprobador lo observara.
+  - Solo el **dueño** y solo en `PENDIENTE_APROBACION`; vale para todos los solicitantes. No alcanza a los REQ de sus compañeros de CECO.
+  - Sale de la bandeja del aprobador (nadie aprueba algo que se está cambiando) y queda `OBSERVADO`, sin estado nuevo; al
+    reenviarlo conserva su número, recalcula la fecha y pasa otra vez el control presupuestal.
+  - Si el aprobador decide primero, ya no se retira. Una vez aprobado sigue DEC-L106 (lo devuelve Logística).
+
 - **DEC-L134 — ADMIN cierra un CECO y la sincronización no lo reactiva (2026-12-24, v0.109.0).**
   RR.HH. no permite dar de baja el 1300 (Huancayo, proyecto terminado, aún con personal) y el sync reactivaba todo CECO que
   RR.HH. enviara. Cambia en parte DEC-L031.

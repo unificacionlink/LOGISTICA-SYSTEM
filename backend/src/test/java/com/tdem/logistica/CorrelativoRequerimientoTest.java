@@ -13,6 +13,8 @@ import com.tdem.logistica.modules.requerimientos.CorteNumeracionService;
 import com.tdem.logistica.modules.requerimientos.DevolucionRequerimientoService;
 import com.tdem.logistica.modules.requerimientos.dto.RequerimientoDetalleDto;
 import com.tdem.logistica.modules.requerimientos.RequerimientoService;
+import com.tdem.logistica.modules.requerimientos.RetiroRequerimientoService;
+import com.tdem.logistica.modules.tracking.TrackingService;
 import com.tdem.logistica.modules.requerimientos.dto.BandejaDto;
 import com.tdem.logistica.modules.requerimientos.dto.CrearRequerimientoRequest;
 import com.tdem.logistica.modules.requerimientos.dto.ItemRequerimientoRequest;
@@ -53,6 +55,8 @@ class CorrelativoRequerimientoTest {
 	@Autowired private BandejaService bandeja;
 	@Autowired private DocumentosService documentos;
 	@Autowired private DevolucionRequerimientoService devolucion;
+	@Autowired private RetiroRequerimientoService retiro;
+	@Autowired private TrackingService tracking;
 	@Autowired private MaestroService maestro;
 	@Autowired private CorteNumeracionService corte;
 
@@ -196,6 +200,46 @@ class CorrelativoRequerimientoTest {
 		requerimientos.enviar(req.id(), solicitante);
 		assertEquals("EN_ATENCION", aprobaciones.decidir(requerimientos.obtener(req.id(), aprobador).pendingApprovalId(),
 				new DecidirAprobacionRequest("APROBADO", null, null), aprobador).status());
+		assertEquals(0, new BigDecimal("2").compareTo(requerimientos.obtener(req.id(), solicitante).items().get(0).cantidad()));
+	}
+
+	/** DEC-L135: el solicitante retira su REQ pendiente, lo corrige y lo reenvia. */
+	@Test
+	void solicitanteRetiraSuPendienteParaCorregirlo() {
+		UsuarioPrincipal solicitante = new UsuarioPrincipal(usuario("solicitante@logistica.test"), List.of("SOLICITANTE"));
+		UsuarioPrincipal aprobador = new UsuarioPrincipal(usuario("aprobador@logistica.test"), List.of("APROBADOR"));
+		jdbc.update("update ceco set approver_user_id = ? where approver_user_id is null", aprobador.userId());
+		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
+
+		RequerimientoDto req = requerimientos.crear(solicitud(4), solicitante);
+		assertThrows(ApiException.class, () -> retiro.retirar(req.id(), solicitante), "un borrador no se retira");
+		String codigo = requerimientos.enviar(req.id(), solicitante).code();
+		UUID aprobacion = requerimientos.obtener(req.id(), aprobador).pendingApprovalId();
+
+		// --- Solo su dueno ---
+		assertThrows(ApiException.class, () -> retiro.retirar(req.id(), aprobador));
+		assertThrows(ApiException.class, () -> retiro.retirar(req.id(), logistica));
+
+		RequerimientoDetalleDto retirado = retiro.retirar(req.id(), solicitante);
+		assertEquals("OBSERVADO", retirado.requerimiento().status());
+		assertNull(retirado.observacion(), "nadie lo observo");
+		assertTrue(aprobaciones.listarPendientes(aprobador).stream()
+				.noneMatch(a -> a.requerimiento().id().equals(req.id())), "sale de la bandeja del aprobador");
+		ApiException tarde = assertThrows(ApiException.class, () -> aprobaciones.decidir(aprobacion,
+				new DecidirAprobacionRequest("APROBADO", null, null), aprobador));
+		assertTrue(tarde.getMessage().contains("retiró"), tarde.getMessage());
+		assertTrue(tracking.obtener(req.id(), solicitante).eventos().stream()
+				.anyMatch(e -> e.toString().contains("Retirado por el solicitante")));
+		assertEquals(1, jdbc.queryForObject("""
+				select count(*) from log_cambios where entidad = 'REQUERIMIENTO' and entidad_id = ? and accion = 'RETIRAR'""",
+				Integer.class, req.id()));
+
+		// --- Corregido y reenviado: mismo numero; aprobado ya no se retira ---
+		requerimientos.actualizar(req.id(), solicitud(2), solicitante);
+		assertEquals(codigo, requerimientos.enviar(req.id(), solicitante).code());
+		aprobaciones.decidir(requerimientos.obtener(req.id(), aprobador).pendingApprovalId(),
+				new DecidirAprobacionRequest("APROBADO", null, null), aprobador);
+		assertThrows(ApiException.class, () -> retiro.retirar(req.id(), solicitante));
 		assertEquals(0, new BigDecimal("2").compareTo(requerimientos.obtener(req.id(), solicitante).items().get(0).cantidad()));
 	}
 
