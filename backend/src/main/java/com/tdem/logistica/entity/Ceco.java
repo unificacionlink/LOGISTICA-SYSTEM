@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -30,6 +31,13 @@ public class Ceco {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    /** Cerrado por ADMIN (DEC-L134): el sync de RR.HH. no lo reactiva. Null = no cerrado. */
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "closed_by")
+    private UUID closedBy;
 
     /** Aprobador asignado (DEC-L030); null = cualquier APROBADOR/GERENCIA. Se escribe desde AdminService. */
     @Column(name = "approver_user_id", insertable = false, updatable = false)

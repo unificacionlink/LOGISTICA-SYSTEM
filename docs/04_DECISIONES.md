@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L134 — ADMIN cierra un CECO y la sincronización no lo reactiva (2026-12-24, v0.109.0).**
+  RR.HH. no permite dar de baja el 1300 (Huancayo, proyecto terminado, aún con personal) y el sync reactivaba todo CECO que
+  RR.HH. enviara. Cambia en parte DEC-L031.
+  - **Cerrado** (`ceco.closed_at`) es distinto de **inactivo** (RR.HH. dejó de enviarlo): solo ADMIN lo cierra, con motivo, y lo reabre.
+  - Los módulos siguen leyendo solo `ceco.active`, que en un CECO cerrado siempre es falso (check en la BD).
+  - El personal conserva su CECO en el padrón; lo que ya estaba en curso continúa.
+
 - **DEC-L133 — El presupuesto avanza sin precio de venta y lo toma al registrarse (2026-12-23, v0.108.0).**
   Pedido del usuario: un SKU sin precio impedía emitir el presupuesto y el solicitante dependía de Logística.
   - Se emite y se aprueba con partidas sin precio; quedan pendientes (null) y el total, INCOMPLETO para quien ve precios.

@@ -115,7 +115,8 @@ public class AdminService {
                 });
         List<CecoAdminDto> cecosDto = cecoRepository.findAllConEmpresa().stream()
                 .map(c -> new CecoAdminDto(c.getCecoId(), c.getEmpresa().getCode(), c.getCode(), c.getName(), c.isActive(),
-                        c.getApproverUserId(), c.getBackupApproverUserId(), direcciones.get(c.getCecoId())))
+                        c.getApproverUserId(), c.getBackupApproverUserId(), direcciones.get(c.getCecoId()),
+                        c.getClosedAt() != null))
                 .toList();
         Timestamp ultima = jdbc.queryForObject(
                 "select max(source_synced_at) from personal where fuente = 'RRHH_SYNC'", Timestamp.class);
@@ -342,6 +343,46 @@ public class AdminService {
         c.setName(CodigoCeco.nombre(r.nombre())); // DEC-L033
         c.setActive(true);
         cecoRepository.save(c);
+        return datos(principal);
+    }
+
+    /**
+     * Cierra un CECO terminado (DEC-L134): nadie pide para el y el sync de RR.HH. no lo
+     * reactiva. Lo que ya estaba en curso sigue su camino. Se audita con el motivo.
+     */
+    @Transactional
+    public AdminDatosDto cerrarCeco(UUID cecoId, String motivo, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        if (motivo == null || motivo.isBlank()) {
+            throw ApiException.badRequest("Indica el motivo del cierre.");
+        }
+        Ceco c = cecoRepository.findById(cecoId).orElseThrow(() -> ApiException.notFound("CECO no encontrado."));
+        if (c.getClosedAt() != null) {
+            throw ApiException.badRequest("El CECO " + c.getCode() + " ya esta cerrado.");
+        }
+        boolean activo = c.isActive();
+        c.setActive(false);
+        c.setClosedAt(Instant.now());
+        c.setClosedBy(principal.userId());
+        cecoRepository.save(c);
+        auditoria.registrar("CECO", cecoId, "CERRAR", Map.of("activo", activo),
+                Map.of("activo", false, "motivo", motivo.trim()), principal.userId());
+        return datos(principal);
+    }
+
+    /** Reabre un CECO cerrado (DEC-L134); desde ahi lo vuelve a llevar el sync de RR.HH. */
+    @Transactional
+    public AdminDatosDto reabrirCeco(UUID cecoId, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        Ceco c = cecoRepository.findById(cecoId).orElseThrow(() -> ApiException.notFound("CECO no encontrado."));
+        if (c.getClosedAt() == null) {
+            throw ApiException.badRequest("El CECO " + c.getCode() + " no esta cerrado.");
+        }
+        c.setActive(true);
+        c.setClosedAt(null);
+        c.setClosedBy(null);
+        cecoRepository.save(c);
+        auditoria.registrar("CECO", cecoId, "REABRIR", Map.of("activo", false), Map.of("activo", true), principal.userId());
         return datos(principal);
     }
 

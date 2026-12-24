@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { useDatos } from "../api/useDatos";
 import { useSearchParams } from "react-router-dom";
 import { Bug, Building2, Contact, Landmark, MapPin, RefreshCw, ScrollText, Users } from "lucide-react";
-import { crearCeco, fijarDireccionCeco, obtenerAdmin, sincronizarRrhh } from "../api/admin";
-import type { AdminDatos } from "../api/types";
+import { cerrarCeco, crearCeco, fijarDireccionCeco, obtenerAdmin, reabrirCeco, sincronizarRrhh } from "../api/admin";
+import type { AdminDatos, CecoAdmin } from "../api/types";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Card, CardBody } from "../components/ui/Card";
+import { useConfirmar } from "../components/ui/Confirmacion";
 import EmptyState from "../components/ui/EmptyState";
 import Field, { inputClass } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
@@ -127,6 +128,9 @@ type Aplicar = (res: { ok: boolean; result: AdminDatos | null; message: string }
 
 // ---------------------------------------------------------------- CECOs
 
+/** Opción del filtro que muestra los CECOs cerrados por un administrador. */
+const CERRADOS = "cerrados";
+
 function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar }) {
   const empresasManuales = datos.empresas.filter((e) => e.altaManual);
   const [creando, setCreando] = useState(false);
@@ -150,9 +154,34 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
       .sort((a, b) => rango(a[0]) - rango(b[0]))
       .map(([code, n]) => ({ code, n, label: EMPRESAS.find((e) => e.code === code)?.label ?? code }));
   }, [activos]);
-  const visibles = filtroEmpresa ? activos.filter((c) => c.empresaCode === filtroEmpresa) : activos;
+  // Cerrados por un administrador (DEC-L134): se ven aparte, solo para reabrirlos.
+  const cerrados = useMemo(() => datos.cecos.filter((c) => c.cerrado), [datos.cecos]);
+  const verCerrados = filtroEmpresa === CERRADOS && cerrados.length > 0;
+  const opciones = [
+    { code: null as string | null, label: "Todas", n: activos.length },
+    ...empresasConCecos,
+    ...(cerrados.length > 0 ? [{ code: CERRADOS, label: "Cerrados", n: cerrados.length }] : []),
+  ];
+  const confirmar = useConfirmar();
+  const visibles = verCerrados ? cerrados : filtroEmpresa && filtroEmpresa !== CERRADOS ? activos.filter((c) => c.empresaCode === filtroEmpresa) : activos;
   // Aprobador del CECO (DEC-L030): se asigna desde la ficha del usuario (DEC-L037).
   const nombres = useMemo(() => new Map(datos.usuarios.map((u) => [u.id, u.nombre])), [datos.usuarios]);
+
+  async function onCerrar(c: CecoAdmin) {
+    const r = await confirmar({
+      titulo: `¿Cerrar el CECO ${c.code} ${c.nombre}?`,
+      mensaje: "Nadie podrá pedir para este CECO. Lo que ya está en curso continúa.",
+      confirmar: "Cerrar CECO",
+      peligro: true,
+      motivo: "Motivo del cierre",
+    });
+    if (r) aplicar(await cerrarCeco(c.id, r.motivo));
+  }
+
+  async function onReabrir(c: CecoAdmin) {
+    const r = await confirmar({ titulo: `¿Reabrir el CECO ${c.code} ${c.nombre}?`, confirmar: "Reabrir" });
+    if (r && aplicar(await reabrirCeco(c.id)) && cerrados.length === 1) setFiltroEmpresa(null);
+  }
 
   async function onCrear(e: React.FormEvent) {
     e.preventDefault();
@@ -207,9 +236,9 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
           )}
         </div>
       )}
-      {empresasConCecos.length > 1 && (
+      {opciones.length > 2 && (
         <div role="radiogroup" aria-label="Empresa" className="mb-3 inline-flex rounded-md border border-slate-200 bg-white p-0.5">
-          {[{ code: null as string | null, label: "Todas", n: activos.length }, ...empresasConCecos].map((e) => (
+          {opciones.map((e) => (
             <button
               key={e.code ?? "todas"}
               type="button"
@@ -226,7 +255,7 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
         </div>
       )}
       <Card className="overflow-hidden">
-        {activos.length === 0 ? (
+        {visibles.length === 0 ? (
           <EmptyState icon={Building2} title="Aún no hay CECOs" />
         ) : (
           <table className="tabla">
@@ -239,6 +268,7 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
                 <th className={thClass}>Suplente</th>
                 <th className={thClass}>Dirección de entrega</th>
                 <th className={thClass}>Origen</th>
+                <th className={thClass} aria-label="Acciones" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -256,9 +286,18 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
                       {c.suplenteId ? (nombres.get(c.suplenteId) ?? "—") : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="px-5 py-1.5 text-xs">
-                      <CeldaDireccion cecoId={c.id} direccion={c.direccion} aplicar={aplicar} />
+                      {c.cerrado ? (
+                        (c.direccion ?? "—")
+                      ) : (
+                        <CeldaDireccion cecoId={c.id} direccion={c.direccion} aplicar={aplicar} />
+                      )}
                     </td>
                     <td className="px-5 py-2.5 text-xs text-slate-500">{manual ? "Manual" : "RR.HH."}</td>
+                    <td className="px-5 py-1.5 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => void (c.cerrado ? onReabrir(c) : onCerrar(c))}>
+                        {c.cerrado ? "Reabrir" : "Cerrar"}
+                      </Button>
+                    </td>
                   </tr>
                 );
               })}

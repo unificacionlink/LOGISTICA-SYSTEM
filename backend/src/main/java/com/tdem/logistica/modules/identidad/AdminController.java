@@ -202,6 +202,19 @@ public class AdminController {
         return ApiResponse.ok(service.crearCeco(request, principal), "CECO creado.");
     }
 
+    /** Cierra un CECO terminado (DEC-L134); el sync de RR.HH. no lo reactiva. */
+    @PostMapping("/cecos/{id}/cerrar")
+    public ApiResponse<AdminDatosDto> cerrarCeco(@PathVariable UUID id, @RequestBody MotivoRequest request,
+                                                 @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.cerrarCeco(id, request.motivo(), principal), "CECO cerrado.");
+    }
+
+    @PostMapping("/cecos/{id}/reabrir")
+    public ApiResponse<AdminDatosDto> reabrirCeco(@PathVariable UUID id,
+                                                  @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.reabrirCeco(id, principal), "CECO reabierto.");
+    }
+
     /** Direccion de entrega del CECO (DEC-L112). */
     @PutMapping("/cecos/{id}/direccion")
     public ApiResponse<AdminDatosDto> fijarDireccionCeco(@PathVariable UUID id,

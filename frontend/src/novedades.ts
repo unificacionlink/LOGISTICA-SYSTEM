@@ -13,6 +13,15 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.109.0",
+    titulo: "Cerrar un CECO terminado",
+    cambios: [
+      "Administración puede cerrar un CECO cuando su proyecto termina: ya nadie pide para él y no vuelve a aparecer con la sincronización de RR.HH.",
+      "Los CECOs cerrados se ven en Administración › CECOs › Cerrados, donde se pueden reabrir.",
+      "El CECO 1300 VRF Huancayo queda cerrado.",
+    ],
+  },
+  {
     version: "0.108.0",
     titulo: "Presupuestos con precios pendientes",
     cambios: [

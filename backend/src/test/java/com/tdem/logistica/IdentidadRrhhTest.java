@@ -318,6 +318,29 @@ class IdentidadRrhhTest {
 		assertTrue(jdbc.queryForObject("select active from ceco where ceco_id = ?", Boolean.class, cecoMetrin),
 				"empresas de alta manual no se tocan");
 
+		// --- CECO cerrado por ADMIN (DEC-L134): RR.HH. lo sigue enviando, con personal, y no se reactiva ---
+		UUID ceco0800 = jdbc.queryForObject("select ceco_id from ceco where code = '0800' and active", UUID.class);
+		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, "Terminado", noAdmin));
+		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, " ", admin), "exige motivo");
+		assertTrue(adminService.cerrarCeco(ceco0800, "Proyecto terminado", admin).cecos().stream()
+				.anyMatch(c -> c.id().equals(ceco0800) && c.cerrado() && !c.activo()));
+		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, "Otra vez", admin));
+		cecos = cecos.replace("\"LIMA\"", "\"LIMA SUR\"");
+		syncService.sincronizar();
+		assertEquals("LIMA SUR", jdbc.queryForObject("select name from ceco where ceco_id = ? and not active",
+				String.class, ceco0800), "toma el nombre nuevo y sigue cerrado");
+		assertEquals(ceco0800, jdbc.queryForObject("select ceco_id from personal where dni = '40000001'", UUID.class),
+				"el padron no cambia");
+		assertThrows(ApiException.class, () -> adminService.reabrirCeco(ceco0800, noAdmin));
+		adminService.reabrirCeco(ceco0800, admin);
+		syncService.sincronizar();
+		assertTrue(jdbc.queryForObject("select active and closed_at is null from ceco where ceco_id = ?",
+				Boolean.class, ceco0800));
+		assertThrows(ApiException.class, () -> adminService.reabrirCeco(ceco0800, admin));
+		assertEquals(List.of("CERRAR", "REABRIR"), jdbc.queryForList("""
+				select accion from log_cambios where entidad = 'CECO' and entidad_id = ?
+				   and accion in ('CERRAR', 'REABRIR') order by accion""", String.class, ceco0800));
+
 		// --- Catalogo vacio: no se desactiva ningun CECO ---
 		cecos = "[]";
 		assertEquals(0, syncService.sincronizar().cecosDesactivados());

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.109.0 — 2026-12-24
+
+Cierre de CECO por ADMIN (DEC-L134).
+
+- V74: `ceco.closed_at`/`closed_by` (un CECO cerrado nunca está activo); cierra TDEMSRL 1300 (Huancayo).
+- `AdminService.cerrarCeco` (motivo obligatorio) y `reabrirCeco`: `POST /api/admin/cecos/{id}/cerrar|reabrir`, auditados.
+- `PersonalSyncService.upsertCeco`: actualiza el nombre de un CECO cerrado, pero no lo reactiva.
+- Administración › CECOs: acción «Cerrar» por fila y filtro «Cerrados» con «Reabrir».
+- Test: `IdentidadRrhhTest`.
+
 ## 0.108.0 — 2026-12-23
 
 Presupuestos con precio de venta pendiente (DEC-L133).

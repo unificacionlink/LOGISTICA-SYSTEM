@@ -1637,6 +1637,8 @@ export interface CecoAdmin {
   suplenteId: string | null;
   /** Dirección de entrega del CECO (DEC-L112): la del Tracking y del F-LOG-02. */
   direccion: string | null;
+  /** Lo cerró un administrador (DEC-L134): RR.HH. no lo reactiva. */
+  cerrado: boolean;
 }
 
 export interface SyncResultado {

@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
  *   <li>Catalogo de CECO (DEC-L031): todos los CECO activos de RRHH se
  *       crean/actualizan por empresa + numero, tengan o no personal. En cada
  *       empresa que RRHH cubre, el CECO que ya no viene se desactiva (asi
- *       salen los de relleno ADM/OPS); no se borra, por el historial.</li>
+ *       salen los de relleno ADM/OPS); no se borra, por el historial. El que
+ *       cerro un ADMIN sigue cerrado aunque RRHH lo envie (DEC-L134).</li>
  *   <li>Si la persona ya tiene cuenta (por DNI, o una alta MANUAL previa sin
  *       DNI con su mismo correo), se vincula y se le actualizan nombre, cargo,
  *       empresa y correo; su CECO se agrega a {@code usuario_ceco}. Los roles
@@ -360,7 +361,7 @@ public class PersonalSyncService {
         u.setSourceSyncedAt(ahora);
     }
 
-    /** Crea o actualiza (y reactiva) el CECO por empresa + numero, sobre el mapa ya leido. */
+    /** Crea o actualiza (y reactiva, salvo que lo cerrara un ADMIN) el CECO por empresa + numero, sobre el mapa ya leido. */
     private Ceco upsertCeco(Map<String, Ceco> cecos, Empresa empresa, String codigo, String nombre, int[] creados) {
         String nombreCeco = limpiar(nombre).isEmpty() ? codigo : CodigoCeco.nombre(nombre); // DEC-L033
         String clave = clave(empresa.getCompanyId(), codigo);
@@ -375,9 +376,9 @@ public class PersonalSyncService {
             cecoRepository.save(ceco);
             cecos.put(clave, ceco);
             creados[0]++;
-        } else if (!ceco.getName().equals(nombreCeco) || !ceco.isActive()) {
+        } else if (!ceco.getName().equals(nombreCeco) || ceco.isActive() != (ceco.getClosedAt() == null)) {
             ceco.setName(nombreCeco);
-            ceco.setActive(true);
+            ceco.setActive(ceco.getClosedAt() == null); // DEC-L134
             cecoRepository.save(ceco);
         }
         return ceco;
