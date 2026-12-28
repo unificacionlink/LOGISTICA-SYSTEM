@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.111.0 — 2026-12-28
+
+Credenciales por correo y último ingreso de cada usuario (DEC-L136).
+
+- V75: `usuario.last_login_at` (se llena con los ingresos de `registro_actividad`) y evento `CREDENCIALES` en `correo_saliente`.
+- `CredencialesService`: contraseña temporal, envío a uno (`POST /api/admin/usuarios/{id}/credenciales`) o a varios que aún no ingresan (`POST /api/admin/usuarios/credenciales`), auditado como `ENVIAR_CREDENCIALES`.
+- `DespachadorCorreos` borra el contenido del correo de credenciales al enviarlo, fallar u omitirlo, y avisa al hilo `admin`.
+- `UsuarioAdminDto.ingreso`: si ingresó, cuándo y estado del último correo.
+- Administración › Usuarios: panel «Enviar credenciales», columna «Último ingreso» y filtros «Ya ingresaron» / «Aún no ingresan».
+- Test: `CredencialesTest`.
+
 ## 0.110.1 — 2026-12-24
 
 La precarga al pasar el mouse ya no recarga la página tras un despliegue.

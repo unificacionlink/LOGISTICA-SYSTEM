@@ -13,6 +13,15 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.111.0",
+    titulo: "Credenciales por correo",
+    cambios: [
+      "En Administración › Usuarios, «Enviar credenciales» manda por correo el acceso a quienes aún no ingresan. Tú eliges a quiénes.",
+      "También puedes enviarlas a una sola persona desde su ficha.",
+      "La lista muestra el último ingreso de cada usuario y se filtra por quienes ya ingresaron o aún no.",
+    ],
+  },
+  {
     version: "0.110.1",
     titulo: "Actualizaciones sin interrupciones",
     cambios: [

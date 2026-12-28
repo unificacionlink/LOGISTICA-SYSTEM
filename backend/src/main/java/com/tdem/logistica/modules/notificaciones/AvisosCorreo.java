@@ -1,5 +1,6 @@
 package com.tdem.logistica.modules.notificaciones;
 
+import com.tdem.logistica.common.ApiException;
 import com.tdem.logistica.modules.requerimientos.EtiquetaCeco;
 import com.tdem.logistica.modules.requerimientos.SlaAtencion;
 import com.tdem.logistica.config.UrlPublica;
@@ -28,8 +29,10 @@ public class AvisosCorreo {
 
     private final JdbcTemplate jdbc;
     private final UrlPublica url;
+    private final EnvioCorreo envio;
 
-    public AvisosCorreo(JdbcTemplate jdbc, UrlPublica url) {
+    public AvisosCorreo(JdbcTemplate jdbc, UrlPublica url, EnvioCorreo envio) {
+        this.envio = envio;
         this.jdbc = jdbc;
         this.url = url;
     }
@@ -124,6 +127,49 @@ public class AvisosCorreo {
 
     // Decision, despacho y recepcion ya no van por correo al solicitante: son
     // avisos de su campana en la plataforma (DEC-L076, AvisosPlataforma).
+
+    // ---------------------------------------------------------------- credenciales (DEC-L136)
+
+    /** Cuenta con su contrasena temporal recien generada. */
+    public record Credencial(UUID userId, String correo, String nombre, String password) {
+        @Override
+        public String toString() {
+            return "Credencial[" + userId + "]";
+        }
+    }
+
+    /** Sin proveedor de correo no se cambia ninguna contrasena: nadie la recibiria. */
+    public void exigirConfigurado() {
+        if (!envio.configurado()) {
+            throw ApiException.badRequest("El correo no esta configurado en el servidor: no se envio nada.");
+        }
+    }
+
+    /** Un correo por cuenta. {@link DespachadorCorreos} borra el contenido apenas sale: lleva la contrasena. */
+    public void credenciales(List<Credencial> cuentas) {
+        jdbc.batchUpdate("""
+                insert into correo_saliente (event_type, entity_type, entity_id, recipient_user_id, to_email,
+                                             subject, html)
+                values ('CREDENCIALES', 'USUARIO', ?, ?, ?, 'Tu acceso a Logística TDEM', ?)""",
+                cuentas.stream().map(c -> {
+                    Map<String, String> datos = new LinkedHashMap<>();
+                    datos.put("Usuario", c.correo());
+                    datos.put("Contraseña temporal", c.password());
+                    String html = PlantillasCorreo.correo("Tu acceso a la plataforma", c.nombre(),
+                            "Ya puedes ingresar a la plataforma de Logística con estos datos. Al ingresar te pedirá "
+                                    + "crear tu propia contraseña. Si recibiste otra antes, ya no funciona.",
+                            datos, url.de("/login"), "Ingresar");
+                    return new Object[]{c.userId(), c.userId(), c.correo(), html};
+                }).toList());
+    }
+
+    /** Descarta los correos de credenciales aun en cola: su contrasena ya no sirve. */
+    public void anularCredenciales(List<UUID> userIds) {
+        jdbc.batchUpdate("""
+                update correo_saliente set status = 'OMITIDO', html = '', last_error = 'Reemplazado por otras credenciales.'
+                 where recipient_user_id = ? and event_type = 'CREDENCIALES' and status = 'PENDIENTE'""",
+                userIds.stream().map(id -> new Object[]{id}).toList());
+    }
 
     // ---------------------------------------------------------------- utilidades
 

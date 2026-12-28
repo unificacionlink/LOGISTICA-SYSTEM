@@ -17,11 +17,9 @@ import com.tdem.logistica.repository.UsuarioRolRepository;
 import com.tdem.logistica.security.AccesoVigente;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
@@ -39,9 +37,6 @@ import java.util.stream.Collectors;
 public class AdminService {
 
     private static final String FUENTE_MANUAL = "MANUAL";
-    // Sin caracteres ambiguos (0/O, 1/l/I) para dictarla sin errores.
-    private static final char[] ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789".toCharArray();
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UsuarioRepository usuarioRepository;
     private final UsuarioRolRepository usuarioRolRepository;
@@ -49,7 +44,7 @@ public class AdminService {
     private final EmpresaRepository empresaRepository;
     private final CecoRepository cecoRepository;
     private final PersonalSyncService syncService;
-    private final PasswordEncoder passwordEncoder;
+    private final CredencialesService credenciales;
     private final AccesoVigente accesoVigente;
     private final JdbcTemplate jdbc;
     private final Auditoria auditoria;
@@ -57,7 +52,7 @@ public class AdminService {
 
     public AdminService(UsuarioRepository usuarioRepository, UsuarioRolRepository usuarioRolRepository,
                         RolRepository rolRepository, EmpresaRepository empresaRepository, CecoRepository cecoRepository,
-                        PersonalSyncService syncService, PasswordEncoder passwordEncoder, AccesoVigente accesoVigente,
+                        PersonalSyncService syncService, CredencialesService credenciales, AccesoVigente accesoVigente,
                         JdbcTemplate jdbc, Auditoria auditoria, PadronPersonalService padron) {
         this.auditoria = auditoria;
         this.padron = padron;
@@ -67,7 +62,7 @@ public class AdminService {
         this.empresaRepository = empresaRepository;
         this.cecoRepository = cecoRepository;
         this.syncService = syncService;
-        this.passwordEncoder = passwordEncoder;
+        this.credenciales = credenciales;
         this.accesoVigente = accesoVigente;
         this.jdbc = jdbc;
     }
@@ -94,13 +89,15 @@ public class AdminService {
         Set<UUID> conFirma = new HashSet<>(jdbc.queryForList(
                 "select user_id from usuario where firma_key is not null", UUID.class));
 
+        Map<UUID, CredencialesService.Ingreso> ingresos = credenciales.ingresos();
         List<UsuarioAdminDto> usuarios = usuarioRepository.findAllConEmpresa().stream()
                 .map(u -> new UsuarioAdminDto(u.getUserId(), u.getDisplayName(), u.getCorporateEmail(),
                         u.getEmployeeExternalId(), u.getEmpresa() != null ? u.getEmpresa().getCode() : null,
                         u.getCargo(), ordenarRoles(roles.getOrDefault(u.getUserId(), List.of())),
                         cecos.getOrDefault(u.getUserId(), List.of()), u.getFuente(), u.isActive(),
                         u.getSourceSyncedAt(), u.getPasswordHash() != null, u.isMustChangePassword(),
-                        conFirma.contains(u.getUserId()), u.getPhone()))
+                        conFirma.contains(u.getUserId()), u.getPhone(),
+                        ingresos.getOrDefault(u.getUserId(), CredencialesService.Ingreso.NINGUNO)))
                 .toList();
         List<EmpresaAdminDto> empresas = empresaRepository.findAllByActiveTrueOrderByCode().stream()
                 .map(e -> new EmpresaAdminDto(e.getCompanyId(), e.getCode(), e.getLegalName(), manuales.contains(e.getCompanyId())))
@@ -160,22 +157,25 @@ public class AdminService {
         if (!u.isActive()) {
             throw ApiException.badRequest("El usuario esta inactivo.");
         }
-        return nuevaPassword(u);
+        return credenciales.nueva(u);
     }
 
-    private PasswordTemporalDto nuevaPassword(Usuario u) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 10; i++) {
-            sb.append(ALFABETO[RANDOM.nextInt(ALFABETO.length)]);
-        }
-        // Garantiza letras y digitos (misma regla que el cambio de contrasena).
-        sb.setCharAt(RANDOM.nextInt(5), (char) ('2' + RANDOM.nextInt(8)));
-        sb.setCharAt(5 + RANDOM.nextInt(5), (char) ('a' + RANDOM.nextInt(8)));
-        String password = sb.toString();
-        u.setPasswordHash(passwordEncoder.encode(password));
-        u.setMustChangePassword(true);
-        usuarioRepository.save(u);
-        return new PasswordTemporalDto(u.getCorporateEmail(), password);
+    /** Envia por correo credenciales nuevas a un usuario (DEC-L136). */
+    @Transactional
+    public AdminDatosDto enviarCredenciales(UUID userId, UsuarioPrincipal principal) {
+        credenciales.enviar(userId, principal);
+        return datos(principal);
+    }
+
+    /** Resultado del envio a varios: a cuantos salio y los datos de la pantalla. */
+    public record EnvioCredenciales(int enviados, AdminDatosDto datos) {
+    }
+
+    /** Envia sus credenciales a los elegidos que aun no ingresan (DEC-L136). */
+    @Transactional
+    public EnvioCredenciales enviarCredenciales(List<UUID> userIds, UsuarioPrincipal principal) {
+        int enviados = credenciales.enviarPendientes(userIds, principal);
+        return new EnvioCredenciales(enviados, datos(principal));
     }
 
     /** Solo usuarios MANUAL: los de RRHH se activan/desactivan con el sync. */
@@ -629,7 +629,7 @@ public class AdminService {
                 update personal set user_id = ?,
                        email = case when fuente = 'MANUAL' then ? else email end
                  where personal_id = ?""", u.getUserId(), correo, personalId);
-        PasswordTemporalDto acceso = nuevaPassword(u);
+        PasswordTemporalDto acceso = credenciales.nueva(u);
 
         Map<String, Object> despues = new HashMap<>();
         despues.put("usuario", u.getUserId());

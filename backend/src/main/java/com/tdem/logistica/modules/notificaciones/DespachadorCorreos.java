@@ -2,6 +2,7 @@ package com.tdem.logistica.modules.notificaciones;
 
 import com.tdem.logistica.modules.notificaciones.EnvioCorreo.Mensaje;
 import com.tdem.logistica.modules.registro.RegistroPlataforma;
+import com.tdem.logistica.realtime.RealtimeNotifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,11 +18,13 @@ import java.util.concurrent.locks.ReentrantLock;
  * Envia la bandeja de salida (DEC-L066) fuera de las peticiones. Toma un lote
  * con {@code skip locked} y lo aparta unos minutos (si la instancia se cae, otra
  * vuelta lo retoma). Un fallo se reintenta a los 1, 5, 15 y 60 minutos; al
- * quinto queda en ERROR y va al registro de errores del ADMIN (RF-063).
+ * quinto queda en ERROR y va al registro de errores del ADMIN (RF-063). El de
+ * credenciales (DEC-L136) lleva una contrasena: al terminar se borra su contenido.
  */
 @Component
 public class DespachadorCorreos {
 
+    private static final String CREDENCIALES = "CREDENCIALES";
     static final int MAX_INTENTOS = 5;
     private static final int LOTE = 20;
     private static final int[] ESPERA_MINUTOS = {1, 5, 15, 60};
@@ -30,9 +33,12 @@ public class DespachadorCorreos {
     private final JdbcTemplate jdbc;
     private final EnvioCorreo envio;
     private final RegistroPlataforma registro;
+    private final RealtimeNotifier realtime;
     private final ReentrantLock enCurso = new ReentrantLock();
 
-    public DespachadorCorreos(JdbcTemplate jdbc, EnvioCorreo envio, RegistroPlataforma registro) {
+    public DespachadorCorreos(JdbcTemplate jdbc, EnvioCorreo envio, RegistroPlataforma registro,
+                              RealtimeNotifier realtime) {
+        this.realtime = realtime;
         this.jdbc = jdbc;
         this.envio = envio;
         this.registro = registro;
@@ -59,22 +65,28 @@ public class DespachadorCorreos {
         try {
             if (!envio.configurado()) {
                 jdbc.update("""
-                        update correo_saliente set status = 'OMITIDO',
+                        update correo_saliente set status = 'OMITIDO', html = case when event_type = 'CREDENCIALES' then '' else html end,
                                last_error = 'El correo no esta configurado (RESEND_API_KEY).'
                          where status = 'PENDIENTE'""");
                 return 0;
             }
             int enviados = 0;
+            boolean credenciales = false;
             List<Pendiente> lote;
             while (!(lote = apartar()).isEmpty()) {
                 for (Pendiente p : lote) {
                     if (enviar(p)) {
                         enviados++;
                     }
+                    credenciales |= CREDENCIALES.equals(p.evento());
                 }
                 if (lote.size() < LOTE) {
                     break;
                 }
+            }
+            if (credenciales) {
+                // La lista de usuarios muestra si el correo salio.
+                realtime.cambio("admin", new RealtimeNotifier.AvisoCambio("admin", null, null, null));
             }
             return enviados;
         } finally {
@@ -103,7 +115,8 @@ public class DespachadorCorreos {
             String idProveedor = envio.enviar(new Mensaje(p.id(), p.para(), p.asunto(), p.html()));
             jdbc.update("""
                     update correo_saliente set status = 'ENVIADO', sent_at = now(), attempts = attempts + 1,
-                           provider_message_id = ?, last_error = null
+                           provider_message_id = ?, last_error = null,
+                           html = case when event_type = 'CREDENCIALES' then '' else html end
                      where correo_id = ?""", idProveedor, p.id());
             return true;
         } catch (RuntimeException e) {
@@ -116,7 +129,8 @@ public class DespachadorCorreos {
         int intentos = p.intentos() + 1;
         if (intentos >= MAX_INTENTOS) {
             jdbc.update("""
-                    update correo_saliente set status = 'ERROR', attempts = ?, last_error = ?
+                    update correo_saliente set status = 'ERROR', attempts = ?, last_error = ?,
+                           html = case when event_type = 'CREDENCIALES' then '' else html end
                      where correo_id = ?""", intentos, error, p.id());
             registro.error(new RegistroPlataforma.Error(Instant.now(), "SERVIDOR", null, null,
                     "correo/" + p.evento(), null, "CorreoNoEnviado",

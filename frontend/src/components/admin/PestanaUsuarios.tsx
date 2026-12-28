@@ -1,17 +1,19 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Search, UserPlus, Users } from "lucide-react";
+import { Search, Send, UserPlus, Users } from "lucide-react";
 import type { AdminDatos, CecoAdmin, UsuarioAdmin } from "../../api/types";
 import { EMPRESAS } from "../empresas";
 import Button from "../ui/Button";
 import { Card } from "../ui/Card";
 import EmptyState from "../ui/EmptyState";
 import { inputClass } from "../ui/Field";
+import EnviarCredenciales from "./EnviarCredenciales";
+import { faltaIngresar, textoIngreso } from "./ingreso";
 import NuevoUsuario from "./NuevoUsuario";
 import PanelUsuario, { EstadoAcceso, type Aplicar } from "./PanelUsuario";
 import { ETIQUETA_ROL } from "./roles";
 
 type Grupo = "todos" | "SOLICITANTE" | "APROBADOR" | "GERENCIA" | "PYC" | "LOGISTICA" | "ADMIN" | "sin-rol";
-type Estado = "" | "activo" | "por-activar" | "sin-acceso" | "inactivo";
+type Estado = "" | "ingreso" | "sin-ingresar" | "sin-acceso" | "inactivo";
 
 const GRUPOS: { id: Grupo; label: string }[] = [
   { id: "todos", label: "Todos" },
@@ -30,8 +32,7 @@ const thClass = "px-5 py-3";
 function estadoDe(u: UsuarioAdmin): Estado {
   if (!u.activo) return "inactivo";
   if (!u.tieneAcceso) return "sin-acceso";
-  if (u.debeCambiarPassword) return "por-activar";
-  return "activo";
+  return faltaIngresar(u) ? "sin-ingresar" : "ingreso";
 }
 
 /**
@@ -95,6 +96,11 @@ export default function PestanaUsuarios({ datos, aplicar }: { datos: AdminDatos;
   const [estado, setEstado] = useState<Estado>("");
   const [abierto, setAbierto] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const sinIngresar = useMemo(
+    () => datos.usuarios.filter(faltaIngresar).toSorted((a, b) => a.nombre.localeCompare(b.nombre)),
+    [datos.usuarios],
+  );
   const hayAltaManual = datos.empresas.some((e) => e.altaManual);
 
   const porId = useMemo(() => new Map(datos.cecos.map((c) => [c.id, c])), [datos.cecos]);
@@ -229,8 +235,8 @@ export default function PestanaUsuarios({ datos, aplicar }: { datos: AdminDatos;
           aria-label="Estado de acceso"
         >
           <option value="">Todos los estados</option>
-          <option value="activo">Activos</option>
-          <option value="por-activar">Por activar</option>
+          <option value="ingreso">Ya ingresaron</option>
+          <option value="sin-ingresar">Aún no ingresan</option>
           <option value="sin-acceso">Sin acceso</option>
           <option value="inactivo">Inactivos</option>
         </select>
@@ -239,7 +245,14 @@ export default function PestanaUsuarios({ datos, aplicar }: { datos: AdminDatos;
             Alta manual
           </Button>
         )}
+        {sinIngresar.length > 0 && (
+          <Button icon={<Send className="size-4" />} onClick={() => setEnviando(true)}>
+            Enviar credenciales
+          </Button>
+        )}
       </div>
+
+      {enviando && <EnviarCredenciales pendientes={sinIngresar} aplicar={aplicar} cerrar={() => setEnviando(false)} />}
 
       {creando && <NuevoUsuario datos={datos} aplicar={aplicar} cerrar={() => setCreando(false)} />}
 
@@ -253,6 +266,7 @@ export default function PestanaUsuarios({ datos, aplicar }: { datos: AdminDatos;
                 <th className={thClass}>Usuario</th>
                 <th className={`${thClass} col-sec`}>Empresa</th>
                 <th className={thClass}>{columnaExtra}</th>
+                <th className={`${thClass} col-sec`}>Último ingreso</th>
                 <th className={`${thClass} text-right`}>Acceso</th>
               </tr>
             </thead>
@@ -288,6 +302,11 @@ export default function PestanaUsuarios({ datos, aplicar }: { datos: AdminDatos;
                       </span>
                     </td>
                     <td className="px-5 py-3">{celdaExtra(u)}</td>
+                    <td
+                      className={`col-sec px-5 py-3 text-xs ${faltaIngresar(u) ? "text-amber-700" : "text-slate-600"}`}
+                    >
+                      {textoIngreso(u)}
+                    </td>
                     <td className="px-5 py-3 text-right">
                       <EstadoAcceso u={u} />
                     </td>

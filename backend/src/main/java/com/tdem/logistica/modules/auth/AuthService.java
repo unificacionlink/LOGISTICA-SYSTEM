@@ -67,7 +67,7 @@ public class AuthService {
 
         List<String> roles = usuarioRolRepository.findCodigosRolPorUsuario(usuario.getUserId());
         UUID sesion = UUID.randomUUID();
-        jdbc.update("update usuario set session_id = ? where user_id = ?", sesion, usuario.getUserId());
+        jdbc.update("update usuario set session_id = ?, last_login_at = now() where user_id = ?", sesion, usuario.getUserId());
         accesoVigente.invalidar(usuario.getUserId());
         realtime.sesionIniciada(usuario.getUserId(), sesion);
         String token = jwtService.generar(usuario.getUserId(), roles, sesion);

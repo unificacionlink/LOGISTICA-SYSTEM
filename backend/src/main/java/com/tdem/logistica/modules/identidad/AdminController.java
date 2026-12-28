@@ -78,6 +78,21 @@ public class AdminController {
         return ApiResponse.ok(service.passwordTemporal(id, principal), "Contrasena temporal generada.");
     }
 
+    /** Credenciales nuevas por correo (DEC-L136); la contrasena nunca vuelve en la respuesta. */
+    @PostMapping("/usuarios/{id}/credenciales")
+    public ApiResponse<AdminDatosDto> enviarCredenciales(@PathVariable UUID id,
+                                                         @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.enviarCredenciales(id, principal), "Credenciales en camino a su correo.");
+    }
+
+    @PostMapping("/usuarios/credenciales")
+    public ApiResponse<AdminDatosDto> enviarCredencialesVarios(@Valid @RequestBody EnviarCredencialesRequest request,
+                                                               @AuthenticationPrincipal UsuarioPrincipal principal) {
+        AdminService.EnvioCredenciales r = service.enviarCredenciales(request.userIds(), principal);
+        return ApiResponse.ok(r.datos(), "Credenciales en camino a " + r.enviados()
+                + (r.enviados() == 1 ? " usuario." : " usuarios."));
+    }
+
     @PatchMapping("/usuarios/{id}/activo")
     public ApiResponse<AdminDatosDto> cambiarActivo(@PathVariable UUID id, @RequestBody CambiarActivoRequest request,
                                                     @AuthenticationPrincipal UsuarioPrincipal principal) {

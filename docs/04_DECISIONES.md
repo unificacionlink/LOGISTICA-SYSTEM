@@ -5,6 +5,17 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L136 — ADMIN envía las credenciales por correo y ve quién ya ingresó (2026-12-28, v0.111.0).**
+  Entregar a mano las contraseñas de las 34 cuentas era lento.
+  - La contraseña solo se guarda como hash: enviar credenciales **siempre genera una temporal nueva** (cambio obligatorio al
+    ingresar) y la anterior deja de funcionar.
+  - El envío a varios es solo para quienes **aún no ingresan**; el servidor omite a quien ya ingresó. A uno solo se le puede
+    enviar siempre, desde su ficha.
+  - El correo lleva la contraseña, así que su contenido se borra de `correo_saliente` apenas sale (o falla del todo). Si se
+    genera otra antes de que salga, el correo en cola se descarta.
+  - «Ya ingresó» = tiene ingreso anotado (`usuario.last_login_at`), abrió sesión o usa contraseña propia; las cuentas
+    anteriores al registro de ingresos salen «Sin fecha».
+
 - **DEC-L135 — El solicitante retira su requerimiento pendiente para corregirlo (2026-12-24, v0.110.0).**
   Lo pidieron los coordinadores de Sullana y Piura: para agregar un producto dependían de que el aprobador lo observara.
   - Solo el **dueño** y solo en `PENDIENTE_APROBACION`; vale para todos los solicitantes. No alcanza a los REQ de sus compañeros de CECO.

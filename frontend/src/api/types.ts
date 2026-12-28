@@ -1597,6 +1597,15 @@ export interface DarAccesoResultado {
   acceso: { correo: string; password: string } | null;
 }
 
+/** Si el usuario ya ingresó y su último correo de credenciales (DEC-L136). */
+export interface IngresoUsuario {
+  haIngresado: boolean;
+  /** null aunque haya ingresado: cuentas anteriores al registro de ingresos. */
+  ultimoIngreso: string | null;
+  correoEstado: "PENDIENTE" | "ENVIADO" | "ERROR" | null;
+  correoEn: string | null;
+}
+
 export interface UsuarioAdmin {
   id: string;
   nombre: string;
@@ -1616,6 +1625,7 @@ export interface UsuarioAdmin {
   tieneFirma: boolean;
   /** Teléfono que sale en el F-LOG-02 (DEC-L105). */
   telefono: string | null;
+  ingreso: IngresoUsuario;
 }
 
 export interface EmpresaAdmin {

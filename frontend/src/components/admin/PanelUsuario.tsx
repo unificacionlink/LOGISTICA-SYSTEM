@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Copy, X } from "lucide-react";
-import { asignarRoles, cambiarActivo, cambiarTelefono, editarUsuario, generarPasswordTemporal } from "../../api/admin";
+import { Copy, Send, X } from "lucide-react";
+import { asignarRoles, cambiarActivo, cambiarTelefono, editarUsuario, enviarCredenciales, generarPasswordTemporal } from "../../api/admin";
 import type { AdminDatos, CecoAdmin, UsuarioAdmin } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { EMPRESAS } from "../empresas";
@@ -13,6 +13,7 @@ import Field, { inputClass } from "../ui/Field";
 import CecosAprobados from "./CecosAprobados";
 import CecosUsuario from "./CecosUsuario";
 import FirmaUsuario from "./FirmaUsuario";
+import { textoCorreo, textoIngreso } from "./ingreso";
 import { ETIQUETA_ROL } from "./roles";
 
 export type Aplicar = (res: { ok: boolean; result: AdminDatos | null; message: string }) => boolean;
@@ -56,7 +57,7 @@ export default function PanelUsuario({
   const { usuario: yo } = useAuth();
   const confirmar = useConfirmar();
   const [seleccion, setSeleccion] = useState<string[]>(u.roles);
-  const [guardando, setGuardando] = useState<"roles" | "password" | "activo" | null>(null);
+  const [guardando, setGuardando] = useState<"roles" | "password" | "correo" | "activo" | null>(null);
   const [editando, setEditando] = useState(false);
   const [temporal, setTemporal] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -105,6 +106,22 @@ export default function PanelUsuario({
       const res = await generarPasswordTemporal(u.id);
       if (res.ok && res.result) setTemporal(res.result.password);
       else setError(res.message);
+    } finally {
+      setGuardando(null);
+    }
+  }
+
+  async function onCorreo() {
+    const ok = await confirmar({
+      titulo: `¿Enviar credenciales a ${u.nombre}?`,
+      mensaje: `Recibirá una contraseña nueva en ${u.correo}.${u.tieneAcceso ? " La actual deja de funcionar." : ""}`,
+      confirmar: "Enviar",
+    });
+    if (!ok) return;
+    setGuardando("correo");
+    setTemporal(null);
+    try {
+      aplicar(await enviarCredenciales(u.id));
     } finally {
       setGuardando(null);
     }
@@ -234,11 +251,40 @@ export default function PanelUsuario({
           </Seccion>
 
           <Seccion titulo="Acceso">
+            <dl className="mb-3 grid grid-cols-2 gap-x-4 text-sm">
+              <div>
+                <dt className="text-xs text-slate-500">Último ingreso</dt>
+                <dd className="text-slate-800">{textoIngreso(u)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Correo con credenciales</dt>
+                <dd className={u.ingreso.correoEstado === "ERROR" ? "text-rose-700" : "text-slate-800"}>
+                  {textoCorreo(u.ingreso) || "—"}
+                </dd>
+              </div>
+            </dl>
             <div className="flex flex-wrap gap-2">
               {u.activo && (
-                <Button size="sm" variant="secondary" loading={guardando === "password"} onClick={onPassword}>
-                  {u.tieneAcceso ? "Restablecer contraseña" : "Dar acceso"}
-                </Button>
+                <>
+                  <Button
+                    size="sm"
+                    icon={<Send className="size-4" />}
+                    loading={guardando === "correo"}
+                    disabled={guardando !== null}
+                    onClick={onCorreo}
+                  >
+                    Enviar credenciales
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={guardando === "password"}
+                    disabled={guardando !== null}
+                    onClick={onPassword}
+                  >
+                    {u.tieneAcceso ? "Restablecer contraseña" : "Dar acceso"}
+                  </Button>
+                </>
               )}
               {u.fuente === "MANUAL" && u.id !== yo?.id && (
                 <Button size="sm" variant="ghost" loading={guardando === "activo"} onClick={onActivo}>

@@ -16,6 +16,16 @@ export function generarPasswordTemporal(userId: string) {
   return http.post<{ correo: string; password: string }>(`/api/admin/usuarios/${userId}/password-temporal`);
 }
 
+/** Envía por correo credenciales nuevas (DEC-L136); la contraseña no vuelve en la respuesta. */
+export function enviarCredenciales(userId: string) {
+  return http.post<AdminDatos>(`/api/admin/usuarios/${userId}/credenciales`);
+}
+
+/** A varios que aún no ingresan; el servidor omite a quien ya ingresó. */
+export function enviarCredencialesVarios(userIds: string[]) {
+  return http.post<AdminDatos>("/api/admin/usuarios/credenciales", { userIds });
+}
+
 export function cambiarActivo(userId: string, activo: boolean) {
   return http.patch<AdminDatos>(`/api/admin/usuarios/${userId}/activo`, { activo });
 }
