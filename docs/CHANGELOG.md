@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.113.0 — 2026-12-28
+
+El ERP administra los CECO de las tres empresas; RR.HH. ya no los controla (DEC-L138).
+
+- `AdminService.crearCeco` admite cualquier empresa activa, también TDEM; auditado como `CREAR`.
+- `PUT /api/admin/cecos/{id}/nombre` (`renombrarCeco`), auditado como `RENOMBRAR`.
+- `PersonalSyncService` solo crea los CECO que faltan: no renombra, desactiva ni reactiva los existentes, y ya no agrega el CECO de planilla a `usuario_ceco`.
+- `reabrirCeco` también reabre los inactivos sin `closed_at`.
+- `SyncResultadoDto.cecosDesactivados` y `CecoAdminDto.cerrado` se eliminan (cerrado = no activo).
+- Administración › CECOs: «Nuevo CECO» exige elegir la empresa, el nombre se edita en la fila y sale la columna «Origen».
+- Sin migración. Test: `IdentidadRrhhTest`.
+
 ## 0.112.0 — 2026-12-28
 
 ADMIN cambia el correo de ingreso de cualquier usuario (DEC-L137).

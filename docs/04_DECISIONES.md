@@ -5,6 +5,14 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L138 — Los CECO los administra este ERP, no RR.HH. (2026-12-28, v0.113.0).**
+  Pedido del usuario: depender de la sincronización le impedía administrar
+  TDEM. ADMIN crea CECO en cualquiera de las tres empresas, corrige su nombre
+  y los cierra o reabre. El sync solo agrega los que faltan; nunca renombra,
+  desactiva ni reactiva uno existente, y ya no agrega el CECO de planilla a la
+  cuenta (al dar acceso sí se propone una vez). Consecuencia: un CECO que
+  RR.HH. da de baja se cierra aquí a mano. El personal de TDEM sigue viniendo
+  de RR.HH. (altas, ceses, nombre, cargo y empresa). Cambia DEC-L031 y DEC-L134.
 - **DEC-L137 — ADMIN cambia el correo de ingreso de cualquier usuario (2026-12-28, v0.112.0).**
   Antes solo se editaba el de las altas manuales; el de RR.HH. se corregía allá y el sync lo volvía a poner.
   - Si difiere del de RR.HH. queda fijado (`usuario.email_locked`) y el sync lo respeta; volver a poner el de RR.HH. lo suelta.

@@ -31,15 +31,14 @@ import java.util.stream.Collectors;
  *   <li>Upsert del padron {@code personal} por empresa + DNI: todo el personal
  *       activo, tenga o no correo. <b>No crea cuentas</b>: la cuenta la crea
  *       ADMIN con "Dar acceso" (DEC-L041).</li>
- *   <li>Catalogo de CECO (DEC-L031): todos los CECO activos de RRHH se
- *       crean/actualizan por empresa + numero, tengan o no personal. En cada
- *       empresa que RRHH cubre, el CECO que ya no viene se desactiva (asi
- *       salen los de relleno ADM/OPS); no se borra, por el historial. El que
- *       cerro un ADMIN sigue cerrado aunque RRHH lo envie (DEC-L134).</li>
+ *   <li>Catalogo de CECO (DEC-L138): los CECO los administra este ERP. De
+ *       RRHH solo se crean los que faltan (empresa + numero, tengan o no
+ *       personal); los que ya existen no se renombran, desactivan ni
+ *       reactivan.</li>
  *   <li>Si la persona ya tiene cuenta (por DNI, o una alta MANUAL previa sin
  *       DNI con su mismo correo), se vincula y se le actualizan nombre, cargo,
- *       empresa y correo; su CECO se agrega a {@code usuario_ceco}. Los roles
- *       nunca se tocan.</li>
+ *       empresa y correo. Sus roles y los CECO para los que pide nunca se
+ *       tocan (DEC-L138).</li>
  *   <li>Quien deja de aparecer como activo en RRHH cesa en el padron y su
  *       cuenta se desactiva (RF-041). Si RRHH devuelve una lista vacia no se
  *       desactiva a nadie: es mas probable un error de configuracion que un
@@ -122,16 +121,13 @@ public class PersonalSyncService {
         List<String> avisos = new ArrayList<>();
         int[] cecosCreados = {0};
 
-        // Catalogo completo de CECO (DEC-L031): codigos vigentes por empresa.
+        // Catalogo de CECO (DEC-L138): solo se crean los que faltan.
         // DEC-L032: 0102 y 102 son el mismo CECO; manda el nombre del que ya venia con 4 digitos.
-        Map<UUID, Set<String>> vigentesPorEmpresa = new HashMap<>();
         Map<String, String> nombreCatalogo = new HashMap<>();
-        // Catalogo vacio: igual que con el personal, se asume un error y no se desactiva ningun CECO.
-        boolean catalogoValido = catalogo != null && !catalogo.isEmpty();
         if (catalogo == null) {
             avisos.add("RR.HH. aun no publica el catalogo de CECO: solo se traen los CECO del personal.");
         } else if (catalogo.isEmpty()) {
-            avisos.add("RR.HH. no devolvio CECOs: no se desactivo ningun CECO.");
+            avisos.add("RR.HH. no devolvio CECOs.");
         } else {
             Map<String, Empresa> empresaDe = new LinkedHashMap<>();
             Set<String> nombreCanonico = new HashSet<>();
@@ -157,8 +153,7 @@ public class PersonalSyncService {
             }
             for (Map.Entry<String, Empresa> e : empresaDe.entrySet()) {
                 String codigo = e.getKey().substring(e.getKey().indexOf('|') + 1);
-                upsertCeco(cecos, e.getValue(), codigo, nombreCatalogo.get(e.getKey()), cecosCreados);
-                vigentesPorEmpresa.computeIfAbsent(e.getValue().getCompanyId(), k -> new HashSet<>()).add(codigo);
+                cecoDe(cecos, e.getValue(), codigo, nombreCatalogo.get(e.getKey()), cecosCreados);
             }
         }
 
@@ -189,7 +184,6 @@ public class PersonalSyncService {
         Set<String> dnisActivos = new HashSet<>();
         List<Object[]> altas = new ArrayList<>();
         List<Object[]> cambios = new ArrayList<>();
-        List<Object[]> cecosDeCuentas = new ArrayList<>();
         int creados = 0;
         int actualizados = 0;
 
@@ -217,10 +211,7 @@ public class PersonalSyncService {
             if (p.ceco() != null && !limpiar(p.ceco().numero()).isEmpty()) {
                 String codigo = CodigoCeco.normalizar(p.ceco().numero());
                 String nombreCeco = nombreCatalogo.getOrDefault(clave(empresa.getCompanyId(), codigo), p.ceco().nombre());
-                ceco = upsertCeco(cecos, empresa, codigo, nombreCeco, cecosCreados);
-                if (catalogoValido) {
-                    vigentesPorEmpresa.computeIfAbsent(empresa.getCompanyId(), k -> new HashSet<>()).add(codigo);
-                }
+                ceco = cecoDe(cecos, empresa, codigo, nombreCeco, cecosCreados);
             }
             UUID cecoId = ceco != null ? ceco.getCecoId() : null;
             String cargo = p.cargo() != null && !p.cargo().isBlank() ? p.cargo().trim() : null;
@@ -259,10 +250,6 @@ public class PersonalSyncService {
             if (u != null) {
                 boolean reactivar = f == null || !f.inactivadoPorAdmin();
                 actualizarCuenta(u, dni, nombre, email, empresa, cargo, reactivar, ahora, usuarioPorCorreo, avisos);
-                if (cecoId != null) {
-                    // Solo agrega el CECO de planilla: no quita los asignados a mano (DEC-L029).
-                    cecosDeCuentas.add(new Object[] {u.getUserId(), cecoId});
-                }
             }
         }
 
@@ -279,7 +266,6 @@ public class PersonalSyncService {
                        inactivated_at = case when inactivated_by is null then null else inactivated_at end,
                        source_synced_at = ?
                  where personal_id = ?""", cambios);
-        jdbc.batchUpdate("insert into usuario_ceco (user_id, ceco_id) values (?, ?) on conflict do nothing", cecosDeCuentas);
 
         int desactivados = 0;
         if (dnisActivos.isEmpty()) {
@@ -313,24 +299,8 @@ public class PersonalSyncService {
             usuarioRepository.flush();
         }
 
-        // Solo en empresas que RRHH cubre (vinieron en el catalogo); nunca las de alta manual.
-        Set<UUID> manuales = new HashSet<>(jdbc.queryForList(
-                "select company_id from identidad_manual_empresa_habilitada", UUID.class));
-        int cecosDesactivados = 0;
-        for (Map.Entry<UUID, Set<String>> e : vigentesPorEmpresa.entrySet()) {
-            if (manuales.contains(e.getKey())) {
-                continue;
-            }
-            for (Ceco c : cecos.values()) {
-                if (c.isActive() && c.getEmpresa().getCompanyId().equals(e.getKey()) && !e.getValue().contains(c.getCode())) {
-                    c.setActive(false);
-                    cecoRepository.save(c);
-                    cecosDesactivados++;
-                }
-            }
-        }
         return new SyncResultadoDto(ahora, personal.size(), creados, actualizados, desactivados,
-                cecosCreados[0], cecosDesactivados, avisos);
+                cecosCreados[0], avisos);
     }
 
     /**
@@ -361,9 +331,8 @@ public class PersonalSyncService {
         u.setSourceSyncedAt(ahora);
     }
 
-    /** Crea o actualiza (y reactiva, salvo que lo cerrara un ADMIN) el CECO por empresa + numero, sobre el mapa ya leido. */
-    private Ceco upsertCeco(Map<String, Ceco> cecos, Empresa empresa, String codigo, String nombre, int[] creados) {
-        String nombreCeco = limpiar(nombre).isEmpty() ? codigo : CodigoCeco.nombre(nombre); // DEC-L033
+    /** El CECO por empresa + numero, sobre el mapa ya leido; lo crea si falta y nunca cambia uno existente (DEC-L138). */
+    private Ceco cecoDe(Map<String, Ceco> cecos, Empresa empresa, String codigo, String nombre, int[] creados) {
         String clave = clave(empresa.getCompanyId(), codigo);
         Ceco ceco = cecos.get(clave);
         if (ceco == null) {
@@ -371,15 +340,11 @@ public class PersonalSyncService {
             ceco.setCecoId(UUID.randomUUID());
             ceco.setEmpresa(empresa);
             ceco.setCode(codigo);
-            ceco.setName(nombreCeco);
+            ceco.setName(limpiar(nombre).isEmpty() ? codigo : CodigoCeco.nombre(nombre)); // DEC-L033
             ceco.setActive(true);
             cecoRepository.save(ceco);
             cecos.put(clave, ceco);
             creados[0]++;
-        } else if (!ceco.getName().equals(nombreCeco) || ceco.isActive() != (ceco.getClosedAt() == null)) {
-            ceco.setName(nombreCeco);
-            ceco.setActive(ceco.getClosedAt() == null); // DEC-L134
-            cecoRepository.save(ceco);
         }
         return ceco;
     }

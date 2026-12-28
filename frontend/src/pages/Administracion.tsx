@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useDatos } from "../api/useDatos";
 import { useSearchParams } from "react-router-dom";
 import { Bug, Building2, Contact, Landmark, MapPin, RefreshCw, ScrollText, Users } from "lucide-react";
-import { cerrarCeco, crearCeco, fijarDireccionCeco, obtenerAdmin, reabrirCeco, sincronizarRrhh } from "../api/admin";
+import { cerrarCeco, crearCeco, fijarDireccionCeco, obtenerAdmin, reabrirCeco, renombrarCeco, sincronizarRrhh } from "../api/admin";
 import type { AdminDatos, CecoAdmin } from "../api/types";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
@@ -128,17 +128,15 @@ type Aplicar = (res: { ok: boolean; result: AdminDatos | null; message: string }
 
 // ---------------------------------------------------------------- CECOs
 
-/** Opción del filtro que muestra los CECOs cerrados por un administrador. */
+/** Opción del filtro que muestra los CECOs cerrados. */
 const CERRADOS = "cerrados";
 
 function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar }) {
-  const empresasManuales = datos.empresas.filter((e) => e.altaManual);
   const [creando, setCreando] = useState(false);
-  const [empresa, setEmpresa] = useState(empresasManuales[0]?.code ?? "");
+  const [empresa, setEmpresa] = useState("");
   const [code, setCode] = useState("");
   const [nombre, setNombre] = useState("");
   const [guardando, setGuardando] = useState(false);
-  // Solo vigentes: los CECO que RR.HH. ya no tiene (ADM/OPS de relleno) quedan inactivos por historial.
   const activos = useMemo(() => datos.cecos.filter((c) => c.activo), [datos.cecos]);
   // Filtro por empresa: los CECOs de las 3 empresas en una sola lista son muchos.
   const [filtroEmpresa, setFiltroEmpresa] = useState<string | null>(null);
@@ -154,8 +152,8 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
       .sort((a, b) => rango(a[0]) - rango(b[0]))
       .map(([code, n]) => ({ code, n, label: EMPRESAS.find((e) => e.code === code)?.label ?? code }));
   }, [activos]);
-  // Cerrados por un administrador (DEC-L134): se ven aparte, solo para reabrirlos.
-  const cerrados = useMemo(() => datos.cecos.filter((c) => c.cerrado), [datos.cecos]);
+  // Cerrados (DEC-L134): se ven aparte, solo para reabrirlos.
+  const cerrados = useMemo(() => datos.cecos.filter((c) => !c.activo), [datos.cecos]);
   const verCerrados = filtroEmpresa === CERRADOS && cerrados.length > 0;
   const opciones = [
     { code: null as string | null, label: "Todas", n: activos.length },
@@ -183,6 +181,12 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
     if (r && aplicar(await reabrirCeco(c.id)) && cerrados.length === 1) setFiltroEmpresa(null);
   }
 
+  /** Abre el alta con la empresa que se está viendo; en «Todas» hay que elegirla. */
+  function onNuevo() {
+    setEmpresa(datos.empresas.some((e) => e.code === filtroEmpresa) ? (filtroEmpresa ?? "") : "");
+    setCreando(true);
+  }
+
   async function onCrear(e: React.FormEvent) {
     e.preventDefault();
     setGuardando(true);
@@ -191,6 +195,7 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
         setCode("");
         setNombre("");
         setCreando(false);
+        setFiltroEmpresa(empresa);
       }
     } finally {
       setGuardando(false);
@@ -199,43 +204,42 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
 
   return (
     <>
-      {empresasManuales.length > 0 && (
-        <div className="mb-3">
-          {!creando ? (
-            <Button variant="secondary" onClick={() => setCreando(true)}>
-              Nuevo CECO
-            </Button>
-          ) : (
-            <Card>
-              <CardBody>
-                <form onSubmit={onCrear} className="flex flex-wrap items-end gap-3">
-                  <Field label="Empresa" required>
-                    <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} className={inputClass}>
-                      {empresasManuales.map((e) => (
-                        <option key={e.id} value={e.code}>
-                          {e.code}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Código" required>
-                    <input required value={code} onChange={(e) => setCode(e.target.value)} className={`${inputClass} w-28`} />
-                  </Field>
-                  <Field label="Nombre" required>
-                    <input required value={nombre} onChange={(e) => setNombre(e.target.value)} className={`${inputClass} w-64`} />
-                  </Field>
-                  <Button type="submit" loading={guardando}>
-                    Crear
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={() => setCreando(false)}>
-                    Cancelar
-                  </Button>
-                </form>
-              </CardBody>
-            </Card>
-          )}
-        </div>
-      )}
+      <div className="mb-3">
+        {!creando ? (
+          <Button variant="secondary" onClick={onNuevo}>
+            Nuevo CECO
+          </Button>
+        ) : (
+          <Card>
+            <CardBody>
+              <form onSubmit={onCrear} className="flex flex-wrap items-end gap-3">
+                <Field label="Empresa" required>
+                  <select required value={empresa} onChange={(e) => setEmpresa(e.target.value)} className={inputClass}>
+                    <option value="">Elige…</option>
+                    {datos.empresas.map((e) => (
+                      <option key={e.id} value={e.code}>
+                        {EMPRESAS.find((x) => x.code === e.code)?.label ?? e.code}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Código" required>
+                  <input required value={code} onChange={(e) => setCode(e.target.value)} className={`${inputClass} w-28`} />
+                </Field>
+                <Field label="Nombre" required>
+                  <input required value={nombre} onChange={(e) => setNombre(e.target.value)} className={`${inputClass} w-64`} />
+                </Field>
+                <Button type="submit" loading={guardando}>
+                  Crear
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setCreando(false)}>
+                  Cancelar
+                </Button>
+              </form>
+            </CardBody>
+          </Card>
+        )}
+      </div>
       {opciones.length > 2 && (
         <div role="radiogroup" aria-label="Empresa" className="mb-3 inline-flex rounded-md border border-slate-200 bg-white p-0.5">
           {opciones.map((e) => (
@@ -267,40 +271,53 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
                 <th className={thClass}>Aprobador</th>
                 <th className={thClass}>Suplente</th>
                 <th className={thClass}>Dirección de entrega</th>
-                <th className={thClass}>Origen</th>
                 <th className={thClass} aria-label="Acciones" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibles.map((c) => {
-                const manual = datos.empresas.find((e) => e.code === c.empresaCode)?.altaManual;
-                return (
-                  <tr key={c.id}>
-                    <td className="px-5 py-2.5 font-mono text-xs">{c.empresaCode}</td>
-                    <td className="px-5 py-2.5 font-mono text-xs">{c.code}</td>
-                    <td className="col-flex px-5 py-2.5 text-sm">{c.nombre}</td>
-                    <td className="px-5 py-2.5 text-xs text-slate-600">
-                      {c.aprobadorId ? (nombres.get(c.aprobadorId) ?? "—") : <span className="text-slate-400">Sin asignar</span>}
-                    </td>
-                    <td className="px-5 py-2.5 text-xs text-slate-600">
-                      {c.suplenteId ? (nombres.get(c.suplenteId) ?? "—") : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="px-5 py-1.5 text-xs">
-                      {c.cerrado ? (
-                        (c.direccion ?? "—")
-                      ) : (
-                        <CeldaDireccion cecoId={c.id} direccion={c.direccion} aplicar={aplicar} />
-                      )}
-                    </td>
-                    <td className="px-5 py-2.5 text-xs text-slate-500">{manual ? "Manual" : "RR.HH."}</td>
-                    <td className="px-5 py-1.5 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void (c.cerrado ? onReabrir(c) : onCerrar(c))}>
-                        {c.cerrado ? "Reabrir" : "Cerrar"}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {visibles.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-5 py-2.5 font-mono text-xs">{c.empresaCode}</td>
+                  <td className="px-5 py-2.5 font-mono text-xs">{c.code}</td>
+                  <td className="col-flex px-5 py-1.5 text-sm" title={c.nombre}>
+                    {c.activo ? (
+                      <CeldaTexto
+                        valor={c.nombre}
+                        etiqueta="Nombre del CECO"
+                        maxLength={120}
+                        requerido
+                        guardar={async (nombre) => aplicar(await renombrarCeco(c.id, nombre))}
+                      />
+                    ) : (
+                      c.nombre
+                    )}
+                  </td>
+                  <td className="px-5 py-2.5 text-xs text-slate-600">
+                    {c.aprobadorId ? (nombres.get(c.aprobadorId) ?? "—") : <span className="text-slate-400">Sin asignar</span>}
+                  </td>
+                  <td className="px-5 py-2.5 text-xs text-slate-600">
+                    {c.suplenteId ? (nombres.get(c.suplenteId) ?? "—") : <span className="text-slate-400">—</span>}
+                  </td>
+                  <td className="px-5 py-1.5 text-xs">
+                    {c.activo ? (
+                      <CeldaTexto
+                        valor={c.direccion}
+                        etiqueta="Dirección de entrega"
+                        placeholder="Av., número, distrito, provincia"
+                        maxLength={250}
+                        guardar={async (direccion) => aplicar(await fijarDireccionCeco(c.id, direccion))}
+                      />
+                    ) : (
+                      (c.direccion ?? "—")
+                    )}
+                  </td>
+                  <td className="px-5 py-1.5 text-right">
+                    <Button size="sm" variant="ghost" onClick={() => void (c.activo ? onCerrar(c) : onReabrir(c))}>
+                      {c.activo ? "Cerrar" : "Reabrir"}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
@@ -310,27 +327,42 @@ function PestanaCecos({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar 
 }
 
 /**
- * Dirección de entrega del CECO (DEC-L112), editable en la misma fila: la usan
- * el Tracking y el F-LOG-02 del requerimiento. Enter guarda, Escape cancela.
+ * Dato del CECO editable en la misma fila: su nombre (DEC-L138) o su dirección
+ * de entrega (DEC-L112). Enter guarda, Escape cancela.
  */
-function CeldaDireccion({ cecoId, direccion, aplicar }: { cecoId: string; direccion: string | null; aplicar: Aplicar }) {
+function CeldaTexto({
+  valor: actual,
+  etiqueta,
+  placeholder,
+  maxLength,
+  requerido = false,
+  guardar: enviar,
+}: {
+  valor: string | null;
+  etiqueta: string;
+  placeholder?: string;
+  maxLength: number;
+  requerido?: boolean;
+  /** true si se guardó. */
+  guardar: (valor: string) => Promise<boolean>;
+}) {
   const [editando, setEditando] = useState(false);
-  const [valor, setValor] = useState(direccion ?? "");
+  const [valor, setValor] = useState(actual ?? "");
   const [guardando, setGuardando] = useState(false);
 
   function abrir() {
-    setValor(direccion ?? "");
+    setValor(actual ?? "");
     setEditando(true);
   }
 
   async function guardar() {
-    if (valor.trim() === (direccion ?? "")) {
+    if (valor.trim() === (actual ?? "")) {
       setEditando(false);
       return;
     }
     setGuardando(true);
     try {
-      if (aplicar(await fijarDireccionCeco(cecoId, valor))) setEditando(false);
+      if (await enviar(valor)) setEditando(false);
     } finally {
       setGuardando(false);
     }
@@ -347,15 +379,16 @@ function CeldaDireccion({ cecoId, direccion, aplicar }: { cecoId: string; direcc
       >
         <input
           autoFocus
+          required={requerido}
           value={valor}
-          maxLength={250}
+          maxLength={maxLength}
           disabled={guardando}
           onChange={(e) => setValor(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setEditando(false);
           }}
-          placeholder="Av., número, distrito, provincia"
-          aria-label="Dirección de entrega"
+          placeholder={placeholder}
+          aria-label={etiqueta}
           className={`${inputClass} h-8 w-[18rem] text-xs`}
         />
         <Button type="submit" size="sm" loading={guardando}>
@@ -364,14 +397,14 @@ function CeldaDireccion({ cecoId, direccion, aplicar }: { cecoId: string; direcc
       </form>
     );
   }
-  return direccion ? (
+  return actual ? (
     <button
       type="button"
       onClick={abrir}
-      title={direccion}
+      title={`${actual} · Editar`}
       className="block max-w-[18rem] truncate text-left text-slate-700 hover:text-brand-700"
     >
-      {direccion}
+      {actual}
     </button>
   ) : (
     <button type="button" onClick={abrir} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
@@ -413,11 +446,11 @@ function PestanaRrhh({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar }
             <dd className="mt-1 text-slate-800">{fmtFechaHora(datos.ultimaSincronizacion)}</dd>
           </div>
           <div>
-            <dt className="rotulo">Desde RR.HH.</dt>
+            <dt className="rotulo">Personal desde RR.HH.</dt>
             <dd className="mt-1 font-mono text-xs text-slate-700">{cubiertas.join(" · ") || "—"}</dd>
           </div>
           <div>
-            <dt className="rotulo">Alta manual</dt>
+            <dt className="rotulo">Personal a mano</dt>
             <dd className="mt-1 font-mono text-xs text-slate-700">{manuales.join(" · ") || "—"}</dd>
           </div>
         </dl>
@@ -450,11 +483,6 @@ function PestanaRrhh({ datos, aplicar }: { datos: AdminDatos; aplicar: Aplicar }
               <span>
                 <b className="text-slate-900">{r.cecosCreados}</b> CECOs nuevos
               </span>
-              {r.cecosDesactivados > 0 && (
-                <span>
-                  <b className="text-rose-700">{r.cecosDesactivados}</b> CECOs desactivados
-                </span>
-              )}
             </div>
             {r.avisos.length > 0 && (
               <ul className="mt-3 flex flex-col gap-1 text-xs text-amber-800">

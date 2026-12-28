@@ -135,7 +135,12 @@ export function crearCeco(empresaCode: string, code: string, nombre: string) {
   return http.post<AdminDatos>("/api/admin/cecos", { empresaCode, code, nombre });
 }
 
-/** Cierra un CECO terminado (DEC-L134); la sincronización con RR.HH. no lo reactiva. */
+/** Corrige el nombre de un CECO (DEC-L138). */
+export function renombrarCeco(cecoId: string, nombre: string) {
+  return http.put<AdminDatos>(`/api/admin/cecos/${cecoId}/nombre`, { nombre });
+}
+
+/** Cierra un CECO terminado (DEC-L134). */
 export function cerrarCeco(cecoId: string, motivo: string) {
   return http.post<AdminDatos>(`/api/admin/cecos/${cecoId}/cerrar`, { motivo });
 }

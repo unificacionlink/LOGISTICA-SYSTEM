@@ -224,7 +224,14 @@ public class AdminController {
         return ApiResponse.ok(service.crearCeco(request, principal), "CECO creado.");
     }
 
-    /** Cierra un CECO terminado (DEC-L134); el sync de RR.HH. no lo reactiva. */
+    /** Corrige el nombre de un CECO (DEC-L138). */
+    @PutMapping("/cecos/{id}/nombre")
+    public ApiResponse<AdminDatosDto> renombrarCeco(@PathVariable UUID id, @Valid @RequestBody RenombrarCecoRequest request,
+                                                    @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.renombrarCeco(id, request.nombre(), principal), "Nombre del CECO guardado.");
+    }
+
+    /** Cierra un CECO terminado (DEC-L134). */
     @PostMapping("/cecos/{id}/cerrar")
     public ApiResponse<AdminDatosDto> cerrarCeco(@PathVariable UUID id, @RequestBody MotivoRequest request,
                                                  @AuthenticationPrincipal UsuarioPrincipal principal) {
@@ -287,7 +294,7 @@ public class AdminController {
         AdminDatosDto d = service.sincronizar(principal);
         SyncResultadoDto r = d.ultimoResultado();
         return ApiResponse.ok(d, "Sincronizacion lista: " + r.recibidos() + " personas recibidas, " + r.creados()
-                + " nuevas, " + r.actualizados() + " con cambios, " + r.desactivados() + " ceses; CECOs: "
-                + r.cecosCreados() + " nuevos, " + r.cecosDesactivados() + " desactivados.");
+                + " nuevas, " + r.actualizados() + " con cambios, " + r.desactivados() + " ceses; "
+                + r.cecosCreados() + " CECOs nuevos.");
     }
 }

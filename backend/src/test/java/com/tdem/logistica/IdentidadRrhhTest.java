@@ -223,7 +223,25 @@ class IdentidadRrhhTest {
 		UUID cecoMetrin = jdbc.queryForObject(
 				"select c.ceco_id from ceco c join empresa e on e.company_id = c.company_id where e.code = 'METRIN' and c.code = 'ADM'",
 				UUID.class);
-		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "X1", "X"), admin));
+		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("OTRA", "X1", "X"), admin));
+
+		// --- CECO de TDEM creado y renombrado aqui (DEC-L138); el sync no lo toca (ver Sync 4) ---
+		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "915", "X"), noAdmin));
+		adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "915", "Proyecto  propio"), admin);
+		UUID cecoPropio = jdbc.queryForObject("select ceco_id from ceco where code = '0915'", UUID.class);
+		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "0915", "X"), admin),
+				"ya existe");
+		assertThrows(ApiException.class, () -> adminService.renombrarCeco(cecoPropio, "X", noAdmin));
+		assertThrows(ApiException.class, () -> adminService.renombrarCeco(cecoPropio, " ", admin));
+		adminService.renombrarCeco(cecoPropio, "Proyecto Norte", admin);
+		assertEquals("PROYECTO NORTE", jdbc.queryForObject("select name from ceco where ceco_id = ?", String.class, cecoPropio));
+		assertEquals(List.of("CREAR", "RENOMBRAR"), jdbc.queryForList(
+				"select accion from log_cambios where entidad = 'CECO' and entidad_id = ? order by accion", String.class, cecoPropio));
+
+		// Los CECO para los que pide una cuenta los decide ADMIN: el sync no devuelve el de planilla.
+		adminService.asignarCecos(ana, List.of(cecoPropio), admin);
+		syncService.sincronizar();
+		assertEquals(List.of(cecoPropio), jdbc.queryForList("select ceco_id from usuario_ceco where user_id = ?", UUID.class, ana));
 
 		// --- Direccion de entrega del CECO (DEC-L112): crear, corregir en el mismo punto, quitar ---
 		java.util.function.Function<AdminDatosDto, String> direccionDe = d -> d.cecos().stream()
@@ -319,27 +337,29 @@ class IdentidadRrhhTest {
 		assertEquals(1, catalogo.cecosCreados(), "0900 llega sin personal; 900 es el mismo CECO (DEC-L032)");
 		assertEquals("CALLAO PUERTO", jdbc.queryForObject("select name from ceco where code = '0900'", String.class),
 				"manda el nombre del codigo de 4 digitos, en mayusculas (DEC-L033)");
-		assertEquals(2, catalogo.cecosDesactivados(), "ADM y OPS de relleno (V1) salen de TDEMSRL");
-		assertEquals(List.of("0800", "0900"), jdbc.queryForList("""
+		assertEquals(List.of("0800", "0900", "0915", "ADM", "OPS"), jdbc.queryForList("""
 				select c.code from ceco c join empresa e on e.company_id = c.company_id
-				where e.code = 'TDEMSRL' and c.active order by c.code""", String.class));
+				where e.code = 'TDEMSRL' and c.active order by c.code""", String.class),
+				"lo que RR.HH. no envia sigue activo (DEC-L138)");
 		assertTrue(jdbc.queryForObject("select active from ceco where ceco_id = ?", Boolean.class, cecoMetrin),
-				"empresas de alta manual no se tocan");
+				"METRIN tampoco se toca");
 
 		// --- CECO cerrado por ADMIN (DEC-L134): RR.HH. lo sigue enviando, con personal, y no se reactiva ---
 		UUID ceco0800 = jdbc.queryForObject("select ceco_id from ceco where code = '0800' and active", UUID.class);
 		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, "Terminado", noAdmin));
 		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, " ", admin), "exige motivo");
 		assertTrue(adminService.cerrarCeco(ceco0800, "Proyecto terminado", admin).cecos().stream()
-				.anyMatch(c -> c.id().equals(ceco0800) && c.cerrado() && !c.activo()));
+				.anyMatch(c -> c.id().equals(ceco0800) && !c.activo()));
 		assertThrows(ApiException.class, () -> adminService.cerrarCeco(ceco0800, "Otra vez", admin));
 		cecos = cecos.replace("\"LIMA\"", "\"LIMA SUR\"");
 		syncService.sincronizar();
-		assertEquals("LIMA SUR", jdbc.queryForObject("select name from ceco where ceco_id = ? and not active",
-				String.class, ceco0800), "toma el nombre nuevo y sigue cerrado");
+		assertEquals("LIMA", jdbc.queryForObject("select name from ceco where ceco_id = ? and not active",
+				String.class, ceco0800), "ni el nombre ni el cierre cambian");
 		assertEquals(ceco0800, jdbc.queryForObject("select ceco_id from personal where dni = '40000001'", UUID.class),
 				"el padron no cambia");
 		assertThrows(ApiException.class, () -> adminService.reabrirCeco(ceco0800, noAdmin));
+		assertThrows(ApiException.class, () -> adminService.crearCeco(new CrearCecoRequest("TDEMSRL", "0800", "Lima"), admin),
+				"cerrado: se reabre, no se crea otro");
 		adminService.reabrirCeco(ceco0800, admin);
 		syncService.sincronizar();
 		assertTrue(jdbc.queryForObject("select active and closed_at is null from ceco where ceco_id = ?",
@@ -349,10 +369,16 @@ class IdentidadRrhhTest {
 				select accion from log_cambios where entidad = 'CECO' and entidad_id = ?
 				   and accion in ('CERRAR', 'REABRIR') order by accion""", String.class, ceco0800));
 
-		// --- Catalogo vacio: no se desactiva ningun CECO ---
+		// --- Inactivo de antes de DEC-L138 (sin closed_at): tambien se reabre ---
+		jdbc.update("update ceco set active = false where ceco_id = ?", cecoPropio);
+		syncService.sincronizar();
+		assertFalse(jdbc.queryForObject("select active from ceco where ceco_id = ?", Boolean.class, cecoPropio));
+		adminService.reabrirCeco(cecoPropio, admin);
+
+		// --- Catalogo vacio: los CECO siguen igual ---
 		cecos = "[]";
-		assertEquals(0, syncService.sincronizar().cecosDesactivados());
-		assertEquals(2, jdbc.queryForObject("""
+		syncService.sincronizar();
+		assertEquals(5, jdbc.queryForObject("""
 				select count(*) from ceco c join empresa e on e.company_id = c.company_id
 				where e.code = 'TDEMSRL' and c.active""", Integer.class));
 	}

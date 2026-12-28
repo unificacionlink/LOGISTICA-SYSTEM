@@ -130,7 +130,7 @@ Con RRHH-SYSTEM corriendo en local (`npm run dev`, puerto 3000), agregar en
 `application-local.yml` bajo `app:` un bloque `rrhh:` con `api-url:
 http://localhost:3000` y `service-token:` igual a `RRHH_SYNC_SERVICE_TOKEN`
 del `.env.local` de RRHH. Administracion -> RR.HH. -> "Sincronizar ahora"
-trae personal y el catalogo completo de CECO (DEC-L031). Ojo: escribe en el
+trae personal y los CECO que falten (DEC-L138). Ojo: escribe en el
 esquema `logistica` de la BD compartida.
 
 ## Migraciones y seed

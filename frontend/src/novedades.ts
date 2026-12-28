@@ -13,6 +13,15 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.113.0",
+    titulo: "CECOs de TDEM desde aquí",
+    cambios: [
+      "En Administración › CECOs, «Nuevo CECO» ya permite crear CECOs de TDEM, igual que los de GOYDEL y METRIN.",
+      "Haz clic en el nombre de un CECO para corregirlo.",
+      "RR.HH. ya no cambia, desactiva ni reactiva tus CECOs, ni modifica los que asignaste a cada usuario.",
+    ],
+  },
+  {
     version: "0.112.0",
     titulo: "Cambiar el correo de un usuario",
     cambios: [
