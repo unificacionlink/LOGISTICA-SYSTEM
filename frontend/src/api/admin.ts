@@ -55,6 +55,11 @@ export function editarUsuario(userId: string, input: EditarUsuarioInput) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}`, input);
 }
 
+/** Correo de ingreso, también de los que vienen de RR.HH. (DEC-L137); la contraseña no cambia. */
+export function cambiarCorreo(userId: string, correo: string) {
+  return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/correo`, { correo });
+}
+
 /** Teléfono del F-LOG-02 (DEC-L105); vacío lo quita. */
 export function cambiarTelefono(userId: string, telefono: string) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/telefono`, { telefono });

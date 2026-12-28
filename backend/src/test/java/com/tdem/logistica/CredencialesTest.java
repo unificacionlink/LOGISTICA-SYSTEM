@@ -141,6 +141,15 @@ class CredencialesTest {
 		admin.passwordTemporal(beto, adminP);
 		assertEquals(0, despachador.enviarPendientes());
 
+		// --- Cambiar el correo (DEC-L137): lo que estaba en cola iba a la direccion anterior ---
+		admin.enviarCredenciales(beto, adminP);
+		assertThrows(ApiException.class, () -> admin.cambiarCorreo(beto, "nuevo@logistica.test", logistica));
+		assertThrows(ApiException.class, () -> admin.cambiarCorreo(beto, correo("pyc"), adminP), "ya lo usa otro");
+		assertNull(ingreso(admin.cambiarCorreo(beto, " Nuevo@Logistica.test ", adminP), beto).correoEstado());
+		assertEquals(0, despachador.enviarPendientes());
+		assertEquals("nuevo@logistica.test", jdbc.queryForObject(
+				"select corporate_email from usuario where user_id = ?", String.class, beto));
+
 		// --- Si no se pudo enviar tras los reintentos, se ve y tampoco queda la contrasena ---
 		envio.fallar = true;
 		admin.enviarCredenciales(beto, adminP);

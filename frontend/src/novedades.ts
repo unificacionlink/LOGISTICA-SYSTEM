@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.112.0",
+    titulo: "Cambiar el correo de un usuario",
+    cambios: [
+      "En Administración › Usuarios, abre la ficha de la persona y cambia su «Correo de ingreso» en Datos. Su contraseña no cambia.",
+      "También funciona con quienes vienen de RR.HH.: la sincronización respeta el correo que pusiste.",
+    ],
+  },
+  {
     version: "0.111.0",
     titulo: "Credenciales por correo",
     cambios: [

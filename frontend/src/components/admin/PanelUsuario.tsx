@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Copy, Send, X } from "lucide-react";
-import { asignarRoles, cambiarActivo, cambiarTelefono, editarUsuario, enviarCredenciales, generarPasswordTemporal } from "../../api/admin";
+import { asignarRoles, cambiarActivo, cambiarCorreo, cambiarTelefono, editarUsuario, enviarCredenciales, generarPasswordTemporal } from "../../api/admin";
 import type { AdminDatos, CecoAdmin, UsuarioAdmin } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { EMPRESAS } from "../empresas";
@@ -337,6 +337,7 @@ export default function PanelUsuario({
                     <dd className="text-slate-800">{u.cargo ?? "—"}</dd>
                   </div>
                 </dl>
+                <Correo key={u.correo} u={u} aplicar={aplicar} />
                 <Telefono key={u.id} u={u} aplicar={aplicar} />
                 {u.fuente === "MANUAL" && (
                   <Button size="sm" variant="ghost" className="mt-2" onClick={() => setEditando(true)}>
@@ -350,6 +351,52 @@ export default function PanelUsuario({
       </aside>
     </div>,
     document.body,
+  );
+}
+
+/** Correo de ingreso (DEC-L137): de cualquier usuario; la sincronización con RR.HH. lo respeta. */
+function Correo({ u, aplicar }: { u: UsuarioAdmin; aplicar: Aplicar }) {
+  const confirmar = useConfirmar();
+  const [valor, setValor] = useState(u.correo);
+  const [guardando, setGuardando] = useState(false);
+  const nuevo = valor.trim().toLowerCase();
+  const cambio = nuevo !== u.correo.toLowerCase();
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cambio) return;
+    const ok = await confirmar({
+      titulo: `¿Cambiar el correo de ${u.nombre}?`,
+      mensaje: `Desde ahora ingresa con ${nuevo}. Su contraseña no cambia.`,
+      confirmar: "Cambiar correo",
+    });
+    if (!ok) return;
+    setGuardando(true);
+    try {
+      aplicar(await cambiarCorreo(u.id, nuevo));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} className="mt-3 flex items-end gap-2">
+      <Field label="Correo de ingreso" className="flex-1">
+        <input
+          type="email"
+          required
+          className={inputClass}
+          value={valor}
+          maxLength={180}
+          onChange={(e) => setValor(e.target.value)}
+        />
+      </Field>
+      {cambio && (
+        <Button type="submit" size="sm" disabled={guardando}>
+          Guardar
+        </Button>
+      )}
+    </form>
   );
 }
 
@@ -392,7 +439,6 @@ function Telefono({ u, aplicar }: { u: UsuarioAdmin; aplicar: Aplicar }) {
 /** Datos de un usuario MANUAL (DEC-L028); los de RR.HH. se corrigen alla. */
 function EditarDatos({ u, aplicar, cerrar }: { u: UsuarioAdmin; aplicar: Aplicar; cerrar: () => void }) {
   const [nombre, setNombre] = useState(u.nombre);
-  const [correo, setCorreo] = useState(u.correo);
   const [dni, setDni] = useState(u.dni ?? "");
   const [cargo, setCargo] = useState(u.cargo ?? "");
   const [guardando, setGuardando] = useState(false);
@@ -402,7 +448,7 @@ function EditarDatos({ u, aplicar, cerrar }: { u: UsuarioAdmin; aplicar: Aplicar
     setGuardando(true);
     try {
       const ok = aplicar(
-        await editarUsuario(u.id, { nombre, correo, dni: dni || undefined, cargo: cargo || undefined }),
+        await editarUsuario(u.id, { nombre, correo: u.correo, dni: dni || undefined, cargo: cargo || undefined }),
       );
       if (ok) cerrar();
     } finally {
@@ -414,15 +460,6 @@ function EditarDatos({ u, aplicar, cerrar }: { u: UsuarioAdmin; aplicar: Aplicar
     <form onSubmit={onGuardar} className="grid gap-3 sm:grid-cols-2">
       <Field label="Nombre" required>
         <input required value={nombre} onChange={(e) => setNombre(e.target.value)} className={`${inputClass} w-full`} />
-      </Field>
-      <Field label="Correo" required>
-        <input
-          required
-          type="email"
-          value={correo}
-          onChange={(e) => setCorreo(e.target.value)}
-          className={`${inputClass} w-full`}
-        />
       </Field>
       <Field label="DNI">
         <input value={dni} onChange={(e) => setDni(e.target.value)} className={`${inputClass} w-full`} />

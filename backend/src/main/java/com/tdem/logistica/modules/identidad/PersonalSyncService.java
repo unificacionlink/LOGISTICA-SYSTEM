@@ -340,7 +340,7 @@ public class PersonalSyncService {
     private static void actualizarCuenta(Usuario u, String dni, String nombre, String email, Empresa empresa, String cargo,
                                          boolean reactivar, Instant ahora, Map<String, Usuario> porCorreo,
                                          List<String> avisos) {
-        if (email != null && !u.getCorporateEmail().equalsIgnoreCase(email)) {
+        if (email != null && !u.isCorreoFijado() && !u.getCorporateEmail().equalsIgnoreCase(email)) {
             Usuario dueno = porCorreo.get(email);
             if (dueno != null && !dueno.getUserId().equals(u.getUserId())) {
                 avisos.add(nombre + ": no se cambio el correo a " + email + " (ya lo usa otro usuario).");

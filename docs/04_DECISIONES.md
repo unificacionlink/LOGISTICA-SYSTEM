@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L137 — ADMIN cambia el correo de ingreso de cualquier usuario (2026-12-28, v0.112.0).**
+  Antes solo se editaba el de las altas manuales; el de RR.HH. se corregía allá y el sync lo volvía a poner.
+  - Si difiere del de RR.HH. queda fijado (`usuario.email_locked`) y el sync lo respeta; volver a poner el de RR.HH. lo suelta.
+    Lo mismo vale para el correo escrito al dar acceso.
+  - La contraseña y la sesión no cambian. Un correo de credenciales aún en cola se descarta: iba a la dirección anterior.
+  - No modifica RR.HH.
+
 - **DEC-L136 — ADMIN envía las credenciales por correo y ve quién ya ingresó (2026-12-28, v0.111.0).**
   Entregar a mano las contraseñas de las 34 cuentas era lento.
   - La contraseña solo se guarda como hash: enviar credenciales **siempre genera una temporal nueva** (cambio obligatorio al

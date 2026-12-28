@@ -283,6 +283,40 @@ public class AdminService {
         return datos(principal);
     }
 
+    /**
+     * Correo de ingreso de cualquier usuario (DEC-L137); la contrasena no cambia. Si difiere
+     * del de RR.HH. queda fijado y el sync lo respeta; volver a poner el de RR.HH. lo suelta.
+     */
+    @Transactional
+    public AdminDatosDto cambiarCorreo(UUID userId, String nuevo, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        Usuario u = usuario(userId);
+        String correo = nuevo.trim().toLowerCase(Locale.ROOT);
+        String anterior = u.getCorporateEmail();
+        if (correo.equalsIgnoreCase(anterior)) {
+            return datos(principal);
+        }
+        usuarioRepository.findByCorporateEmailIgnoreCase(correo).ifPresent(otro -> {
+            throw ApiException.badRequest("El correo " + correo + " ya lo usa " + otro.getDisplayName() + ".");
+        });
+        u.setCorporateEmail(correo);
+        u.setCorreoFijado(difiereDeRrhh(userId, correo));
+        usuarioRepository.saveAndFlush(u);
+        jdbc.update("update personal set email = ? where user_id = ? and fuente = 'MANUAL'", correo, userId);
+        credenciales.descartarEnCola(userId);
+        auditoria.registrar("USUARIO", userId, "CAMBIAR_CORREO", Map.of("correo", anterior),
+                Map.of("correo", correo), principal.userId());
+        return datos(principal);
+    }
+
+    /** Su ficha de RR.HH. trae otro correo: sin fijarlo, el sync lo pondria. */
+    private boolean difiereDeRrhh(UUID userId, String correo) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from personal
+                                where user_id = ? and fuente = 'RRHH_SYNC' and lower(coalesce(email, '')) <> ?)""",
+                Boolean.class, userId, correo));
+    }
+
     /** Telefono del usuario (F-LOG-02, DEC-L105), para cualquier usuario: RR.HH. no lo trae. */
     @Transactional
     public AdminDatosDto cambiarTelefono(UUID userId, String telefono, UsuarioPrincipal principal) {
@@ -629,6 +663,7 @@ public class AdminService {
                 update personal set user_id = ?,
                        email = case when fuente = 'MANUAL' then ? else email end
                  where personal_id = ?""", u.getUserId(), correo, personalId);
+        u.setCorreoFijado(difiereDeRrhh(u.getUserId(), correo)); // DEC-L137
         PasswordTemporalDto acceso = credenciales.nueva(u);
 
         Map<String, Object> despues = new HashMap<>();

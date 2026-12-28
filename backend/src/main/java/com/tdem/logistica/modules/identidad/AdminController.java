@@ -100,6 +100,13 @@ public class AdminController {
                 request.activo() ? "Usuario activado." : "Usuario desactivado.");
     }
 
+    /** Correo de ingreso, tambien de los que vienen de RR.HH. (DEC-L137). */
+    @PutMapping("/usuarios/{id}/correo")
+    public ApiResponse<AdminDatosDto> correo(@PathVariable UUID id, @Valid @RequestBody CambiarCorreoRequest request,
+                                             @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.cambiarCorreo(id, request.correo(), principal), "Correo actualizado.");
+    }
+
     public record TelefonoRequest(@jakarta.validation.constraints.Size(max = 40) String telefono) {
     }
 

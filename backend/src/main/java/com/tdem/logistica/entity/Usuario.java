@@ -36,6 +36,10 @@ public class Usuario {
     @Column(name = "corporate_email", nullable = false, unique = true)
     private String corporateEmail;
 
+    /** El correo lo fijo ADMIN y difiere del de RR.HH.: el sync no lo cambia (DEC-L137). */
+    @Column(name = "email_locked", nullable = false)
+    private boolean correoFijado;
+
     @Column(name = "display_name", nullable = false)
     private String displayName;
 

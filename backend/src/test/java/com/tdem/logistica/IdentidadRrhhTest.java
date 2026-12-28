@@ -210,6 +210,14 @@ class IdentidadRrhhTest {
 		assertFalse(cambiado.debeCambiarPassword());
 		assertFalse(authService.login("ana.torres@tdem.com.pe", "NuevaClave2026").usuario().debeCambiarPassword());
 
+		// --- Correo cambiado por ADMIN (DEC-L137): el sync lo respeta; al volver al de RR.HH. lo suelta ---
+		adminService.cambiarCorreo(ana, "ana.nueva@tdem.com.pe", admin);
+		syncService.sincronizar();
+		assertEquals(ana, authService.login("ana.nueva@tdem.com.pe", "NuevaClave2026").usuario().id());
+		assertThrows(ApiException.class, () -> authService.login("ana.torres@tdem.com.pe", "NuevaClave2026"));
+		adminService.cambiarCorreo(ana, "ana.torres@tdem.com.pe", admin);
+		assertFalse(jdbc.queryForObject("select email_locked from usuario where user_id = ?", Boolean.class, ana));
+
 		// --- Alta manual solo en empresas sin padron en RRHH ---
 		adminService.crearCeco(new CrearCecoRequest("METRIN", "adm", "Administracion"), admin);
 		UUID cecoMetrin = jdbc.queryForObject(

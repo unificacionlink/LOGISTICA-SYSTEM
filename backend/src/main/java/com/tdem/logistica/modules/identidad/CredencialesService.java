@@ -44,7 +44,7 @@ public class CredencialesService {
         this.jdbc = jdbc;
     }
 
-    /** Ingresos y ultimo correo de credenciales de un usuario, para la lista de ADMIN. */
+    /** Ingresos y ultimo correo de credenciales (a su direccion actual) de un usuario, para la lista de ADMIN. */
     public record Ingreso(boolean haIngresado, Instant ultimoIngreso, String correoEstado, Instant correoEn) {
         static final Ingreso NINGUNO = new Ingreso(false, null, null, null);
     }
@@ -64,6 +64,7 @@ public class CredencialesService {
                   left join lateral (
                        select status, sent_at, created_at from correo_saliente
                         where recipient_user_id = u.user_id and event_type = 'CREDENCIALES' and status <> 'OMITIDO'
+                           and lower(to_email) = lower(u.corporate_email)
                         order by created_at desc limit 1) c on true""",
                 rs -> {
                     var ultimo = rs.getTimestamp(3);
@@ -80,6 +81,12 @@ public class CredencialesService {
     public PasswordTemporalDto nueva(Usuario u) {
         avisos.anularCredenciales(List.of(u.getUserId()));
         return new PasswordTemporalDto(u.getCorporateEmail(), generar(u));
+    }
+
+    /** El usuario cambio de correo: lo que siguiera en cola iba a la direccion anterior (DEC-L137). */
+    @Transactional
+    public void descartarEnCola(UUID userId) {
+        avisos.anularCredenciales(List.of(userId));
     }
 
     /** Credenciales nuevas por correo a un usuario, haya ingresado o no. */

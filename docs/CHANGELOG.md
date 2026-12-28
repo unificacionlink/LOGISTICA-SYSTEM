@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.112.0 — 2026-12-28
+
+ADMIN cambia el correo de ingreso de cualquier usuario (DEC-L137).
+
+- V76: `usuario.email_locked`; `PersonalSyncService` no cambia el correo de una cuenta con él.
+- `PUT /api/admin/usuarios/{id}/correo` (`AdminService.cambiarCorreo`), auditado como `CAMBIAR_CORREO`; descarta el correo de credenciales en cola.
+- `darAcceso` también fija el correo si difiere del de RR.HH.
+- El estado del correo de credenciales es el de la dirección actual.
+- Ficha del usuario: «Correo de ingreso» en Datos (sale de «Editar datos»).
+- Tests: `CredencialesTest`, `IdentidadRrhhTest`.
+
 ## 0.111.0 — 2026-12-28
 
 Credenciales por correo y último ingreso de cada usuario (DEC-L136).
