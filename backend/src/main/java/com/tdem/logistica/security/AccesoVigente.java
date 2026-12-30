@@ -2,6 +2,8 @@ package com.tdem.logistica.security;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,8 +54,31 @@ public class AccesoVigente {
         return a;
     }
 
+    /**
+     * Dentro de una transaccion se repite tras el commit: un pedido simultaneo
+     * pudo volver a guardar aqui el dato anterior mientras tanto.
+     */
     public void invalidar(UUID userId) {
         cache.remove(userId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    cache.remove(userId);
+                }
+            });
+        }
+    }
+
+    /**
+     * Cierra las sesiones abiertas del usuario (DEC-L139): ningun token queda
+     * vigente. Quien nunca ingreso sigue sin sesion, que es como se sabe que
+     * aun no ingreso (DEC-L136).
+     */
+    public void cerrarSesiones(UUID userId) {
+        jdbc.update("update usuario set session_id = ? where user_id = ? and session_id is not null",
+                UUID.randomUUID(), userId);
+        invalidar(userId);
     }
 
     public void invalidarTodo() {

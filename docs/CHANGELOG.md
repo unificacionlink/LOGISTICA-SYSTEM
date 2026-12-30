@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.114.0 — 2026-12-30
+
+Ver la contraseña y recordar la sesión en el login (DEC-L139).
+
+- `LoginRequest.recordar`: token y cookie de `JWT_REMEMBER_DAYS` (14) días; sin marcarla, token de 8 h y cookie de sesión del navegador (antes persistía 8 h).
+- `POST /api/auth/cambiar-password` abre una sesión nueva y devuelve su cookie; los tokens anteriores dejan de servir.
+- La contraseña temporal o las credenciales que genera ADMIN también cierran las sesiones abiertas (`AccesoVigente.cerrarSesiones`).
+- `AccesoVigente.invalidar` se repite al terminar la transacción.
+- Login: botón para mostrar u ocultar la contraseña; con la sesión vigente, `/login` lleva directo a la app.
+- Sin migración. Tests: `SesionUnicaTest`, `IdentidadRrhhTest`.
+
 ## 0.113.0 — 2026-12-28
 
 El ERP administra los CECO de las tres empresas; RR.HH. ya no los controla (DEC-L138).

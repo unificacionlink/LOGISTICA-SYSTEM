@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -21,31 +21,44 @@ public class JwtService {
 
     private final SecretKey key;
     private final long expirationMinutes;
+    private final long rememberDays;
 
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
-            @Value("${app.jwt.expiration-minutes}") long expirationMinutes) {
+            @Value("${app.jwt.expiration-minutes}") long expirationMinutes,
+            @Value("${app.jwt.remember-days}") long rememberDays) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMinutes = expirationMinutes;
+        this.rememberDays = rememberDays;
     }
 
     /** Claim con la sesion del token (DEC-L090: sesion unica). */
     public static final String CLAIM_SESION = "sid";
 
-    public String generar(UUID userId, List<String> roles, UUID sesion) {
+    /** Claim de la sesion recordada (DEC-L139): al cambiar la contrasena el token nuevo dura lo mismo. */
+    public static final String CLAIM_RECORDAR = "rec";
+
+    public String generar(UUID userId, List<String> roles, UUID sesion, boolean recordar) {
         Instant ahora = Instant.now();
         return Jwts.builder()
                 .subject(userId.toString())
                 .claim("roles", roles)
                 .claim(CLAIM_SESION, sesion.toString())
+                .claim(CLAIM_RECORDAR, recordar)
                 .issuedAt(Date.from(ahora))
-                .expiration(Date.from(ahora.plus(expirationMinutes, ChronoUnit.MINUTES)))
+                .expiration(Date.from(ahora.plus(vigencia(recordar))))
                 .signWith(key)
                 .compact();
     }
 
-    public int expirationSeconds() {
-        return (int) (expirationMinutes * 60);
+    /** Cuanto vale el token: una jornada, o los dias de la sesion recordada (sin renovarse sola). */
+    public Duration vigencia(boolean recordar) {
+        return recordar ? Duration.ofDays(rememberDays) : Duration.ofMinutes(expirationMinutes);
+    }
+
+    public boolean esRecordada(String token) {
+        return token != null && validar(token)
+                .map(c -> Boolean.TRUE.equals(c.get(CLAIM_RECORDAR))).orElse(false);
     }
 
     /** La sesion del token; null si es un token anterior a la sesion unica. */

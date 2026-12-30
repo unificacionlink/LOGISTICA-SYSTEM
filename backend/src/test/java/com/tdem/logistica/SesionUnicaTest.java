@@ -1,5 +1,7 @@
 package com.tdem.logistica;
 
+import com.tdem.logistica.modules.identidad.AdminService;
+import com.tdem.logistica.security.UsuarioPrincipal;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -16,9 +19,13 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +45,10 @@ class SesionUnicaTest {
 
 	@Autowired
 	private WebApplicationContext contexto;
+	@Autowired
+	private JdbcTemplate jdbc;
+	@Autowired
+	private AdminService adminService;
 
 	@DynamicPropertySource
 	static void bd(DynamicPropertyRegistry registry) throws IOException, SQLException {
@@ -79,10 +90,55 @@ class SesionUnicaTest {
 		mvc.perform(get("/api/auth/me").cookie(segunda)).andExpect(status().isUnauthorized());
 	}
 
+	/** DEC-L139: recordar alarga la sesion; sin marcarla, la cookie muere con el navegador. */
+	@Test
+	void recordarSesionDuraCatorceDias() throws Exception {
+		MockMvc mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
+
+		assertEquals(-1, ingresar(mvc).getMaxAge(), "sin recordar: cookie de sesion");
+		Cookie recordada = ingresar(mvc, "gerencia@logistica.test", CLAVE, true);
+		assertEquals(14 * 24 * 3600, recordada.getMaxAge());
+		assertTrue(recordada.isHttpOnly());
+		assertTrue(recordada.getSecure());
+		assertEquals("Lax", recordada.getAttribute("SameSite"));
+		mvc.perform(get("/api/auth/me").cookie(recordada)).andExpect(status().isOk());
+	}
+
+	/** DEC-L139: con la contrasena cambiada, un token anterior (copiado o recordado) ya no sirve. */
+	@Test
+	void cambiarOReemplazarLaContrasenaCierraLasSesionesAbiertas() throws Exception {
+		MockMvc mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
+		String correo = "aprobador@logistica.test";
+
+		Cookie anterior = ingresar(mvc, correo, CLAVE, true);
+		Cookie nueva = mvc.perform(post("/api/auth/cambiar-password").cookie(anterior)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"actual\":\"" + CLAVE + "\",\"nueva\":\"OtraClave2026\"}"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getCookie("auth_token");
+		assertNotNull(nueva);
+		assertEquals(14 * 24 * 3600, nueva.getMaxAge(), "sigue recordada");
+		mvc.perform(get("/api/auth/me").cookie(anterior)).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/auth/me").cookie(nueva)).andExpect(status().isOk());
+
+		UUID id = jdbc.queryForObject("select user_id from usuario where corporate_email = ?", UUID.class, correo);
+		UUID admin = jdbc.queryForObject(
+				"select user_id from usuario where corporate_email = 'admin@logistica.test'", UUID.class);
+		adminService.passwordTemporal(id, new UsuarioPrincipal(admin, List.of("ADMIN")));
+		mvc.perform(get("/api/auth/me").cookie(nueva)).andExpect(status().isUnauthorized());
+	}
+
+	private static final String CLAVE = "Logistica2026!";
+
 	private static Cookie ingresar(MockMvc mvc) throws Exception {
+		return ingresar(mvc, "solicitante@logistica.test", CLAVE, null);
+	}
+
+	private static Cookie ingresar(MockMvc mvc, String correo, String clave, Boolean recordar) throws Exception {
 		Cookie cookie = mvc.perform(post("/api/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"correo\":\"solicitante@logistica.test\",\"password\":\"Logistica2026!\"}"))
+						.content("{\"correo\":\"" + correo + "\",\"password\":\"" + clave + "\""
+								+ (recordar == null ? "" : ",\"recordar\":" + recordar) + "}"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getCookie("auth_token");
 		assertNotNull(cookie);

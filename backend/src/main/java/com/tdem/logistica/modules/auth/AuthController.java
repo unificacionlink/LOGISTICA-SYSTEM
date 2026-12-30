@@ -13,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -30,17 +32,10 @@ public class AuthController {
                                                          HttpServletRequest http) {
         // DEC-L060: el ingreso (correcto o no) queda en el registro con el correo intentado, nunca la clave.
         http.setAttribute(RegistroPlataforma.ATR_DETALLE, request.correo() == null ? null : request.correo().trim().toLowerCase());
-        AuthService.LoginResult resultado = authService.login(request.correo(), request.password());
+        AuthService.LoginResult resultado = authService.login(request.correo(), request.password(), request.debeRecordar());
         http.setAttribute(RegistroPlataforma.ATR_USUARIO, resultado.usuario().id());
-        ResponseCookie cookie = ResponseCookie.from(JwtAuthFilter.COOKIE_NAME, resultado.token())
-                .httpOnly(true)
-                .secure(cookieSecure)
-                .sameSite("Lax")
-                .path("/")
-                .maxAge(resultado.expirationSeconds())
-                .build();
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, cookieDe(resultado))
                 .body(ApiResponse.ok(resultado.usuario(), "Sesion iniciada correctamente."));
     }
 
@@ -50,23 +45,37 @@ public class AuthController {
         if (principal != null) {
             authService.cerrarSesion(principal.userId());
         }
-        ResponseCookie cookie = ResponseCookie.from(JwtAuthFilter.COOKIE_NAME, "")
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
+                .body(ApiResponse.ok(null, "Sesion cerrada."));
+    }
+
+    /** Sin "Recordar sesion" la cookie no lleva plazo: se borra al cerrar el navegador (DEC-L139). */
+    private String cookieDe(AuthService.LoginResult r) {
+        return cookie(r.token(), r.recordar() ? r.vigencia() : Duration.ofSeconds(-1));
+    }
+
+    private String cookie(String valor, Duration maxAge) {
+        return ResponseCookie.from(JwtAuthFilter.COOKIE_NAME, valor)
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .sameSite("Lax")
                 .path("/")
-                .maxAge(0)
-                .build();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(ApiResponse.ok(null, "Sesion cerrada."));
+                .maxAge(maxAge)
+                .build()
+                .toString();
     }
 
     @PostMapping("/cambiar-password")
-    public ApiResponse<UsuarioDto> cambiarPassword(@Valid @RequestBody CambiarPasswordRequest request,
-                                                   @AuthenticationPrincipal UsuarioPrincipal principal) {
-        return ApiResponse.ok(authService.cambiarPassword(principal.userId(), request.actual(), request.nueva()),
-                "Contrasena actualizada.");
+    public ResponseEntity<ApiResponse<UsuarioDto>> cambiarPassword(
+            @Valid @RequestBody CambiarPasswordRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @CookieValue(name = JwtAuthFilter.COOKIE_NAME, required = false) String token) {
+        AuthService.LoginResult resultado =
+                authService.cambiarPassword(principal.userId(), request.actual(), request.nueva(), token);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookieDe(resultado))
+                .body(ApiResponse.ok(resultado.usuario(), "Contrasena actualizada."));
     }
 
     /** El propio usuario termina o salta un recorrido guiado (DEC-L055). */

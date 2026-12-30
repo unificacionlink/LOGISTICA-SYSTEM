@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L139 — Recordar sesión y ver la contraseña en el login (2026-12-30, v0.114.0).**
+  Pedido del usuario, cuidando la seguridad.
+  - Recordar = el mismo JWT en la cookie httpOnly, con 14 días (`JWT_REMEMBER_DAYS`) y sin renovarse solo. La contraseña
+    nunca se guarda en el navegador desde la app. Viene desmarcada; sin ella la cookie se borra al cerrar el navegador.
+  - Sigue la sesión única (DEC-L090): ingresar en otro equipo cierra también la recordada; desactivar al usuario la corta.
+  - Como un token ahora puede durar días, cambiar la contraseña (el usuario o ADMIN) cierra las sesiones abiertas.
+  - La contraseña visible se vuelve a ocultar al enviar y no pasa por el corrector ortográfico del navegador.
 - **DEC-L138 — Los CECO los administra este ERP, no RR.HH. (2026-12-28, v0.113.0).**
   Pedido del usuario: depender de la sincronización le impedía administrar
   TDEM. ADMIN crea CECO en cualquiera de las tres empresas, corrige su nombre

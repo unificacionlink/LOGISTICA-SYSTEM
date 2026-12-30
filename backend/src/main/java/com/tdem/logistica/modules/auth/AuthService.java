@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -47,7 +48,7 @@ public class AuthService {
         this.accesoVigente = accesoVigente;
     }
 
-    public record LoginResult(String token, UsuarioDto usuario, int expirationSeconds) {
+    public record LoginResult(String token, UsuarioDto usuario, boolean recordar, Duration vigencia) {
     }
 
     /**
@@ -56,7 +57,7 @@ public class AuthService {
      * entera al instante por el aviso en vivo o en su siguiente pedido.
      */
     @Transactional
-    public LoginResult login(String correo, String password) {
+    public LoginResult login(String correo, String password, boolean recordar) {
         Usuario usuario = usuarioRepository.findByCorporateEmailIgnoreCase(correo)
                 .orElseThrow(() -> ApiException.unauthorized("Credenciales invalidas. Verifica tu correo y contrasena."));
 
@@ -70,15 +71,18 @@ public class AuthService {
         jdbc.update("update usuario set session_id = ?, last_login_at = now() where user_id = ?", sesion, usuario.getUserId());
         accesoVigente.invalidar(usuario.getUserId());
         realtime.sesionIniciada(usuario.getUserId(), sesion);
-        String token = jwtService.generar(usuario.getUserId(), roles, sesion);
-        return new LoginResult(token, toDto(usuario, roles, sesion), jwtService.expirationSeconds());
+        return resultado(usuario, roles, sesion, recordar);
+    }
+
+    private LoginResult resultado(Usuario usuario, List<String> roles, UUID sesion, boolean recordar) {
+        String token = jwtService.generar(usuario.getUserId(), roles, sesion, recordar);
+        return new LoginResult(token, toDto(usuario, roles, sesion), recordar, jwtService.vigencia(recordar));
     }
 
     /** DEC-L090: cerrar sesion rota la sesion vigente a una que ningun token tiene. */
     @Transactional
     public void cerrarSesion(UUID userId) {
-        jdbc.update("update usuario set session_id = ? where user_id = ?", UUID.randomUUID(), userId);
-        accesoVigente.invalidar(userId);
+        accesoVigente.cerrarSesiones(userId);
     }
 
     /**
@@ -110,10 +114,6 @@ public class AuthService {
             throw ApiException.unauthorized("Sesion invalida.");
         }
         return filas.get(0);
-    }
-
-    private UsuarioDto toDto(Usuario usuario, List<String> roles) {
-        return toDto(usuario, roles, accesoVigente.obtener(usuario.getUserId()).sesion());
     }
 
     private UsuarioDto toDto(Usuario usuario, List<String> roles, UUID sesion) {
@@ -153,10 +153,12 @@ public class AuthService {
 
     /**
      * Cambio de la propia contrasena. Obligatorio tras una contrasena temporal
-     * generada por ADMIN (DEC-L024).
+     * generada por ADMIN (DEC-L024). Abre una sesion nueva: cualquier otro token
+     * del usuario deja de servir (DEC-L139). {@code tokenActual} solo dice si la
+     * sesion era recordada, para que la nueva tambien lo sea.
      */
     @Transactional
-    public UsuarioDto cambiarPassword(UUID userId, String actual, String nueva) {
+    public LoginResult cambiarPassword(UUID userId, String actual, String nueva, String tokenActual) {
         Usuario usuario = usuarioRepository.findById(userId)
                 .filter(Usuario::isActive)
                 .orElseThrow(() -> ApiException.unauthorized("Sesion invalida."));
@@ -170,7 +172,11 @@ public class AuthService {
         usuario.setPasswordHash(passwordEncoder.encode(nueva));
         usuario.setMustChangePassword(false);
         usuarioRepository.save(usuario);
-        return toDto(usuario, usuarioRolRepository.findCodigosRolPorUsuario(userId));
+        UUID sesion = UUID.randomUUID();
+        jdbc.update("update usuario set session_id = ? where user_id = ?", sesion, userId);
+        accesoVigente.invalidar(userId);
+        return resultado(usuario, usuarioRolRepository.findCodigosRolPorUsuario(userId), sesion,
+                jwtService.esRecordada(tokenActual));
     }
 
     static void validarNueva(String nueva) {

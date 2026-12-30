@@ -201,20 +201,20 @@ class IdentidadRrhhTest {
 		// --- Contrasena temporal y cambio obligatorio ---
 		PasswordTemporalDto temporal = adminService.passwordTemporal(ana, admin);
 		assertEquals(10, temporal.password().length());
-		AuthService.LoginResult login = authService.login("ana.torres@tdem.com.pe", temporal.password());
+		AuthService.LoginResult login = authService.login("ana.torres@tdem.com.pe", temporal.password(), false);
 		assertTrue(login.usuario().debeCambiarPassword());
-		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, "incorrecta", "NuevaClave2026"));
-		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, temporal.password(), "corta1"));
-		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, temporal.password(), "sololetrasaqui"));
-		UsuarioDto cambiado = authService.cambiarPassword(ana, temporal.password(), "NuevaClave2026");
+		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, "incorrecta", "NuevaClave2026", null));
+		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, temporal.password(), "corta1", null));
+		assertThrows(ApiException.class, () -> authService.cambiarPassword(ana, temporal.password(), "sololetrasaqui", null));
+		UsuarioDto cambiado = authService.cambiarPassword(ana, temporal.password(), "NuevaClave2026", null).usuario();
 		assertFalse(cambiado.debeCambiarPassword());
-		assertFalse(authService.login("ana.torres@tdem.com.pe", "NuevaClave2026").usuario().debeCambiarPassword());
+		assertFalse(authService.login("ana.torres@tdem.com.pe", "NuevaClave2026", false).usuario().debeCambiarPassword());
 
 		// --- Correo cambiado por ADMIN (DEC-L137): el sync lo respeta; al volver al de RR.HH. lo suelta ---
 		adminService.cambiarCorreo(ana, "ana.nueva@tdem.com.pe", admin);
 		syncService.sincronizar();
-		assertEquals(ana, authService.login("ana.nueva@tdem.com.pe", "NuevaClave2026").usuario().id());
-		assertThrows(ApiException.class, () -> authService.login("ana.torres@tdem.com.pe", "NuevaClave2026"));
+		assertEquals(ana, authService.login("ana.nueva@tdem.com.pe", "NuevaClave2026", false).usuario().id());
+		assertThrows(ApiException.class, () -> authService.login("ana.torres@tdem.com.pe", "NuevaClave2026", false));
 		adminService.cambiarCorreo(ana, "ana.torres@tdem.com.pe", admin);
 		assertFalse(jdbc.queryForObject("select email_locked from usuario where user_id = ?", Boolean.class, ana));
 

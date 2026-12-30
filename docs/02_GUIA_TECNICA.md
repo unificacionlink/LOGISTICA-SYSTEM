@@ -149,7 +149,8 @@ Backend (`backend/src/main/resources/application-local.yml`, gitignored):
 `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` (Postgres via pooler de Supabase —
 **usar el pooler, no la conexion directa**: ver nota en 03_GUIA_OPERATIVA.md),
 `DB_SCHEMA` (default `logistica`), `DB_POOL_SIZE` (default 5),
-`JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `COOKIE_SECURE`.
+`JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `COOKIE_SECURE`,
+`JWT_EXPIRATION_MINUTES` (default 480) y `JWT_REMEMBER_DAYS` (default 14, «Recordar sesión», DEC-L139).
 Enlace del proveedor (DEC-L052): `APP_PUBLIC_URL` (base de los enlaces;
 vacio = primer origen de `CORS_ALLOWED_ORIGINS`) y `PUBLICO_LIMITE_POR_MINUTO`
 (default 30, por IP en `/api/publico/**`).

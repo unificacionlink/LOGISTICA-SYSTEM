@@ -60,6 +60,8 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+    # Duracion de "Recordar sesion" en el login (DEC-L139).
+    remember-days: ${JWT_REMEMBER_DAYS:14}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   # Base de los enlaces que se mandan al proveedor (DEC-L052). Vacio: el primer

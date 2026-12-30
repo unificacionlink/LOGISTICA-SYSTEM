@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Lock, Mail } from "lucide-react";
+import { Navigate, useLocation } from "react-router-dom";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import * as authApi from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { tomarAvisoSesion } from "../auth/sesion";
@@ -12,30 +12,35 @@ import EscenaEntrega from "../components/EscenaEntrega";
 export default function Login() {
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
+  const [verPassword, setVerPassword] = useState(false);
+  const [recordar, setRecordar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const navigate = useNavigate();
   const location = useLocation();
-  const { refrescar } = useAuth();
+  const { usuario, refrescar } = useAuth();
   // DEC-L090: se llego aqui porque alguien ingreso con este usuario en otro lugar.
   const [avisoSesion] = useState(tomarAvisoSesion);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    // Oculta antes de enviar: el navegador no la guarda como texto escrito.
+    setVerPassword(false);
     setEnviando(true);
     try {
-      const res = await authApi.login(correo, password);
+      const res = await authApi.login(correo, password, recordar);
       if (!res.ok) {
         setError(res.message);
         return;
       }
       await refrescar();
-      navigate(destinoTrasIngreso(location.state), { replace: true });
     } finally {
       setEnviando(false);
     }
   }
+
+  // Recien ingresado, o con la sesion recordada (DEC-L139): directo a la app.
+  if (usuario) return <Navigate to={destinoTrasIngreso(location.state)} replace />;
 
   return (
     <div className="grid min-h-dvh bg-slate-100 lg:grid-cols-[1.15fr_1fr]">
@@ -84,18 +89,41 @@ export default function Login() {
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  type="password"
+                  type={verPassword ? "text" : "password"}
+                  aria-label="Contraseña"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   required
                   autoComplete="current-password"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputClass} w-full pl-9`}
+                  // Edge trae su propio ojo: se oculta para no mostrar dos.
+                  className={`${inputClass} w-full pl-9 pr-10 [&::-ms-reveal]:hidden`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setVerPassword((v) => !v)}
+                  aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  title={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-brand-500"
+                >
+                  {verPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
               </div>
             </Field>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={recordar}
+                onChange={(e) => setRecordar(e.target.checked)}
+                className="size-4 accent-brand-700"
+              />
+              Recordar sesión
+            </label>
 
-            {avisoSesion && !error && <Alert tone="info">Tu sesión se abrió en otro dispositivo. Ingresa de nuevo para continuar.</Alert>}
+            {avisoSesion && !error && <Alert tone="info">Tu sesión se cerró: se abrió en otro dispositivo o cambió tu contraseña.</Alert>}
             {error && <Alert tone="danger">{error}</Alert>}
 
             <Button type="submit" loading={enviando} className="mt-2 h-10 w-full">

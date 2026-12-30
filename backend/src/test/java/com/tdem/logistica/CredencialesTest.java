@@ -117,8 +117,8 @@ class CredencialesTest {
 		assertFalse(ingreso(r.datos(), ana).haIngresado());
 		assertEquals("PENDIENTE", ingreso(r.datos(), ana).correoEstado());
 		assertTrue(ingreso(r.datos(), caro).haIngresado());
-		auth.login(correo("pyc"), INICIAL);
-		assertThrows(ApiException.class, () -> auth.login(correo("solicitante"), INICIAL), "la anterior ya no sirve");
+		auth.login(correo("pyc"), INICIAL, false);
+		assertThrows(ApiException.class, () -> auth.login(correo("solicitante"), INICIAL, false), "la anterior ya no sirve");
 
 		// --- Reenviar antes de que salga: solo sale el ultimo ---
 		admin.enviarCredenciales(ana, adminP);
@@ -130,7 +130,7 @@ class CredencialesTest {
 		assertEquals(3, contar("select count(*) from log_cambios where accion = 'ENVIAR_CREDENCIALES'"));
 
 		// --- Con lo recibido ingresa, y ADMIN lo ve ---
-		assertTrue(auth.login(correo("solicitante"), password).usuario().debeCambiarPassword());
+		assertTrue(auth.login(correo("solicitante"), password, false).usuario().debeCambiarPassword());
 		Ingreso deAna = ingreso(admin.datos(adminP), ana);
 		assertTrue(deAna.haIngresado());
 		assertNotNull(deAna.ultimoIngreso());

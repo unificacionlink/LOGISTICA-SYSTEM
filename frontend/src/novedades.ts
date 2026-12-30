@@ -13,6 +13,16 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.114.0",
+    titulo: "Ingresar es más fácil",
+    cambios: [
+      "En el ingreso, el ojo junto a la contraseña te deja ver lo que escribes.",
+      "Marca «Recordar sesión» para no volver a ingresar durante 14 días en ese equipo. No la uses en computadoras compartidas.",
+      "Si no la marcas, tu sesión termina al cerrar el navegador o a las 8 horas.",
+      "Al cambiar tu contraseña se cierran las demás sesiones abiertas con tu usuario.",
+    ],
+  },
+  {
     version: "0.113.0",
     titulo: "CECOs de TDEM desde aquí",
     cambios: [
