@@ -14,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -126,6 +127,31 @@ class SesionUnicaTest {
 				"select user_id from usuario where corporate_email = 'admin@logistica.test'", UUID.class);
 		adminService.passwordTemporal(id, new UsuarioPrincipal(admin, List.of("ADMIN")));
 		mvc.perform(get("/api/auth/me").cookie(nueva)).andExpect(status().isUnauthorized());
+	}
+
+	/** DEC-L140: al quinto fallo se bloquea, aunque despues la contrasena sea la correcta; ADMIN lo desbloquea con una nueva. */
+	@Test
+	void variosFallosBloqueanElIngreso() throws Exception {
+		MockMvc mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
+		for (int i = 0; i < 5; i++) {
+			intentar(mvc, "pyc@logistica.test", "Incorrecta1").andExpect(status().isUnauthorized());
+		}
+		intentar(mvc, "pyc@logistica.test", CLAVE)
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("LIMITE"));
+		intentar(mvc, "logistica@logistica.test", CLAVE).andExpect(status().isOk());
+
+		UUID id = jdbc.queryForObject(
+				"select user_id from usuario where corporate_email = 'pyc@logistica.test'", UUID.class);
+		UUID admin = jdbc.queryForObject(
+				"select user_id from usuario where corporate_email = 'admin@logistica.test'", UUID.class);
+		String nueva = adminService.passwordTemporal(id, new UsuarioPrincipal(admin, List.of("ADMIN"))).password();
+		intentar(mvc, "pyc@logistica.test", nueva).andExpect(status().isOk());
+	}
+
+	private static ResultActions intentar(MockMvc mvc, String correo, String clave) throws Exception {
+		return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"correo\":\"" + correo + "\",\"password\":\"" + clave + "\"}"));
 	}
 
 	private static final String CLAVE = "Logistica2026!";

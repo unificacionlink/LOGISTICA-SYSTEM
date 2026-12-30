@@ -3,6 +3,9 @@ package com.tdem.logistica.modules.auth;
 import com.tdem.logistica.modules.registro.RegistroPlataforma;
 import jakarta.servlet.http.HttpServletRequest;
 import com.tdem.logistica.common.ApiResponse;
+import com.tdem.logistica.common.ApiException;
+import com.tdem.logistica.config.LimiteSolicitudes;
+import com.tdem.logistica.security.IntentosIngreso;
 import com.tdem.logistica.security.JwtAuthFilter;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import jakarta.validation.Valid;
@@ -20,10 +23,13 @@ import java.time.Duration;
 public class AuthController {
 
     private final AuthService authService;
+    private final IntentosIngreso intentos;
     private final boolean cookieSecure;
 
-    public AuthController(AuthService authService, @Value("${app.cookie-secure}") boolean cookieSecure) {
+    public AuthController(AuthService authService, IntentosIngreso intentos,
+                          @Value("${app.cookie-secure}") boolean cookieSecure) {
         this.authService = authService;
+        this.intentos = intentos;
         this.cookieSecure = cookieSecure;
     }
 
@@ -32,7 +38,7 @@ public class AuthController {
                                                          HttpServletRequest http) {
         // DEC-L060: el ingreso (correcto o no) queda en el registro con el correo intentado, nunca la clave.
         http.setAttribute(RegistroPlataforma.ATR_DETALLE, request.correo() == null ? null : request.correo().trim().toLowerCase());
-        AuthService.LoginResult resultado = authService.login(request.correo(), request.password(), request.debeRecordar());
+        AuthService.LoginResult resultado = ingresar(request, LimiteSolicitudes.ip(http));
         http.setAttribute(RegistroPlataforma.ATR_USUARIO, resultado.usuario().id());
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookieDe(resultado))
@@ -48,6 +54,22 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
                 .body(ApiResponse.ok(null, "Sesion cerrada."));
+    }
+
+    /** Con bloqueo temporal tras varios fallos (DEC-L140). */
+    private AuthService.LoginResult ingresar(LoginRequest request, String ip) {
+        intentos.registrar(request.correo(), ip);
+        try {
+            AuthService.LoginResult resultado =
+                    authService.login(request.correo(), request.password(), request.debeRecordar());
+            intentos.acierto(request.correo(), ip);
+            return resultado;
+        } catch (ApiException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            intentos.anular(request.correo(), ip);
+            throw e;
+        }
     }
 
     /** Sin "Recordar sesion" la cookie no lleva plazo: se borra al cerrar el navegador (DEC-L139). */

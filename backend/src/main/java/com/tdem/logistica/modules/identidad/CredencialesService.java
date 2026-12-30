@@ -7,6 +7,7 @@ import com.tdem.logistica.modules.identidad.dto.PasswordTemporalDto;
 import com.tdem.logistica.modules.notificaciones.AvisosCorreo;
 import com.tdem.logistica.repository.UsuarioRepository;
 import com.tdem.logistica.security.AccesoVigente;
+import com.tdem.logistica.security.IntentosIngreso;
 import com.tdem.logistica.security.UsuarioPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,16 +37,18 @@ public class CredencialesService {
     private final Auditoria auditoria;
     private final JdbcTemplate jdbc;
     private final AccesoVigente accesoVigente;
+    private final IntentosIngreso intentos;
 
     public CredencialesService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
                                AvisosCorreo avisos, Auditoria auditoria, JdbcTemplate jdbc,
-                               AccesoVigente accesoVigente) {
+                               AccesoVigente accesoVigente, IntentosIngreso intentos) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.avisos = avisos;
         this.auditoria = auditoria;
         this.jdbc = jdbc;
         this.accesoVigente = accesoVigente;
+        this.intentos = intentos;
     }
 
     /** Ingresos y ultimo correo de credenciales (a su direccion actual) de un usuario, para la lista de ADMIN. */
@@ -151,6 +154,7 @@ public class CredencialesService {
         usuarioRepository.save(u);
         // La contrasena anterior ya no vale: tampoco las sesiones que abrio (DEC-L139).
         accesoVigente.cerrarSesiones(u.getUserId());
+        intentos.desbloquear(u.getCorporateEmail());
         return password;
     }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.115.0 — 2026-12-30
+
+Bloqueo temporal del login tras varios fallos (DEC-L140).
+
+- `security/IntentosIngreso` (en memoria): 5 intentos por correo + IP, 50 por IP y 30 por correo; bloqueo de 15 minutos con `429` y `code = LIMITE`.
+- El ingreso correcto borra los fallos; una contraseña temporal o credenciales nuevas de ADMIN desbloquean al usuario.
+- Sin migración. Tests: `IntentosIngresoTest`, `SesionUnicaTest`.
+
 ## 0.114.0 — 2026-12-30
 
 Ver la contraseña y recordar la sesión en el login (DEC-L139).

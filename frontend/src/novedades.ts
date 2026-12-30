@@ -13,6 +13,14 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.115.0",
+    titulo: "Ingreso más seguro",
+    cambios: [
+      "Tras 5 intentos fallidos, el ingreso se bloquea 15 minutos en ese lugar.",
+      "Si olvidaste tu contraseña, pide una nueva al administrador: con ella puedes ingresar sin esperar.",
+    ],
+  },
+  {
     version: "0.114.0",
     titulo: "Ingresar es más fácil",
     cambios: [

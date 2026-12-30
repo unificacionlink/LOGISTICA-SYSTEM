@@ -5,6 +5,13 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L140 — Bloqueo temporal del login (2026-12-30, v0.115.0).**
+  Pedido del usuario: el login no limitaba los intentos fallidos.
+  - 5 fallos con el mismo correo desde la misma IP bloquean 15 minutos, aunque luego la contraseña sea correcta.
+  - No se bloquea la cuenta entera con pocos fallos: cualquiera dejaría fuera a otro sabiendo su correo. Contra quien
+    rote de correo o de IP hay topes más altos: 50 por IP (las oficinas comparten una) y 30 por correo.
+  - Un correo que no existe se bloquea igual, para no revelar cuáles existen.
+  - En memoria, como `LimiteSolicitudes`: un despliegue lo reinicia. Con más de una instancia habría que llevarlo a la BD.
 - **DEC-L139 — Recordar sesión y ver la contraseña en el login (2026-12-30, v0.114.0).**
   Pedido del usuario, cuidando la seguridad.
   - Recordar = el mismo JWT en la cookie httpOnly, con 14 días (`JWT_REMEMBER_DAYS`) y sin renovarse solo. La contraseña
