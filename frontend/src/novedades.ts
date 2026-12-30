@@ -13,6 +13,13 @@ export interface VersionApp {
 
 export const NOVEDADES: VersionApp[] = [
   {
+    version: "0.116.0",
+    titulo: "Aprobar tus propios requerimientos",
+    cambios: [
+      "El administrador puede permitir que un aprobador apruebe también lo que él mismo pide, solo en los CECOs que aprueba o suple.",
+    ],
+  },
+  {
     version: "0.115.0",
     titulo: "Ingreso más seguro",
     cambios: [

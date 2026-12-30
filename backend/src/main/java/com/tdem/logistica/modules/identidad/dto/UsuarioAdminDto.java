@@ -24,6 +24,8 @@ public record UsuarioAdminDto(
         boolean tieneFirma,
         /** Telefono del F-LOG-02 (DEC-L105). */
         String telefono,
+        /** Decide tambien sus propios REQ (DEC-L141). */
+        boolean apruebaPropios,
         /** Si ya ingreso, cuando, y su ultimo correo de credenciales (DEC-L136). */
         CredencialesService.Ingreso ingreso) {
 }

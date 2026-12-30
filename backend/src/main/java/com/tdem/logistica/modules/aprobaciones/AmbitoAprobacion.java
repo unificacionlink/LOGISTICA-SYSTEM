@@ -18,7 +18,9 @@ import java.util.UUID;
  * Quien decide y quien ve un REQ como aprobador (DEC-L030, V38.7):
  * <ul>
  *   <li>ADMIN decide cualquiera, tambien los suyos (DEC-L100).</li>
- *   <li>Fuera de ADMIN, nadie decide su propio requerimiento.</li>
+ *   <li>Fuera de ADMIN, nadie decide su propio requerimiento, salvo quien tiene
+ *       la excepcion que activa ADMIN y solo en los CECOs donde es aprobador o
+ *       suplente (DEC-L141).</li>
  *   <li>Con aprobador asignado: ese usuario (APROBADOR o GERENCIA) y la
  *       GERENCIA que tenga el CECO entre los suyos.</li>
  *   <li>Sin aprobador asignado: cualquier GERENCIA. Un APROBADOR solo decide
@@ -52,7 +54,7 @@ public class AmbitoAprobacion {
             return true;  // DEC-L100: ADMIN decide todo, tambien lo que el mismo pidio.
         }
         if (r.getRequester() != null && r.getRequester().getUserId().equals(p.userId())) {
-            return false;
+            return puedeDecidirPropio(r, p);
         }
         if (p.userId().equals(a.getAssignedTo()) || esSuplente(r, p)) {
             return p.tieneAlgunRol(Roles.APROBADOR, Roles.GERENCIA);
@@ -86,6 +88,13 @@ public class AmbitoAprobacion {
             }
         }
         return p.tieneAlgunRol(Roles.GERENCIA) && cecosDe(p.userId()).contains(r.getCeco().getCecoId());
+    }
+
+    /** DEC-L141: {@code r} es del propio usuario; el aprobador se mira en el CECO porque lo suyo se envia sin asignar. */
+    private static boolean puedeDecidirPropio(Requerimiento r, UsuarioPrincipal p) {
+        return r.getRequester().isApruebaPropios()
+                && p.tieneAlgunRol(Roles.APROBADOR, Roles.GERENCIA)
+                && (esSuplente(r, p) || (r.getCeco() != null && p.userId().equals(r.getCeco().getApproverUserId())));
     }
 
     /** DEC-L087: el suplente vigente del CECO del requerimiento. */

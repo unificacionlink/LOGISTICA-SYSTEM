@@ -46,10 +46,10 @@ class MigracionesFlywayTest {
 
     @Test
     void aplicaTodasLasMigracionesEnElEsquemaLogistica() throws SQLException {
-        assertEquals(76, resultado.migrationsExecuted);
+        assertEquals(77, resultado.migrationsExecuted);
         assertEquals(589L, contar("select count(*) from logistica.producto"));
         assertEquals(725L, contar("select count(*) from logistica.producto_variante"));
-        assertEquals(76L, contar("select count(*) from logistica.flyway_schema_history where success"));
+        assertEquals(77L, contar("select count(*) from logistica.flyway_schema_history where success"));
     }
 
     @Test

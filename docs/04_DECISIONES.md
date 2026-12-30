@@ -5,6 +5,14 @@ actualizar esta lista y el CHANGELOG.
 
 ## Arquitectura
 
+- **DEC-L141 — Excepción para aprobar los propios REQ (2026-12-30, v0.116.0).**
+  Pedido del usuario: Daisy Valdivia (Logística y suplente de todos los CECOs) no podía aprobar lo que ella misma pide y
+  no debe ser ADMIN.
+  - Es un permiso por usuario (`usuario.can_approve_own`), no un rol ni un nombre en el código: lo activa y lo quita ADMIN
+    desde la ficha y queda auditado. Apagado para todos los demás.
+  - Vale solo en los CECOs donde es aprobador o suplente, aunque el CECO tenga aprobador titular. No cambia los topes por
+    monto de las OC (DEC-L118) ni los presupuestos.
+  - Riesgo aceptado: esos REQ no los revisa una segunda persona. La aprobación registra quién decidió.
 - **DEC-L140 — Bloqueo temporal del login (2026-12-30, v0.115.0).**
   Pedido del usuario: el login no limitaba los intentos fallidos.
   - 5 fallos con el mismo correo desde la misma IP bloquean 15 minutos, aunque luego la contraseña sea correcta.

@@ -116,6 +116,19 @@ public class AdminController {
         return ApiResponse.ok(service.cambiarTelefono(id, request.telefono(), principal), "Teléfono guardado.");
     }
 
+    public record ApruebaPropiosRequest(@jakarta.validation.constraints.NotNull Boolean permitido) {
+    }
+
+    /** Excepcion para decidir sus propios REQ (DEC-L141). */
+    @PutMapping("/usuarios/{id}/aprueba-propios")
+    public ApiResponse<AdminDatosDto> apruebaPropios(@PathVariable UUID id,
+                                                     @Valid @RequestBody ApruebaPropiosRequest request,
+                                                     @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ApiResponse.ok(service.permitirAprobarPropios(id, request.permitido(), principal),
+                request.permitido() ? "Ya puede aprobar sus propios requerimientos."
+                        : "Ya no puede aprobar sus propios requerimientos.");
+    }
+
     // ---------- Firma del usuario para el F-LOG-08 (DEC-L102) ----------
 
     @PostMapping(value = "/usuarios/{id}/firma", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

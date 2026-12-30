@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Copy, Send, X } from "lucide-react";
-import { asignarRoles, cambiarActivo, cambiarCorreo, cambiarTelefono, editarUsuario, enviarCredenciales, generarPasswordTemporal } from "../../api/admin";
+import { asignarRoles, cambiarActivo, cambiarCorreo, cambiarTelefono, editarUsuario, enviarCredenciales, generarPasswordTemporal, permitirAprobarPropios } from "../../api/admin";
 import type { AdminDatos, CecoAdmin, UsuarioAdmin } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { EMPRESAS } from "../empresas";
@@ -246,6 +246,7 @@ export default function PanelUsuario({
                   usuarios={usuarios}
                   aplicar={aplicar}
                 />
+                <ApruebaPropios u={u} aplicar={aplicar} />
               </>
             )}
           </Seccion>
@@ -351,6 +352,44 @@ export default function PanelUsuario({
       </aside>
     </div>,
     document.body,
+  );
+}
+
+/** Excepción para aprobar lo que él mismo pide (DEC-L141), solo donde es aprobador o suplente. */
+function ApruebaPropios({ u, aplicar }: { u: UsuarioAdmin; aplicar: Aplicar }) {
+  const confirmar = useConfirmar();
+  const [guardando, setGuardando] = useState(false);
+
+  async function cambiar() {
+    const permitido = !u.apruebaPropios;
+    if (
+      permitido &&
+      !(await confirmar({
+        titulo: `¿Permitir que ${u.nombre} apruebe sus propios requerimientos?`,
+        mensaje: "Solo en los CECOs donde es aprobador o suplente. Nadie más tendrá que revisarlos.",
+        confirmar: "Permitir",
+      }))
+    )
+      return;
+    setGuardando(true);
+    try {
+      aplicar(await permitirAprobarPropios(u.id, permitido));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        className="size-4 accent-brand-600"
+        checked={u.apruebaPropios}
+        disabled={guardando}
+        onChange={() => void cambiar()}
+      />
+      Puede aprobar sus propios requerimientos
+    </label>
   );
 }
 

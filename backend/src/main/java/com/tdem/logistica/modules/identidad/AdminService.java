@@ -97,7 +97,7 @@ public class AdminService {
                         u.getCargo(), ordenarRoles(roles.getOrDefault(u.getUserId(), List.of())),
                         cecos.getOrDefault(u.getUserId(), List.of()), u.getFuente(), u.isActive(),
                         u.getSourceSyncedAt(), u.getPasswordHash() != null, u.isMustChangePassword(),
-                        conFirma.contains(u.getUserId()), u.getPhone(),
+                        conFirma.contains(u.getUserId()), u.getPhone(), u.isApruebaPropios(),
                         ingresos.getOrDefault(u.getUserId(), CredencialesService.Ingreso.NINGUNO)))
                 .toList();
         List<EmpresaAdminDto> empresas = empresaRepository.findAllByActiveTrueOrderByCode().stream()
@@ -328,6 +328,26 @@ public class AdminService {
         }
         u.setPhone(limpio);
         usuarioRepository.save(u);
+        return datos(principal);
+    }
+
+    /** Excepcion para decidir sus propios REQ donde es aprobador o suplente (DEC-L141). Se audita. */
+    @Transactional
+    public AdminDatosDto permitirAprobarPropios(UUID userId, boolean permitido, UsuarioPrincipal principal) {
+        exigirAdmin(principal);
+        Usuario u = usuario(userId);
+        if (permitido) {
+            List<String> roles = usuarioRolRepository.findCodigosRolPorUsuario(userId);
+            if (!u.isActive() || (!roles.contains(Roles.APROBADOR) && !roles.contains(Roles.GERENCIA))) {
+                throw ApiException.badRequest(u.getDisplayName() + " debe estar activo y tener rol Aprobador o Gerencia.");
+            }
+        }
+        if (u.isApruebaPropios() != permitido) {
+            u.setApruebaPropios(permitido);
+            usuarioRepository.save(u);
+            auditoria.registrar("USUARIO", userId, "APROBAR_PROPIOS", Map.of("permitido", !permitido),
+                    Map.of("permitido", permitido), principal.userId());
+        }
         return datos(principal);
     }
 

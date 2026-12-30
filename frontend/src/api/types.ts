@@ -1625,6 +1625,8 @@ export interface UsuarioAdmin {
   tieneFirma: boolean;
   /** Teléfono que sale en el F-LOG-02 (DEC-L105). */
   telefono: string | null;
+  /** Aprueba también sus propios REQ donde es aprobador o suplente (DEC-L141). */
+  apruebaPropios: boolean;
   ingreso: IngresoUsuario;
 }
 

@@ -59,6 +59,10 @@ public class Usuario {
     @Column(name = "phone")
     private String phone;
 
+    /** Decide tambien sus propios REQ donde es aprobador o suplente (DEC-L141); lo activa ADMIN. */
+    @Column(name = "can_approve_own", nullable = false)
+    private boolean apruebaPropios;
+
     @Column(name = "source_synced_at")
     private Instant sourceSyncedAt;
 

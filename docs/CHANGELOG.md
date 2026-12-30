@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.116.0 — 2026-12-30
+
+Excepción por usuario para aprobar sus propios REQ (DEC-L141).
+
+- `V77__aprobar_propios.sql`: `usuario.can_approve_own`, apagado para todos.
+- `AmbitoAprobacion.puedeDecidirPropio`: con la excepción, decide lo suyo solo en los CECOs donde es aprobador o suplente.
+- `PUT /api/admin/usuarios/{id}/aprueba-propios` (solo ADMIN; exige rol Aprobador o Gerencia), auditado como `APROBAR_PROPIOS`.
+- Administración › Usuarios: casilla «Puede aprobar sus propios requerimientos» en la ficha.
+- Test: `SuplenteYAnulacionTest`.
+
 ## 0.115.0 — 2026-12-30
 
 Bloqueo temporal del login tras varios fallos (DEC-L140).

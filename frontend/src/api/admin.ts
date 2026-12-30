@@ -65,6 +65,11 @@ export function cambiarTelefono(userId: string, telefono: string) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/telefono`, { telefono });
 }
 
+/** Excepción para aprobar sus propios REQ donde es aprobador o suplente (DEC-L141). */
+export function permitirAprobarPropios(userId: string, permitido: boolean) {
+  return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/aprueba-propios`, { permitido });
+}
+
 /** Reemplaza los CECOs para los que el usuario puede pedir (DEC-L029). */
 export function asignarCecos(userId: string, cecoIds: string[]) {
   return http.put<AdminDatos>(`/api/admin/usuarios/${userId}/cecos`, { cecoIds });

@@ -90,6 +90,42 @@ class SuplenteYAnulacionTest {
 				Integer.class, ceco));
 	}
 
+	/** DEC-L141: excepcion que activa ADMIN, solo donde es aprobador o suplente. */
+	@Test
+	void conLaExcepcionDecideSusPropiosRequerimientos() {
+		UsuarioPrincipal adm = new UsuarioPrincipal(usuario("admin@logistica.test"), List.of("ADMIN"));
+		UUID yo = aprobadorNuevo("propios@logistica.test");
+		UsuarioPrincipal comoYo = new UsuarioPrincipal(yo, List.of("APROBADOR"));
+		UUID comoSuplente = ceco("PRO-1");
+		UUID comoAprobador = ceco("PRO-2");
+		UUID ajeno = ceco("PRO-3");
+		admin.asignarCecosSuplente(yo, List.of(comoSuplente), adm);
+		admin.asignarCecosAprobados(yo, List.of(comoAprobador), adm);
+		UUID a1 = requerimientoPendiente(comoSuplente, null, yo);
+		UUID a2 = requerimientoPendiente(comoAprobador, null, yo);
+		UUID a3 = requerimientoPendiente(ajeno, null, yo);
+		DecidirAprobacionRequest aprobar = new DecidirAprobacionRequest("APROBADO", null, null);
+
+		assertThrows(ApiException.class, () -> aprobaciones.decidir(a1, aprobar, comoYo), "sin la excepcion");
+		assertThrows(ApiException.class, () -> admin.permitirAprobarPropios(yo, true, comoYo), "solo ADMIN la activa");
+		assertThrows(ApiException.class, () -> admin.permitirAprobarPropios(usuario("solicitante@logistica.test"), true, adm),
+				"exige rol de aprobador");
+
+		admin.permitirAprobarPropios(yo, true, adm);
+		List<UUID> pendientes = aprobaciones.listarPendientes(comoYo).stream().map(a -> a.approvalId()).toList();
+		assertTrue(pendientes.containsAll(List.of(a1, a2)));
+		assertFalse(pendientes.contains(a3));
+		aprobaciones.decidir(a1, aprobar, comoYo);
+		assertEquals(yo, jdbc.queryForObject("select decided_by from aprobacion where approval_id = ?", UUID.class, a1));
+		assertThrows(ApiException.class, () -> aprobaciones.decidir(a3, aprobar, comoYo), "un CECO que no decide");
+
+		admin.permitirAprobarPropios(yo, false, adm);
+		assertThrows(ApiException.class, () -> aprobaciones.decidir(a2, aprobar, comoYo), "retirada la excepcion");
+		assertEquals(2, jdbc.queryForObject("""
+				select count(*) from log_cambios where entidad = 'USUARIO' and entidad_id = ? and accion = 'APROBAR_PROPIOS'""",
+				Integer.class, yo));
+	}
+
 	@Test
 	void anularNotaDevuelveElStockYLaReserva() {
 		UsuarioPrincipal logistica = new UsuarioPrincipal(usuario("logistica@logistica.test"), List.of("LOGISTICA"));
@@ -152,12 +188,16 @@ class SuplenteYAnulacionTest {
 	}
 
 	private UUID requerimientoPendiente(UUID ceco, UUID aprobador) {
+		return requerimientoPendiente(ceco, aprobador, usuario("solicitante@logistica.test"));
+	}
+
+	private UUID requerimientoPendiente(UUID ceco, UUID aprobador, UUID solicitante) {
 		UUID req = jdbc.queryForObject("""
 				insert into requerimiento (request_code, company_id, ceco_id, requester_user_id, requester_type,
 				  purpose, justification, status, priority)
 				select ?, c.company_id, c.ceco_id, ?, 'INTERNO', 'CONSUMO', 'prueba suplente', 'PENDIENTE_APROBACION',
 				       'APROVISIONAMIENTO' from ceco c where c.ceco_id = ? returning request_id""",
-				UUID.class, "REQ-SUP-" + UUID.randomUUID().toString().substring(0, 6), usuario("solicitante@logistica.test"), ceco);
+				UUID.class, "REQ-SUP-" + UUID.randomUUID().toString().substring(0, 6), solicitante, ceco);
 		return jdbc.queryForObject("""
 				insert into aprobacion (entity_type, entity_id, assigned_to) values ('REQUERIMIENTO', ?, ?) returning approval_id""",
 				UUID.class, req, aprobador);
